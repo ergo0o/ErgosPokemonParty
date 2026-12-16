@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import {createHash} from 'node:crypto';
 import { onRequest } from '../functions/api/[[route]].js';
 
 function fixture(tournaments=true) {
   const db = new DatabaseSync(':memory:');
-  const migrations = ['schema','lobbies','mes-lobbies','lobby-requests','matches','results'];
+  const migrations = ['schema','lobbies','mes-lobbies','lobby-requests','matches','results','party-auth'];
   if (tournaments) migrations.push('swiss-tournaments');
   for (const name of migrations) db.exec(readFileSync(new URL('../db/'+name+'.sql',import.meta.url),'utf8'));
   const env = {
@@ -33,20 +34,27 @@ function fixture(tournaments=true) {
           throw error;
         }
       }
-    },
-    LERNSAFARI_SERVICE: {
-      async fetch(url,options) {
-        if (url.endsWith('/admin-session')&&options.headers['X-Safari-Admin']==='fixture') return Response.json({ok:true});
-        const token=options.headers.Authorization?.replace('Bearer ','');
-        return token ? Response.json({username:token,role:'child'}) : new Response(null,{status:401});
-      }
     }
   };
   const origin='https://arena.test';
+  const hash=s=>createHash('sha256').update(s).digest('hex');
+  const tokens=new Map();
+  function sessionFor(name){
+    if(name==='Ergo')name='admin:fixture';
+    if(!name)return '';
+    if(!tokens.has(name)){
+      const username=name==='admin:fixture'?'Ergo':name;
+      const token=hash('fixture:'+name);
+      db.prepare('INSERT INTO party_users(id,username,password_hash,salt,iterations,role,created_at) VALUES(?,?,?,?,?,?,?)').run(name,username,'fixture','fixture',600000,name==='admin:fixture'?'admin':'player',0);
+      db.prepare('INSERT INTO party_sessions(token_hash,user_id,expires_at) VALUES(?,?,?)').run(hash(token),name,9000000000000);
+      tokens.set(name,token);
+    }
+    return tokens.get(name);
+  }
   async function call(route, token, body, expected=200) {
     const request=new Request(origin+'/api/'+route,{
       method:body===undefined?'GET':'POST',
-      headers:{Origin:origin,...(token?{Cookie:'tcg_session='+encodeURIComponent(token)}:{}),'Content-Type':'application/json'},
+      headers:{Origin:origin,...(token?{Cookie:'party_session='+sessionFor(token)}:{}),'Content-Type':'application/json'},
       body:body===undefined?undefined:JSON.stringify(body)
     });
     const response=await onRequest({request,env,params:{route:route.split('?')[0].split('/')}});
