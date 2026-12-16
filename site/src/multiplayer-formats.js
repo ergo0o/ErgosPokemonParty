@@ -1,3 +1,4 @@
+export { acceptsFormat,formatFor,TCG_FORMATS } from './tcg-formats.js';
 const FORMATS = {
   catch: {
     short: Object.freeze({ durationMs: 600_000, targetPoints: 4, playable: true }),

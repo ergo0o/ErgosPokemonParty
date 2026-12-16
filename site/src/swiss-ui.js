@@ -6,7 +6,7 @@ window.TCGTournament = (() => {
   let miniModule,standardDecks=[];
 
   function format(t) {
-    return t.mode==='tcg'?'Grosses TCG · 60 Karten':t.mode === 'mes' ? 'Mein erstes Spiel' : 'Pokémon Catch · ' + (t.variant === 'long' ? 6 : 4) + ' Punkte';
+    return t.mode==='tcg'?'Grosses TCG · TEF–DLR · 60 Karten':t.mode === 'mes' ? 'Mein erstes Spiel' : 'Pokémon Catch · ' + (t.variant === 'long' ? 6 : 4) + ' Punkte';
   }
   function titleInfo(t) {
     return esc(format(t)+' · '+date.format(t.createdAt));
@@ -60,7 +60,7 @@ window.TCGTournament = (() => {
   function createForm() {
     return `<section><h2>Turnier erstellen</h2><form data-tournament-create>
       <label>Turniername<input name="name" maxlength="80" required></label>
-      <label>Spielmodus<select name="mode"><option value="mes">Mein erstes Spiel</option><option value="catch">Pokémon Catch</option><option value="tcg">Grosses TCG · 60 Karten</option></select></label>
+      <label>Spielmodus<select name="mode"><option value="mes">Mein erstes Spiel</option><option value="catch">Pokémon Catch</option><option value="tcg">Grosses TCG · TEF–DLR · 60 Karten</option></select></label>
       <label hidden>Spielziel<select name="variant"><option value="short">4 Punkte</option><option value="long">6 Punkte</option></select></label>
       <label>Zeitlimit<select name="timed"><option value="yes">Mit Zeit</option><option value="no">Ohne Zeit</option></select></label><label class="tournamentCheck"><input name="flamingoPlays" type="checkbox"> Ich spiele als Ergo mit</label>
       <button class="primary">Turnier eröffnen</button></form></section>`;
