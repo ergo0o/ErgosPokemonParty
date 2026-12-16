@@ -26,10 +26,10 @@ jobs:
       - name: Deploy site and Pages Functions
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: '22326575892bc1a4357b20f3bdf54ebe'
-        run: npx --yes wrangler@4 pages deploy site --project-name=ergos-pokemon-party --branch=main
+          CLOUDFLARE_ACCOUNT_ID: 'cf8a08d03fa420d0fbfd61c58b342a58'
+        run: npx --yes wrangler@4 pages deploy site --project-name=ergos-pokemon-party-private --branch=main
       - name: Verify live API
         run: |
-          curl --fail --silent --show-error --retry 5 --retry-all-errors https://ergos-pokemon-party.pages.dev/api/health | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const j=JSON.parse(s);if(j.database!==true||j.independentAuth!==true)process.exit(1);console.log("Independent API and database binding verified")})'
-          curl --fail --silent --show-error --retry 5 --retry-all-errors https://ergos-pokemon-party.pages.dev/api/access
-          curl --fail --silent --show-error --retry 5 --retry-all-errors https://ergos-pokemon-party.pages.dev/ -o /dev/null
+          curl --fail --silent --show-error --retry 5 --retry-all-errors https://ergos-pokemon-party-private.pages.dev/api/health | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const j=JSON.parse(s);if(j.database!==true||j.independentAuth!==true)process.exit(1);console.log("Independent API and database binding verified")})'
+          curl --fail --silent --show-error --retry 5 --retry-all-errors https://ergos-pokemon-party-private.pages.dev/api/access
+          curl --fail --silent --show-error --retry 5 --retry-all-errors https://ergos-pokemon-party-private.pages.dev/ -o /dev/null
