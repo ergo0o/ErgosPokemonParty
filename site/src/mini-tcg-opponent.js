@@ -1,5 +1,7 @@
 import { STANDARD_TCG_DECKS } from './standard-tcg-decks.js';
-import { MINI_DECK_CARDS as cards, MINI_DECKS } from './mini-tcg-catalog.js';
+import { MINI_DECK_CARDS, MINI_DECKS } from './mini-tcg-catalog.js';
+import { HISTORICAL_ENGINE_CARDS } from './bst-paf-engine-cards.js';
+const cards={...MINI_DECK_CARDS,...HISTORICAL_ENGINE_CARDS};
 import { active, basic, basicEnergy, benched, cardOf, damageAmount, energy, field, energyUnits, missingEnergy, pokemon, providesMiniEnergy, remainingHp, retreatCost } from './mini-tcg-match.js';
 
 import { hasMiniTurnEffect, miniAttackLocked } from './mini-tcg-turn-effects.js';
@@ -1759,6 +1761,8 @@ function actionValue(state, p, q, a, strategy) {
       return strategy === 'pro' && holdEvolution(state, p, q, a) ? -9 : 510 + signatureValue(p, a.card);
     }
     case 'ability': {
+      if(strategy!=='easy'&&a.card==='LOR/79')return p.deck.length>2?1600:p.deck.length===2?200:-20;
+      if(strategy!=='easy'&&a.card==='FST/185')return p.deck.length>1?1250+Math.max(0,field(p).filter(u=>cardOf(u).fusionStrike).length-p.hand.length)*100:-20;
       if(state.format==='standard'){
         if(p.deckId==='mega-excadrill'&&strategy!=='easy'){
           if(a.card==='BLK/67')return excadrillEvolutionNeed(state,p)>0?1850:60;
@@ -1986,6 +1990,7 @@ function actionValue(state, p, q, a, strategy) {
       if (a.card === 'ASC/203') return p.deck.length > 2 ? 335 : -15;
       return benched(p).some(u => remainingHp(state, u) > 20 && (candidateId(u) === 'BRS/21' || u.energy.length < 2)) ? 322 : -5;
     case 'retreat': {
+      if(strategy!=='easy'&&candidateId(a.target)==='LOR/79'&&a.target.usedTurn!==state.turn&&p.deck.length>2&&(p.lostZone?.length??0)<10&&(!q.active||bestAttack(state,p,q,p.active)<remainingHp(state,q.active)))return 650-a.payment.length*40;
       const current = bestAttack(state, p, q, p.active);
       const after = bestAttack(state, p, q, a.target, { moved: true });
       if(state.format==='standard'&&p.deckId==='mega-lucario'&&strategy!=='easy'&&q.active){
@@ -2609,6 +2614,11 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
       return option.kind==='pass'?(useful?0:10):(useful?10:0);
     }
     if(prompt==='copyAttack'){
+      if(strategy!=='easy'&&p.active&&candidateId(p.active)==='FST/114'&&q.active){
+        const raw=option.attack?.name==='Melodious Echo'?70*field(p).reduce((n,v)=>n+v.energy.filter(x=>x==='FST/244').length,0):option.attack?.damage??0;
+        const dmg=damageAmount(state,p.active,q.active,raw,{ignoreTargetEffects:option.attack?.name==='Max Miracle'});
+        return dmg>=remainingHp(state,q.active)?1000+dmg-(option.attack?.name==='Techno Blast'?100:0):dmg-(option.attack?.name==='Techno Blast'?35:0);
+      }
       if(p.deckId==='ns-zoroark'&&strategy!=='easy'&&u&&p.active&&q.active){
         return zoroarkCopyValue(state,p,q,p.active,u,option.attackIndex??0);
       }
