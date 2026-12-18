@@ -1,6 +1,8 @@
 import { standardPrefersFirst } from './standard-tcg-start.js';
 import { STANDARD_TCG_DECKS } from './standard-tcg-decks.js';
-import { MINI_DECKS, MINI_DECK_CARDS as cards } from './mini-tcg-catalog.js';
+import { MINI_DECKS, MINI_DECK_CARDS } from './mini-tcg-catalog.js';
+import { HISTORICAL_ENGINE_CARDS } from './bst-paf-engine-cards.js';
+const cards={...MINI_DECK_CARDS,...HISTORICAL_ENGINE_CARDS};
 import { cardOf, createMiniTcgMatch, energyUnits, field, maxHp, miniHandRestriction, miniRetreatLocked, remainingHp, retreatCost } from './mini-tcg-match.js';
 import { miniVisibleGame, newMiniLog, projectMiniOnline } from './mini-tcg-replay-core.js';
 import { chooseMiniTcgAction } from './mini-tcg-opponent.js';
@@ -1130,7 +1132,7 @@ function piles(player) {
     '" aria-label="' + label + ' · Ablagestapel (' + player.discard.length + ')"><span class="miniPileFace">' +
     (top ? image(top, '', true) : '<span class="miniEmptyPile"></span>') + '<b>' + player.discard.length +
     '</b></span><small>Ablagestapel</small></button>';
-  return deck + discard;
+  return deck + discard + ((player.lostZone?.length || 0) ? '<button type="button" class="miniLostZone" data-lost-zone="'+player.index+'">Lost Zone ('+player.lostZone.length+')</button>' : '');
 }
 
 // Crop the centre of the illustration from the existing card scan.
@@ -1373,6 +1375,7 @@ function bind(decision) {
   const tiebreak = root.querySelector('[data-mini-tiebreak]');
   if (tiebreak) tiebreak.onclick = () => start(gameSettings.decks, { ...gameSettings, tiebreaker: true });
   bindChoices(root);
+  root.querySelectorAll('[data-lost-zone]').forEach(b=>b.onclick=()=>{const player=match.state.players[Number(b.dataset.lostZone)];info('<h2>Lost Zone</h2><div class="gallery">'+player.lostZone.map(id=>image(id)).join('')+'</div>');});
   root.querySelectorAll('[data-discard]').forEach(b => b.onclick = () => {
     const player = match.state.players[Number(b.dataset.discard)];
     info('<h2>Ablagestapel</h2>' + (player.discard.length ?
