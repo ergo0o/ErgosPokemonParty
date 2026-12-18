@@ -1,4 +1,4 @@
-// Historical definitions remain isolated from the modern card UI until hitboxes are measured.
+// Historical engine definitions; UI hitboxes pending.
 export const HISTORICAL_ENGINE_CARDS = {
   "LOR/79": {
     "name": "Comfey",
@@ -18,7 +18,8 @@ export const HISTORICAL_ENGINE_CARDS = {
       }
     ],
     "kind": "pokemon",
-    "source": "https://limitlesstcg.com/cards/LOR/79"
+    "source": "https://limitlesstcg.com/cards/LOR/79",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/LOR/LOR_079_R_EN_LG.png"
   },
   "LOR/50": {
     "name": "Cramorant",
@@ -38,7 +39,8 @@ export const HISTORICAL_ENGINE_CARDS = {
       }
     ],
     "kind": "pokemon",
-    "source": "https://limitlesstcg.com/cards/LOR/50"
+    "source": "https://limitlesstcg.com/cards/LOR/50",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/LOR/LOR_050_R_EN_LG.png"
   },
   "LOR/70": {
     "name": "Sableye",
@@ -57,7 +59,8 @@ export const HISTORICAL_ENGINE_CARDS = {
       }
     ],
     "kind": "pokemon",
-    "source": "https://limitlesstcg.com/cards/LOR/70"
+    "source": "https://limitlesstcg.com/cards/LOR/70",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/LOR/LOR_070_R_EN_LG.png"
   },
   "LOR/131": {
     "name": "Giratina VSTAR",
@@ -84,18 +87,74 @@ export const HISTORICAL_ENGINE_CARDS = {
       }
     ],
     "kind": "pokemon",
-    "source": "https://limitlesstcg.com/cards/LOR/131"
+    "source": "https://limitlesstcg.com/cards/LOR/131",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/LOR/LOR_131_R_EN_LG.png"
   },
   "LOR/155": {
     "name": "Colress's Experiment",
     "rule": "Colress's Experiment",
     "kind": "Supporter",
-    "source": "https://limitlesstcg.com/cards/LOR/155"
+    "source": "https://limitlesstcg.com/cards/LOR/155",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/LOR/LOR_155_R_EN_LG.png"
   },
   "LOR/163": {
     "name": "Mirage Gate",
     "rule": "Mirage Gate",
     "kind": "Item",
-    "source": "https://limitlesstcg.com/cards/LOR/163"
+    "source": "https://limitlesstcg.com/cards/LOR/163",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/LOR/LOR_163_R_EN_LG.png"
+  },
+  "FST/185": {
+    "name": "Genesect V",
+    "species": "Genesect V",
+    "type": "Metal",
+    "hp": 190,
+    "stage": 0,
+    "weakness": "Fire",
+    "resistance": "Grass",
+    "retreat": 2,
+    "ability": "Fusion Strike System",
+    "fusionStrike": true,
+    "ruleBox": true,
+    "prizeValue": 2,
+    "kind": "pokemon",
+    "attacks": [
+      {
+        "name": "Techno Blast",
+        "cost": "MMC",
+        "damage": 210
+      }
+    ],
+    "source": "https://limitlesstcg.com/cards/FST/185",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/FST/FST_185_R_EN_LG.png"
+  },
+  "FST/114": {
+    "name": "Mew VMAX",
+    "species": "Mew VMAX",
+    "evolvesFrom": "Mew V",
+    "type": "Psychic",
+    "hp": 310,
+    "stage": 1,
+    "weakness": "Darkness",
+    "resistance": "Fighting",
+    "retreat": 0,
+    "fusionStrike": true,
+    "ruleBox": true,
+    "prizeValue": 3,
+    "kind": "pokemon",
+    "attacks": [
+      {
+        "name": "Cross Fusion Strike",
+        "cost": "CC",
+        "damage": 0
+      },
+      {
+        "name": "Max Miracle",
+        "cost": "PP",
+        "damage": 130
+      }
+    ],
+    "source": "https://limitlesstcg.com/cards/FST/114",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/FST/FST_114_R_EN_LG.png"
   }
 };

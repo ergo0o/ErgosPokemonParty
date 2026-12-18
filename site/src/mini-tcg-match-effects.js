@@ -330,6 +330,9 @@ export const stadiums = {
 };
 
 export const abilities = {
+  'FST/185': effect(r=>r.p.deck.length>0&&r.field(r.p).filter(u=>r.cardOf(u).fusionStrike).length>r.p.hand.length,function* (r){
+    r.draw(r.p,Math.max(0,r.field(r.p).filter(u=>r.cardOf(u).fusionStrike).length-r.p.hand.length));
+  }),
   'LOR/79': effect((r,u)=>r.p.active===u&&r.p.deck.length>0,function* (r){
     const shown=r.takeDeckCards(r.p,2);
     const pick=yield* r.pickLookedAtCards(r.p,'searchHand',shown,any);
@@ -499,6 +502,13 @@ const bugOut = function* (r, attacker, target) {
 };
 
 export const attacks = {
+  'FST/185':[function* (r,a,t,n){r.deal(a,t,n);r.affect(a,'attackLock',{turn:r.state.turn+2,attackIndex:0});}],
+  'FST/114':[function* (r,a,t){
+    const options=r.benched(r.p).filter(u=>r.cardOf(u).fusionStrike).flatMap(u=>r.cardOf(u).attacks.filter(at=>at.name!=='Cross Fusion Strike').map(at=>({kind:'attackChoice',card:u.stack.at(-1),attack:at,attackIndex:r.cardOf(u).attacks.indexOf(at)})));
+    const pick=yield* r.choose(r.p,'copyAttack',options,{force:true});
+    if(!pick)return;
+    const run=attacks[pick.card]?.[pick.attackIndex];if(run)yield* run(r,a,t,pick.attack.damage);else r.deal(a,t,pick.attack.damage);
+  },function* (r,a,t,n){r.deal(a,t,n,{ignoreTargetEffects:true});}],
   'LOR/50':[function* (r,a,t,n){r.deal(a,t,n,{ignoreWeakness:true});}],
   'LOR/70':[function* (r){
     if(r.p.lostZone.length<10)return;
