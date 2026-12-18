@@ -1,5 +1,23 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {HISTORICAL_LISTS,validateHistoricalList,canLoadHistoricalList} from '../site/src/bst-par-decks.js';import {resolveLostSelection,lostThreshold,burningDarkness,canPsychicEmbrace} from '../site/src/bst-par-mechanics.js';
-test('authentic Giratina list has 60 cards and stays locked',()=>{assert.ok(validateHistoricalList(HISTORICAL_LISTS[0]));assert.equal(canLoadHistoricalList(HISTORICAL_LISTS[0]),false);assert.equal(validateHistoricalList({...HISTORICAL_LISTS[0],cards:[]}),false)});
+import test from 'node:test';import assert from 'node:assert/strict';
+import {HISTORICAL_LISTS,HISTORICAL_GROUPS,validateHistoricalList,canLoadHistoricalList,historicalVariant,historicalPrintsRequiringReview} from '../site/src/bst-par-decks.js';import {resolveLostSelection,lostThreshold,burningDarkness,canPsychicEmbrace} from '../site/src/bst-par-mechanics.js';
+test('exactly 23 supplied lists, 18 groups, all 60 cards and locked',()=>{
+assert.equal(HISTORICAL_LISTS.length,23);assert.equal(HISTORICAL_GROUPS.length,18);
+assert.equal(new Set(HISTORICAL_LISTS.map(d=>d.id)).size,23);
+for(const d of HISTORICAL_LISTS){assert.ok(validateHistoricalList(d),d.id);assert.equal(canLoadHistoricalList(d),false);assert.equal(d.cards.reduce((n,c)=>n+c.count,0),60);assert.equal(Object.hasOwn(d,'player'),false);assert.ok(d.cards.every(c=>c.cardId===c.set+'/'+c.number));}
+assert.equal(HISTORICAL_LISTS.reduce((n,d)=>n+d.cards.reduce((s,c)=>s+c.count,0),0),1380);
+});
+test('Lost Box and Mew variants are independent and cannot resolve across groups',()=>{
+assert.deepEqual(HISTORICAL_GROUPS.find(g=>g.id==='lost-box').variants.map(d=>d.id),['giratina-lost-zone','lost-box-roaring-moon-kyogre','lost-box-heavy-kyogre','lost-box-sablezard','lost-box-paradox']);
+assert.deepEqual(HISTORICAL_GROUPS.find(g=>g.id==='mew-vmax').variants.map(d=>d.id),['mew-fusion-strike','mew-dte']);
+assert.equal(historicalVariant('lost-box','mew-dte'),null);assert.equal(historicalVariant('__proto__','giratina-lost-zone'),null);assert.equal(historicalVariant('lost-box','lost-box-paradox').variant,'Paradox Toolbox');});
+test('split print IDs retained and wrong totals or duplicate prints rejected',()=>{
+const d=historicalVariant('charizard','charizard-pidgeot');assert.deepEqual(d.cards.filter(c=>c.name==='Charmander').map(c=>[c.count,c.cardId]),[[2,'PAF/7'],[1,'OBF/26'],[1,'PR-SV/47']]);assert.equal(validateHistoricalList({...d,cards:[]}),false);
+assert.equal(validateHistoricalList({...d,cards:[...d.cards,{...d.cards[0]}]}),false);
+assert.equal(validateHistoricalList({...d,counts:[17,36,7]}),false);
+assert.equal(validateHistoricalList({...d,cards:d.cards.map((c,i)=>i===0?{...c,cardId:'WRONG'}:c)}),false);
+assert.equal(HISTORICAL_LISTS.filter(d=>historicalPrintsRequiringReview(d).length).length,5);
+});
 test('lost selection preserves card conservation and rejects duplicates',()=>{assert.deepEqual(resolveLostSelection(['a','b','c','d','e','f'],[0,2,4],5,3),{hand:['a','c','e'],lost:['b','d'],deck:['f']});assert.throws(()=>resolveLostSelection(['a','b'],[0,0],2,2));assert.deepEqual(resolveLostSelection(['a'],[0],2,1),{hand:['a'],lost:[],deck:[]})});
 test('historical threshold boundaries',()=>{for(const [effect,n] of [['cramorant',4],['mirageGate',7],['sableye',10],['starRequiem',10]]){assert.equal(lostThreshold(n-1,effect),false);assert.equal(lostThreshold(n,effect),true)}assert.equal(lostThreshold(99,'unknown'),false)});
 test('Charizard scaling and Psychic Embrace cannot cause knockout',()=>{assert.equal(burningDarkness(0),180);assert.equal(burningDarkness(5),330);assert.equal(canPsychicEmbrace({type:'psychic',hp:100,damage:70}),true);assert.equal(canPsychicEmbrace({type:'psychic',hp:100,damage:80}),false);assert.equal(canPsychicEmbrace({type:'fire',hp:100,damage:0}),false)});
+
