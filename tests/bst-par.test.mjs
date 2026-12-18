@@ -15,7 +15,7 @@ const d=historicalVariant('charizard','charizard-pidgeot');assert.deepEqual(d.ca
 assert.equal(validateHistoricalList({...d,cards:[...d.cards,{...d.cards[0]}]}),false);
 assert.equal(validateHistoricalList({...d,counts:[17,36,7]}),false);
 assert.equal(validateHistoricalList({...d,cards:d.cards.map((c,i)=>i===0?{...c,cardId:'WRONG'}:c)}),false);
-assert.equal(HISTORICAL_LISTS.filter(d=>historicalPrintsRequiringReview(d).length).length,5);
+assert.equal(HISTORICAL_LISTS.filter(d=>historicalPrintsRequiringReview(d).length).length,0);
 });
 test('lost selection preserves card conservation and rejects duplicates',()=>{assert.deepEqual(resolveLostSelection(['a','b','c','d','e','f'],[0,2,4],5,3),{hand:['a','c','e'],lost:['b','d'],deck:['f']});assert.throws(()=>resolveLostSelection(['a','b'],[0,0],2,2));assert.deepEqual(resolveLostSelection(['a'],[0],2,1),{hand:['a'],lost:[],deck:[]})});
 test('historical threshold boundaries',()=>{for(const [effect,n] of [['cramorant',4],['mirageGate',7],['sableye',10],['starRequiem',10]]){assert.equal(lostThreshold(n-1,effect),false);assert.equal(lostThreshold(n,effect),true)}assert.equal(lostThreshold(99,'unknown'),false)});

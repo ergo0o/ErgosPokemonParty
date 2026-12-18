@@ -18,7 +18,7 @@ export function mountHistoricalDeckLibrary(mount){
     if(!deck)return;
     details.append(element(doc,'h3',deck.name));
     details.append(element(doc,'p','60 Karten · in Vorbereitung'));
-    if(historicalPrintsRequiringReview(deck).length)details.append(element(doc,'p','Einzelne Druckversionen liegen nach PAR und müssen noch geprüft werden.'));
+    if(historicalPrintsRequiringReview(deck).length)details.append(element(doc,'p','Einzelne Druckversionen liegen nach PAF und müssen noch geprüft werden.'));
     HISTORICAL_CATEGORIES.forEach((category,i)=>{
       const section=element(doc,'details');
       section.append(element(doc,'summary',labels[category]+' ('+deck.counts[i]+')'));

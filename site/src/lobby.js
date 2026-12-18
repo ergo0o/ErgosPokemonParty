@@ -3,7 +3,7 @@ window.TCGLobby=(()=>{
 let miniModule=null;
 let host=null,timer=null,generation=0,pending=false,lobby=null,failures=0,match=null,directory={open:[],running:[],requests:[],tournament:null},lastActivity=0,paused=false;
 const esc=escapeStat,goal=v=>v==='long'?6:4,format=l=>l.mode==='tcg'?(l.variant==='standard'?'Grosses TCG · TEF–DLR · 60 Karten':'Kleines TCG · 30 Karten'):l.mode==='mes'?'Mein erstes Spiel':'Catch · '+goal(l.variant)+' Punkte';
-const modeOptions='<option value="catch">Pokémon Catch</option><option value="mes">Mein erstes Spiel</option><option value="tcg">Kleines TCG · 30 Karten</option><option value="standard-tcg">Grosses TCG · TEF–DLR · 60 Karten</option><option disabled>BST–PAR · in Vorbereitung</option>';
+const modeOptions='<option value="catch">Pokémon Catch</option><option value="mes">Mein erstes Spiel</option><option value="tcg">Kleines TCG · 30 Karten</option><option value="standard-tcg">Grosses TCG · TEF–DLR · 60 Karten</option><option disabled>BST–PAF · in Vorbereitung</option>';
 const variantFor=(mode,goal='short')=>mode==='standard-tcg'?'standard':mode==='tcg'?'mini':mode==='mes'?'standard':goal;
 const modeFor=mode=>mode==='standard-tcg'?'tcg':mode;
 function stopViews(){window.TCGOnline?.stop();window.TCGMESOnline?.stop();miniModule?.stopMiniTcgOnline();}

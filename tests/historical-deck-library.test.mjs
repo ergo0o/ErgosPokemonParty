@@ -21,6 +21,6 @@ test('historical selector displays names, resets variant on group change, and re
   variant.change('giratina-lost-zone');assert.match(details.text,/Giratina VSTAR · LOR 131/);assert.match(details.text,/60 Karten/);
   group.change('mew-vmax');assert.equal(variant.children.length,3);assert.equal(details.text,'');
   variant.change('mew-dte');assert.match(details.text,/4 × Double Turbo Energy · BRS 151/);assert.doesNotMatch(details.text,/Giratina/);
-  group.change('charizard');assert.equal(variantField.hidden,true);assert.match(details.text,/PAF 7/);assert.match(details.text,/Druckversionen/);
+  group.change('charizard');assert.equal(variantField.hidden,true);assert.match(details.text,/PAF 7/);assert.doesNotMatch(details.text,/Druckversionen/);
   group.change('');assert.equal(details.text,'');assert.equal(variant.disabled,true);
 });

@@ -104,11 +104,11 @@ export const HISTORICAL_LISTS=Object.freeze(raw.map(([id,groupId,groupName,varia
     const [,quantity,name,set,number]=match;
     return Object.freeze({count:Number(quantity),name,set,number,cardId:set+'/'+number,category:HISTORICAL_CATEGORIES[index]});
   })));
-  return Object.freeze({id,groupId,groupName,variant,name:groupName+' / '+variant,format:'BST-PAR',playable:false,printIdsVerified:false,source:Object.freeze({type:'user-supplied',tournament,placement}),counts:Object.freeze(counts),cards});
+  return Object.freeze({id,groupId,groupName,variant,name:groupName+' / '+variant,format:'BST-PAF',playable:false,printIdsVerified:false,source:Object.freeze({type:'user-supplied',tournament,placement}),counts:Object.freeze(counts),cards});
 }));
 export function historicalListIssues(list){
   const errors=[];
-  if(list?.format!=='BST-PAR'||!Array.isArray(list?.cards))return ['Invalid format or cards'];
+  if(list?.format!=='BST-PAF'||!Array.isArray(list?.cards))return ['Invalid format or cards'];
   const names=new Map(),ids=new Set();
   for(const c of list.cards){
     if(!c||!Number.isInteger(c.count)||c.count<=0||typeof c.name!=='string'||!c.name||!HISTORICAL_CATEGORIES.includes(c.category)||typeof c.set!=='string'||!/^[A-Z0-9-]+$/.test(c.set)||typeof c.number!=='string'||!/^\d+$/.test(c.number)||c.cardId!==c.set+'/'+c.number){errors.push('Invalid card entry');continue}
@@ -123,7 +123,7 @@ export function historicalListIssues(list){
 }
 export function validateHistoricalList(list){return historicalListIssues(list).length===0;}
 export function canLoadHistoricalList(list){return validateHistoricalList(list)&&list.playable===true&&list.printIdsVerified===true;}
-export function historicalPrintsRequiringReview(list){return list.cards.filter(c=>['PAF','TEF'].includes(c.set));}
+export function historicalPrintsRequiringReview(list){return list.cards.filter(c=>c.set==='TEF'&&!['TEF/140','TEF/149'].includes(c.cardId));}
 const groups=new Map();
 for(const deck of HISTORICAL_LISTS){
   if(!groups.has(deck.groupId))groups.set(deck.groupId,{id:deck.groupId,name:deck.groupName,variants:[]});
