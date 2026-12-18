@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {trainers,abilities} from '../site/src/mini-tcg-match-effects.js';
+function run(g){let x=g.next();while(!x.done)x=g.next({index:0,target:{}});}
+function runtime(ids){const p={deck:ids.slice(),hand:[],lostZone:[]};return {p,takeDeckCards:(p,n)=>p.deck.splice(0,n),pickLookedAtCards:function*(){return {index:0}}};}
+test('engine Colress moves three to hand and two to separate Lost Zone',()=>{const r=runtime(['a','b','c','d','e','f']);run(trainers["Colress's Experiment"].run(r));assert.deepEqual(r.p,{deck:['f'],hand:['a','b','c'],lostZone:['d','e']})});
+test('engine Flower Selecting requires active Comfey and preserves cards',()=>{const r=runtime(['a','b']);const u={};r.p.active=u;assert.equal(abilities['LOR/79'].legal(r,{}),false);assert.equal(abilities['LOR/79'].legal(r,u),true);run(abilities['LOR/79'].run(r,u));assert.deepEqual(r.p.hand,['a']);assert.deepEqual(r.p.lostZone,['b'])});
+test('Mirage Gate threshold is seven',()=>{const r=runtime(['a']);r.basicEnergy=()=>true;r.p.lostZone=Array(6).fill('x');assert.equal(trainers['Mirage Gate'].legal(r),false);r.p.lostZone.push('x');assert.equal(trainers['Mirage Gate'].legal(r),true)});

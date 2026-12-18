@@ -763,7 +763,7 @@ export function createMiniTcgMatch(deckIds, { random = Math.random, first = 0, t
     turn: 0, nextId: 1, current: first, random, tiebreaker, online, result: null, stadium: null, format, setup,
     motion: captureMotion ? [] : null,
     players: decks.map((deck, index) => ({
-      index, deckId: deck.id, active: null, bench: Array(benchSize).fill(null), hand: [], discard: [], prizes: [],
+      index, deckId: deck.id, active: null, bench: Array(benchSize).fill(null), hand: [], discard: [], lostZone: [], prizes: [],
       deck: deckLists ? deckLists[index].slice() : Object.entries(deck.cards).flatMap(([id, n]) => Array(n).fill(id)),
       turns: 0, mulligans: 0, knownBottom: [], knownTop: [],
     })),
@@ -795,7 +795,7 @@ export function createMiniTcgMatch(deckIds, { random = Math.random, first = 0, t
       p.active=unit(input.active);
       if(!p.active || !Array.isArray(input.bench??[]) || (input.bench??[]).length>benchSize) throw new Error('Invalid tutorial field');
       (input.bench??[]).forEach((spec,i)=>{p.bench[i]=unit(spec);});
-      for(const zone of ['hand','discard','deck','prizes'])p[zone]=validate(input[zone]??[]);
+      for(const zone of ['hand','discard','deck','prizes','lostZone'])p[zone]=validate(input[zone]??[]);
       if(!p.deck.length||!p.prizes.length||p.prizes.length>setup.prizeCount)throw new Error('Invalid tutorial deck or prizes');
       p.turns=Math.floor(state.turn/2);
     }

@@ -77,6 +77,24 @@ const candyPairs = r => r.p.hand.flatMap((id, index) => r.cards[id].stage === 2
   : []);
 
 export const trainers = {
+  "Colress's Experiment": effect(deckHasCards,function* (r){
+    const shown=r.takeDeckCards(r.p,5);
+    for(let i=0,n=Math.min(3,shown.length);i<n;i++){
+      const pick=yield* r.pickLookedAtCards(r.p,'searchHand',shown,any);
+      r.p.hand.push(shown.splice(pick.index,1)[0]);
+    }
+    r.p.lostZone.push(...shown);
+  }),
+  "Mirage Gate": effect(r=>r.p.lostZone.length>=7&&r.p.deck.some(r.basicEnergy),function* (r){
+    const types=new Set();
+    for(let i=0;i<2;i++){
+      const pick=yield* r.pickCards(r.p,'searchEnergyAttach','deck',id=>r.basicEnergy(id)&&!types.has(r.cards[id].type),true);
+      if(!pick)break;
+      const target=yield* r.pickUnits(r.p,'accelerate',r.field(r.p));
+      const id=r.takeDeckCard(r.p,pick.index);types.add(r.cards[id].type);r.attach(target.target,id,'deck');
+    }
+    r.shuffle(r.p.deck);
+  }),
   "Precious Trolley": effect(r => r.space(r.p) > 0 && deckHasCards(r), function* (r) {
     yield* searchBench(r, r.basic, r.space(r.p));
   }),
@@ -312,6 +330,11 @@ export const stadiums = {
 };
 
 export const abilities = {
+  'LOR/79': effect((r,u)=>r.p.active===u&&r.p.deck.length>0,function* (r){
+    const shown=r.takeDeckCards(r.p,2);
+    const pick=yield* r.pickLookedAtCards(r.p,'searchHand',shown,any);
+    r.p.hand.push(shown.splice(pick.index,1)[0]);r.p.lostZone.push(...shown);
+  }),
   'TEF/114': effect(deckHasCards, function* (r) {
     const top = r.takeDeckCards(r.p, 4);
     while (top.some(id => r.basicEnergy(id) && r.cards[id].type === 'Metal')) {
