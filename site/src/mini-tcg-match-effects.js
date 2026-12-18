@@ -499,6 +499,24 @@ const bugOut = function* (r, attacker, target) {
 };
 
 export const attacks = {
+  'LOR/50':[function* (r,a,t,n){r.deal(a,t,n,{ignoreWeakness:true});}],
+  'LOR/70':[function* (r){
+    if(r.p.lostZone.length<10)return;
+    for(let i=0;i<12;i++){const pick=yield* r.pickUnits(r.p,'spreadCounter',r.field(r.q),false,{counterDamage:10});if(pick)r.placeCounters(pick.target,10);}
+  }],
+  'LOR/131':[function* (r,a,t,n){
+    r.deal(a,t,n);
+    for(let i=0;i<2;i++){
+      const options=r.field(r.p).flatMap(unit=>unit.energy.map((card,index)=>({kind:'card',card,index,target:unit,zone:'attached'})));
+      if(!options.length)break;
+      const pick=yield* r.choose(r.p,'discardAttached',options);
+      if(pick)r.p.lostZone.push(r.remove(pick.target.energy,pick.index));
+    }
+  },function* (r,a,t){
+    if(r.p.vstarUsed||r.p.lostZone.length<10)return;
+    r.p.vstarUsed=true;
+    if(!r.blocksAttackEffect?.(t))r.placeCounters(t,Math.max(0,r.cardOf(t).hp-t.damage));
+  }],
   'DLR/88': [function* (r,a,t,n){r.deal(a,t,n);yield* searchHand(r,any,2);}],
   '30C/66': [function* (r,a,t,n){r.deal(a,t,n);const pick=yield* r.pickUnits(r.p,'switch',r.benched(r.p),true);if(pick)r.switch(r.p,pick.target);}],
   'SSP/111': [function* (r,a,t){

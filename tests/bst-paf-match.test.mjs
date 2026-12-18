@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createMiniTcgMatch} from '../site/src/mini-tcg-match.js';
+function scenario(id,n,energy=[]){return createMiniTcgMatch(['dragapult-hammers','dragapult-hammers'],{format:'standard',first:0,tutorialScenario:{turn:4,players:[{active:{stack:[id],energy},deck:['MEE/5','MEE/5'],prizes:['MEE/5'],lostZone:Array(n).fill('MEE/5')},{active:{stack:['ASC/158']},deck:['MEE/5','MEE/5'],prizes:['MEE/5']}]}})}
+test('Cramorant attack becomes legal at four Lost Zone cards without energy',()=>{for(const n of [3,4]){const m=scenario('LOR/50',n);assert.equal(m.decision.options.some(a=>a.kind==='attack'),n===4);}});

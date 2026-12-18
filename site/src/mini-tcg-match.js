@@ -486,7 +486,7 @@ function legalActions(r) {
   if (state.turn !== 1 && canAttackOrRetreat(p.active)) {
     const id = p.active.stack.at(-1);
     for (const [attackIndex, attack] of cards[id].attacks.entries()) {
-      if (!miniAttackLocked(p.active, attackIndex, state.turn) && !missingEnergy(p.active, attack.cost, state)) {
+      if (!miniAttackLocked(p.active, attackIndex, state.turn) && (id === 'LOR/50' && p.lostZone.length >= 4 || !missingEnergy(p.active, attack.cost, state)) && (id !== 'LOR/70' || p.lostZone.length >= 10) && (id !== 'LOR/131' || attackIndex !== 1 || (p.lostZone.length >= 10 && !p.vstarUsed))) {
         actions.push({ kind: 'attack', card: id, attackIndex, attack, target: q.active });
       }
       if (id === '30C/66') {
