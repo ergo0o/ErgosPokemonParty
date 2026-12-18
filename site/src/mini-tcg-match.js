@@ -1,10 +1,12 @@
 import { STANDARD_TCG_DECKS } from './standard-tcg-decks.js';
-import { MINI_DECK_CARDS as cards, MINI_DECKS, MINI_STAGE_TWO_BASICS } from './mini-tcg-catalog.js';
+import { MINI_DECK_CARDS, MINI_DECKS, MINI_STAGE_TWO_BASICS } from './mini-tcg-catalog.js';
 import { MINI_TCG_SETUP } from './mini-tcg-setup.js';
 import { applyMiniCondition, canAttackOrRetreat, checkMiniConditions, clearMiniConditions } from './mini-tcg-conditions.js';
 import { abilities, attacks, evolutionTriggers, stadiums, trainers } from './mini-tcg-match-effects.js';
 import { applyMiniTurnEffect, expireMiniTurnEffects, hasMiniTurnEffect, miniAttackLocked, miniTurnEffectAmount } from './mini-tcg-turn-effects.js';
 
+import { HISTORICAL_ENGINE_CARDS } from './bst-paf-engine-cards.js';
+const cards = {...MINI_DECK_CARDS,...HISTORICAL_ENGINE_CARDS};
 export const STANDARD_TCG_SETUP = Object.freeze({ openingHandSize: 7, prizeCount: 6, benchSlots: 5 });
 const energySymbols = { Grass: 'G', Fire: 'R', Water: 'W', Lightning: 'L', Psychic: 'P', Fighting: 'F', Darkness: 'D', Metal: 'M', Colorless: 'C' };
 export const pokemon = id => cards[id]?.kind === 'pokemon';
@@ -343,6 +345,10 @@ function rulesFor(state) {
       const options = cardOf(target).attacks.map((attack, attackIndex) => ({ kind: 'attackChoice', target, attack, attackIndex }));
       const picked = yield* choose(p, 'lockAttack', options, { source: r.source });
       if (picked) r.affect(target, 'attackLock', { attackIndex: picked.attackIndex });
+    },
+    knockoutByEffect(target) {
+      if (blocksAttackEffect(state,target,p.index)) return false;
+      target.damage=Math.max(target.damage,maxHp(state,target));return true;
     },
     placeCounters(target, points) {
       if (target.owner !== p.index && (blocksAttackEffect(state, target, p.index) ||

@@ -515,7 +515,7 @@ export const attacks = {
   },function* (r,a,t){
     if(r.p.vstarUsed||r.p.lostZone.length<10)return;
     r.p.vstarUsed=true;
-    if(!r.blocksAttackEffect?.(t))r.placeCounters(t,Math.max(0,r.cardOf(t).hp-t.damage));
+    r.knockoutByEffect(t);
   }],
   'DLR/88': [function* (r,a,t,n){r.deal(a,t,n);yield* searchHand(r,any,2);}],
   '30C/66': [function* (r,a,t,n){r.deal(a,t,n);const pick=yield* r.pickUnits(r.p,'switch',r.benched(r.p),true);if(pick)r.switch(r.p,pick.target);}],
