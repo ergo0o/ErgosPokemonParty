@@ -516,7 +516,7 @@ export const attacks = {
   'FST/113':[function* (r){
     const pick=yield* r.pickCards(r.p,'searchEnergyAttach','deck',id=>r.basicEnergy(id)||r.cards[id].kind==='Special Energy',true);
     if(pick){const target=yield* r.pickUnits(r.p,'accelerate',r.field(r.p).filter(u=>r.cardOf(u).fusionStrike));if(target)r.attach(target.target,r.takeDeckCard(r.p,pick.index),'deck');}r.shuffle(r.p.deck);
-  },function* (r,a,t,n){r.deal(a,t,n);const pick=yield* r.choose(r.p,'returnUnit',[{kind:'confirm'}],{optional:true});if(pick){r.returnUnit(r.p,a,'deck');r.shuffle(r.p.deck);}}],
+  },function* (r,a,t,n){r.deal(a,t,n);const pick=yield* r.choose(r.p,'returnUnit',[{kind:'confirm'}],{optional:true});if(pick&&r.benched(r.p).length){r.returnUnit(r.p,a,'deck');r.shuffle(r.p.deck);}}],
 
   'FST/185':[function* (r,a,t,n){r.deal(a,t,n);r.affect(a,'attackLock',{turn:r.state.turn+2});}],
   'FST/114':[function* (r,a,t){

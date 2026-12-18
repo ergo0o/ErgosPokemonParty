@@ -34,7 +34,7 @@ export const HISTORICAL_ENGINE_CARDS = {
     "attacks": [
       {
         "name": "Spit Innocently",
-        "cost": "WCC",
+        "cost": "WWC",
         "damage": 110
       }
     ],
