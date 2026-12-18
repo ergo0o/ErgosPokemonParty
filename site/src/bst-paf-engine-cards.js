@@ -156,5 +156,84 @@ export const HISTORICAL_ENGINE_CARDS = {
     ],
     "source": "https://limitlesstcg.com/cards/FST/114",
     "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/FST/FST_114_R_EN_LG.png"
+  },
+  "FST/113": {
+    "name": "Mew V",
+    "species": "Mew V",
+    "type": "Psychic",
+    "hp": 180,
+    "stage": 0,
+    "weakness": "Darkness",
+    "resistance": "Fighting",
+    "retreat": 0,
+    "fusionStrike": true,
+    "ruleBox": true,
+    "prizeValue": 2,
+    "kind": "pokemon",
+    "attacks": [
+      {
+        "name": "Energy Mix",
+        "cost": "P",
+        "damage": 0
+      },
+      {
+        "name": "Psychic Leap",
+        "cost": "PC",
+        "damage": 70
+      }
+    ],
+    "source": "https://limitlesstcg.com/cards/FST/113",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/FST/FST_113_R_EN_LG.png"
+  },
+  "FST/124": {
+    "name": "Meloetta",
+    "species": "Meloetta",
+    "type": "Psychic",
+    "hp": 90,
+    "stage": 0,
+    "weakness": "Darkness",
+    "resistance": "Fighting",
+    "retreat": 1,
+    "fusionStrike": true,
+    "kind": "pokemon",
+    "attacks": [
+      {
+        "name": "Melodious Echo",
+        "cost": "PC",
+        "damage": 0
+      }
+    ],
+    "source": "https://limitlesstcg.com/cards/FST/124",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/FST/FST_124_R_EN_LG.png"
+  },
+  "FST/244": {
+    "name": "Fusion Strike Energy",
+    "rule": "Fusion Strike Energy",
+    "kind": "Special Energy",
+    "type": "Colorless",
+    "source": "https://limitlesstcg.com/cards/FST/244",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/FST/FST_244_R_EN_LG.png"
+  },
+  "BRS/151": {
+    "name": "Double Turbo Energy",
+    "rule": "Double Turbo Energy",
+    "kind": "Special Energy",
+    "type": "Colorless",
+    "source": "https://limitlesstcg.com/cards/BRS/151",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/BRS/BRS_151_R_EN_LG.png"
+  },
+  "FST/236": {
+    "name": "Power Tablet",
+    "rule": "Power Tablet",
+    "kind": "Item",
+    "source": "https://limitlesstcg.com/cards/FST/236",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/FST/FST_236_R_EN_LG.png"
+  },
+  "FST/233": {
+    "name": "Elesa's Sparkle",
+    "rule": "Elesa's Sparkle",
+    "kind": "Supporter",
+    "source": "https://limitlesstcg.com/cards/FST/233",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/FST/FST_233_R_EN_LG.png"
   }
 };

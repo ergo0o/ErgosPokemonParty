@@ -23,6 +23,8 @@ export function energyUnits(unit, cardId, state) {
   if (state && cards[cardId].kind === 'Basic Energy' && cards[cardId].type === 'Grass' &&
       field(state.players[unit.owner]).some(u => u.stack.at(-1) === 'MEG/10')) return 'GG';
   switch (cardId) {
+    case 'BRS/151': return 'CC';
+    case 'FST/244': return cardOf(unit).fusionStrike ? '*' : '';
     case 'WHT/86': return cardOf(unit).stage ? 'CCC' : 'C';
     case 'POR/88': return 'P';
     case 'PAL/191': return unit.energy.filter(id => cards[id].kind === 'Special Energy').length > 1 ? 'C' : '*';
@@ -69,6 +71,8 @@ export function attackDamage(state, attacker, target, base, { ignoreWeakness = f
   if (!ignoreTargetEffects && target.stack.at(-1) === 'TWM/112' && from.ability && !(from.type === 'Colorless' && state.stadium?.id === 'DRI/180') && attacker.owner !== target.owner) { result.total = 0; return result; }
 
   if (from.type === 'Fighting') result.bonus = miniTurnEffectAmount(state.players[attacker.owner], 'fightingDamageBonus', state.turn);
+  if (from.fusionStrike) result.bonus += miniTurnEffectAmount(state.players[attacker.owner], 'powerTablet', state.turn);
+  result.bonus -= 20 * attacker.energy.filter(id=>id==='BRS/151').length;
   const clefairyWeakness = from.type === 'Psychic' && to.type === 'Dragon' &&
     field(state.players[attacker.owner]).some(unit => unit.stack.at(-1) === 'JTG/56');
   if (state.stadium?.id !== 'TWM/153' && attacker.poison && attacker.tool === 'PRE/95') result.bonus += 40;

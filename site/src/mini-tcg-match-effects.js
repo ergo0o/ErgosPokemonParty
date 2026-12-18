@@ -77,6 +77,16 @@ const candyPairs = r => r.p.hand.flatMap((id, index) => r.cards[id].stage === 2
   : []);
 
 export const trainers = {
+  'Power Tablet': effect(any,function* (r){r.affect(r.p,'powerTablet',{turn:r.state.turn,amount:30,stack:true});}),
+  "Elesa's Sparkle": effect(r=>r.field(r.p).some(u=>r.cardOf(u).fusionStrike)&&r.p.deck.length>0,function* (r){
+    let targets=r.field(r.p).filter(u=>r.cardOf(u).fusionStrike);
+    for(let i=0;i<2&&targets.length;i++){
+      const pick=yield* r.pickUnits(r.p,'accelerate',targets,i>0);if(!pick)break;
+      const energy=yield* r.pickCards(r.p,'searchEnergyAttach','deck',id=>id==='FST/244',true);
+      if(energy)r.attach(pick.target,r.takeDeckCard(r.p,energy.index),'deck');
+      targets=targets.filter(u=>u!==pick.target);
+    }r.shuffle(r.p.deck);
+  }),
   "Colress's Experiment": effect(deckHasCards,function* (r){
     const shown=r.takeDeckCards(r.p,5);
     for(let i=0,n=Math.min(3,shown.length);i<n;i++){
@@ -502,7 +512,13 @@ const bugOut = function* (r, attacker, target) {
 };
 
 export const attacks = {
-  'FST/185':[function* (r,a,t,n){r.deal(a,t,n);r.affect(a,'attackLock',{turn:r.state.turn+2,attackIndex:0});}],
+  'FST/124':[function* (r,a,t){r.deal(a,t,70*r.field(r.p).reduce((n,u)=>n+u.energy.filter(id=>id==='FST/244').length,0));}],
+  'FST/113':[function* (r){
+    const pick=yield* r.pickCards(r.p,'searchEnergyAttach','deck',id=>r.basicEnergy(id)||r.cards[id].kind==='Special Energy',true);
+    if(pick){const target=yield* r.pickUnits(r.p,'accelerate',r.field(r.p).filter(u=>r.cardOf(u).fusionStrike));if(target)r.attach(target.target,r.takeDeckCard(r.p,pick.index),'deck');}r.shuffle(r.p.deck);
+  },function* (r,a,t,n){r.deal(a,t,n);const pick=yield* r.choose(r.p,'returnUnit',[{kind:'confirm'}],{optional:true});if(pick){r.returnUnit(r.p,a,'deck');r.shuffle(r.p.deck);}}],
+
+  'FST/185':[function* (r,a,t,n){r.deal(a,t,n);r.affect(a,'attackLock',{turn:r.state.turn+2});}],
   'FST/114':[function* (r,a,t){
     const options=r.benched(r.p).filter(u=>r.cardOf(u).fusionStrike).flatMap(u=>r.cardOf(u).attacks.filter(at=>at.name!=='Cross Fusion Strike').map(at=>({kind:'attackChoice',card:u.stack.at(-1),attack:at,attackIndex:r.cardOf(u).attacks.indexOf(at)})));
     const pick=yield* r.choose(r.p,'copyAttack',options,{force:true});
