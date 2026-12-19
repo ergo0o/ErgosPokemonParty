@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {session,identity,revoke,digest,SESSION_MS} from '../lib/party-auth.js';
+test('independent device sessions survive another device login/logout; expired tokens are cleaned in bounded batches',async t=>{
+ const sqlite=new DatabaseSync(':memory:');t.after(()=>sqlite.close());
+ sqlite.exec("CREATE TABLE party_users(id TEXT PRIMARY KEY, username TEXT, role TEXT);CREATE TABLE party_sessions(token_hash TEXT PRIMARY KEY,user_id TEXT,expires_at INTEGER);INSERT INTO party_users VALUES('alice','Alice','player'),('bob','Bob','player')");
+ const env={TCG_DB:{prepare(sql){return{bind(...args){return {async run(){return sqlite.prepare(sql).run(...args)},async first(){return sqlite.prepare(sql).get(...args)??null}}}}}}};
+ const put=sqlite.prepare('INSERT INTO party_sessions VALUES(?,?,?)');
+ for(let i=0;i<125;i++)put.run('expired-'+i,'alice',Date.now()-1);
+ const alice={key:'alice'},bob={key:'bob'};
+ const [a,b]=await Promise.all([session(env,alice),session(env,alice)]);
+ assert.notEqual(a,b);assert.equal((await identity(env,a)).username,'Alice');assert.equal((await identity(env,b)).username,'Alice');
+ assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM party_sessions WHERE expires_at<=?').get(Date.now()).n,0);
+ const c=await session(env,bob);await revoke(env,a);
+ assert.equal(await identity(env,a),null);assert.equal((await identity(env,b)).username,'Alice');assert.equal((await identity(env,c)).username,'Bob');
+ sqlite.prepare('UPDATE party_sessions SET expires_at=0 WHERE token_hash=?').run(await digest(b));assert.equal(await identity(env,b),null);
+ await session(env,bob);assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM party_sessions WHERE expires_at=0').get().n,0);
+ assert.ok(sqlite.prepare('SELECT expires_at FROM party_sessions WHERE token_hash=?').get(await digest(c)).expires_at<=Date.now()+SESSION_MS);
+});

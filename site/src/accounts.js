@@ -1,5 +1,8 @@
 /* Authenticated profiles never fall back to browser guest/test data. */
-(()=>{let testBackup=null, identity=null, values={}, revision=0, dirty=false, pending=null, timer=null, failure='', epoch=0, authBusy=false, invalidated=false, operation=null, conflict=false, base={}, adminRevision=0, conflictPaths=[], snapshotId=null, storageId=null, priorSlot=null, strictRecovery=false, storageWarning=false, retryTimer=null, retryDelay=2000;const native=window.localStorage,sessionSignal='party-session-change:v1';const announce=()=>{try{native.setItem(sessionSignal,String(Date.now())+':'+Math.random());}catch{}};const status=()=>{const e=document.getElementById('syncStatus');if(e)e.textContent=identity?(testBackup?'Testmodus · nichts wird gespeichert':conflict?'Profilkonflikt – Änderungen prüfen':failure?(storageWarning?'Speichern fehlgeschlagen – Entwurf herunterladen':window.navigator?.onLine===false?'Offline · Entwurf lokal gespeichert':'Speichern fehlgeschlagen – erneut versuchen'):dirty||pending?(storageWarning?'Lokal nur vorübergehend gesichert – erneut versuchen':'Wird gespeichert …'):'Gespeichert'):''};
+(()=>{let testBackup=null, identity=null, values={}, revision=0, dirty=false, pending=null, timer=null, failure='', epoch=0, authBusy=false, invalidated=false, operation=null, conflict=false, base={}, adminRevision=0, conflictPaths=[], snapshotId=null, storageId=null, priorSlot=null, strictRecovery=false, storageWarning=false, retryTimer=null, retryDelay=2000;// Access itself can throw SecurityError in restricted browser contexts.
+const native=(()=>{try{return window.localStorage;}catch{return null;}})(),guestMemory=new Map(),listedRecovery=new Map(),sessionSignal='party-session-change:v1';
+const MAX_DRAFT_BYTES=2000000;
+const byteSize=s=>{let n=0;for(const c of s){const cp=c.codePointAt(0);n+=cp<128?1:cp<2048?2:cp<65536?3:4;if(n>MAX_DRAFT_BYTES)return n;}return n;};const announce=()=>{try{native.setItem(sessionSignal,String(Date.now())+':'+Math.random());}catch{}};const status=()=>{const e=document.getElementById('syncStatus');if(e)e.textContent=identity?(testBackup?'Testmodus · nichts wird gespeichert':conflict?'Profilkonflikt – Änderungen prüfen':failure?(storageWarning?'Speichern fehlgeschlagen – Entwurf herunterladen':window.navigator?.onLine===false?'Offline · Entwurf lokal gespeichert':'Speichern fehlgeschlagen – erneut versuchen'):dirty||pending?(storageWarning?'Lokal nur vorübergehend gesichert – erneut versuchen':'Wird gespeichert …'):'Gespeichert'):''};
 async function api(route,method='GET',body,checkAccount=true){return window.TCGTransport.request(route,{method,body,account:checkAccount?identity?.username:undefined});}
 async function auth(route,body){if(authBusy)throw Error('Eine Anmeldung läuft bereits.');authBusy=true;const g=epoch;try{const j=await api(route,'POST',body,false);if(g!==epoch)throw Error('Sitzung wurde während der Anmeldung gewechselt. Bitte erneut anmelden.');setIdentity(j);announce();}finally{authBusy=false;}}
 const copy=x=>JSON.parse(JSON.stringify(x));
@@ -11,28 +14,44 @@ const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9
 function snapshot(){return {version:2,account:identity.username,revision,adminRevision,base,values,operation,conflict,conflictPaths,snapshotId,storageId,strictRecovery};}
 function journal(){
  if(!identity||testBackup)return;
- const key=journalKey(identity.username),slot=storageId?recoveryPrefix(identity.username)+storageId:null;
- try{const storage=window.sessionStorage;if(storage){if(dirty||operation)storage.setItem(key,JSON.stringify(snapshot()));else storage.removeItem(key);}}catch{}
+ const key=journalKey(identity.username),slot=storageId?recoveryPrefix(identity.username)+storageId:null,unsaved=!!(dirty||operation);
+ let raw=null;
+ if(unsaved){try{raw=JSON.stringify({...snapshot(),updated:Date.now()});if(byteSize(raw)>MAX_DRAFT_BYTES)raw=null;}catch{}}
+ try{const storage=window.sessionStorage;if(storage){if(unsaved){if(raw!==null)storage.setItem(key,raw);}else storage.removeItem(key);}}catch{}
+ // A failed quota write never deletes the older recoverable copy or other accounts' data.
  try{
-  if(slot){
-   if(dirty||operation)native.setItem(slot,JSON.stringify({...snapshot(),updated:Date.now()}));
-   else native.removeItem?.(slot);
-   storageWarning=false;
-  }else if(dirty||operation)storageWarning=true;
- }catch{storageWarning=true;}
+  if(!native||!slot)throw Error('Kein dauerhafter Browserspeicher');
+  if(unsaved){if(raw===null)throw Error('Entwurf zu gross');native.setItem(slot,raw);}
+  else native.removeItem(slot);
+  storageWarning=false;
+ }catch{storageWarning=unsaved;}
  // Only remove the prior page's exact saved copy, never a concurrently updated tab.
- if(!(dirty||operation)&&priorSlot){
-  try{if(native.getItem(priorSlot.key)===priorSlot.raw)native.removeItem?.(priorSlot.key);}catch{}
+ if(!unsaved&&priorSlot){
+  try{if(native?.getItem(priorSlot.key)===priorSlot.raw)native.removeItem(priorSlot.key);}catch{}
   priorSlot=null;
  }
 }
-function readDraft(name){try{const d=JSON.parse(window.sessionStorage?.getItem(journalKey(name))||'null');if(d){return validateDraft(JSON.stringify(d.account===undefined?{...d,account:name}:d));}}catch{}return null;}
+function readDraft(name){
+ try{
+  const storage=window.sessionStorage,raw=storage?.getItem(journalKey(name));if(!raw||byteSize(raw)>MAX_DRAFT_BYTES)return null;
+  const d=JSON.parse(raw);
+  return validateDraft(JSON.stringify(d.account===undefined?{...d,account:name}:d));
+ }catch{return null;}
+}
 function recoveryList(){
+ listedRecovery.clear();
  if(!identity||testBackup)return [];
  const prefix=recoveryPrefix(identity.username),out=[];
- try{for(let i=0;i<native.length;i++){
+ try{for(let i=0;i<(native?.length??0);i++){
   const key=native.key(i);if(!key?.startsWith(prefix)||key===prefix+storageId)continue;
-  const raw=native.getItem(key);try{const d=validateDraft(raw);out.push({id:key.slice(prefix.length),revision:d.revision,updated:Number.isFinite(d.updated)?d.updated:0,snapshotId:d.snapshotId??null});}catch{/* Malformed local entries never enter recovery. */}
+  const id=key.slice(prefix.length),raw=native.getItem(key);if(raw===null)continue;
+  let d;try{if(!uuid(id))throw Error('Ungültiger Speicherplatz');d=validateDraft(raw);}catch{}
+  listedRecovery.set(id,{key,raw});
+  out.push({id,revision:d?.revision??null,updated:Number.isFinite(d?.updated)?d.updated:0,snapshotId:d?.snapshotId??null,invalid:!d,bytes:byteSize(raw)});
+ }}catch{}
+ // A corrupt session draft is not silently overwritten on login and can be deleted explicitly.
+ try{const key=journalKey(identity.username),raw=window.sessionStorage?.getItem(key);if(raw&&!dirty&&!operation&&!readDraft(identity.username)){
+  const id='session';listedRecovery.set(id,{key,raw,session:true});out.push({id,revision:null,updated:0,snapshotId:null,invalid:true,bytes:byteSize(raw)});
  }}catch{}
  return out.sort((a,b)=>b.updated-a.updated||a.id.localeCompare(b.id));
 }
@@ -43,7 +62,7 @@ function retryLater(error,g){
  retryTimer=setTimeout(()=>{retryTimer=null;if(g===epoch&&identity&&dirty&&!conflict&&!testBackup&&window.navigator?.onLine!==false)flush();},delay);
 }
 function setIdentity(j){
- clearTimeout(timer);stopRetry();epoch++;pending=null;testBackup=null;identity=j?.identity||null;invalidated=false;
+ if(identity&&!testBackup&&(dirty||operation))journal();listedRecovery.clear();clearTimeout(timer);stopRetry();epoch++;pending=null;testBackup=null;identity=j?.identity||null;invalidated=false;
  values=j?.values||{};base=copy(values);revision=j?.revision||0;adminRevision=j?.adminRevision??0;
  dirty=false;failure='';operation=null;conflict=false;conflictPaths=[];snapshotId=null;storageId=newId();priorSlot=null;strictRecovery=false;storageWarning=false;
  if(identity){
@@ -54,6 +73,7 @@ function setIdentity(j){
    strictRecovery=true; // A restored draft may be a duplicated tab; replay only exact receipts/revisions.
    if(uuid(d.storageId)){const key=recoveryPrefix(identity.username)+d.storageId;try{const raw=native.getItem(key);if(raw){const stored=JSON.parse(raw);if(stored.snapshotId===d.snapshotId&&stored.revision===d.revision&&same(stored.values,d.values)&&same(stored.base,d.base)&&same(stored.operation,d.operation))priorSlot={key,raw};}}catch{}}
    conflict=d.conflict||false;conflictPaths=Array.isArray(d.conflictPaths)?d.conflictPaths:[];
+   if(d.revision>(j.revision||0)||d.revision===(j.revision||0)&&!same(d.base,j.values||{})){conflict='uncertain';conflictPaths=['Lokaler Ausgangsstand stimmt nicht mit der Serverrevision überein.'];}
    journal();if(dirty&&!conflict)timer=setTimeout(flush,300);
   }
  }
@@ -212,10 +232,10 @@ async function retry(){
 function draft(){return identity&&!testBackup&&(dirty||operation)?JSON.stringify({...snapshot(),updated:Date.now()},null,2):null;}
 function allowedFor(k,name){return k==='tcg-v21-profiles'||k==='tcg-access:v21:'+name||k.startsWith('mesWarn:v21:'+name+':');}
 function allowed(k){return allowedFor(k,identity?.username);}
-const reserved=k=>typeof k==='string'&&(k.startsWith(recoveryNamespace)||k.startsWith('party-profile-draft:v1:'));
+const reserved=k=>typeof k==='string'&&(k===sessionSignal||k.startsWith(recoveryNamespace)||k.startsWith('party-profile-draft:v1:'));
 function validateDraft(raw){
  if(!identity||testBackup)throw Error('Bitte mit dem passenden Spielerkonto anmelden.');
- if(typeof raw!=='string'||raw.length>1000000)throw Error('Entwurf ist zu gross oder ungültig.');
+ if(typeof raw!=='string'||byteSize(raw)>MAX_DRAFT_BYTES)throw Error('Entwurf ist zu gross oder ungültig.');
  let d;try{d=JSON.parse(raw);}catch{throw Error('Ungültige JSON-Entwurfsdatei.');}
  if(!isObject(d)||d.account!==identity.username)throw Error('Entwurf gehört nicht zu diesem Spielerkonto.');
  if(d.version!==undefined&&d.version!==2)throw Error('Unbekanntes Entwurfsformat.');
@@ -228,7 +248,7 @@ function validateDraft(raw){
   return isObject(root)&&Object.keys(root).every(k=>!['__proto__','prototype','constructor'].includes(k)&&safeTree(root[k],depth+1));
  };
  const validateValues=v=>{
-  if(!isObject(v)||JSON.stringify(v).length>230000)throw Error('Ungültige oder zu grosse Profildaten.');
+  if(!isObject(v)||byteSize(JSON.stringify(v))>249000)throw Error('Ungültige oder zu grosse Profildaten.');
   for(const [k,x] of Object.entries(v)){
    if(typeof x!=='string'||!allowedFor(k,identity.username))throw Error('Fremder oder ungültiger Profilbereich.');
    if(k==='tcg-v21-profiles'||k==='tcg-access:v21:'+identity.username){
@@ -252,7 +272,11 @@ function validateDraft(raw){
   }
  };
  validateValues(d.base);validateValues(d.values);
- if(d.operation!=null){if(!isObject(d.operation)||!uuid(d.operation.id))throw Error('Ungültige Speicherkennung.');validateValues(d.operation.values);}
+ if(d.operation!=null){if(!isObject(d.operation)||!uuid(d.operation.id)||['uncertain','rejected'].some(k=>d.operation[k]!==undefined&&typeof d.operation[k]!=='boolean'))throw Error('Ungültige Speicherkennung.');validateValues(d.operation.values);}
+ if(d.storageId!=null&&!uuid(d.storageId))throw Error('Ungültiger Speicherplatz.');
+ if(d.updated!==undefined&&(!nonnegative(d.updated)||d.updated>8640000000000000))throw Error('Ungültiger Zeitstempel.');
+ if(d.conflict!==undefined&&![false,'fields','barrier','uncertain'].includes(d.conflict))throw Error('Ungültiger Konfliktstatus.');
+ if(d.conflictPaths!==undefined&&(!Array.isArray(d.conflictPaths)||d.conflictPaths.length>10000||!d.conflictPaths.every(x=>typeof x==='string')))throw Error('Ungültige Konfliktfelder.');
  if(d.snapshotId!=null&&!uuid(d.snapshotId))throw Error('Ungültige Entwurfskennung.');
  return d;
 }
@@ -283,22 +307,27 @@ async function importDraft(raw,sourceId){
  }finally{importing=false;}
 }
 function discardRecovery(id,expected){
- if(!identity||testBackup||!uuid(id)||id===storageId)return false;
- const key=recoveryPrefix(identity.username)+id;
- const raw=native.getItem(key);if(!raw)return false;
- const d=validateDraft(raw);
- if(expected&&(d.updated!==expected.updated||d.snapshotId!==expected.snapshotId))throw Error('Entwurf wurde in einem anderen Tab aktualisiert. Bitte Liste neu öffnen.');
- if(!window.confirm?.('Diesen gespeicherten lokalen Entwurf endgültig entfernen?'))return false;
- if(native.getItem(key)!==raw)throw Error('Entwurf wurde inzwischen aktualisiert.');
- native.removeItem(key);return true;
+ if(!identity||testBackup||id===storageId)return false;
+ const entry=listedRecovery.get(id);if(!entry||!expected||expected.id!==id)return false;
+ const g=epoch,storage=entry.session?window.sessionStorage:native;
+ if(!storage||storage.getItem(entry.key)!==entry.raw)throw Error('Entwurf wurde in einem anderen Tab aktualisiert. Bitte Liste neu öffnen.');
+ if(entry.session&&(dirty||operation))throw Error('Der aktuelle Entwurf wird noch verwendet.');
+ if(!window.confirm?.('Diesen gespeicherten lokalen Entwurf endgültig entfernen? Ungespeicherter Fortschritt kann verloren gehen.'))return false;
+ if(g!==epoch||storage.getItem(entry.key)!==entry.raw)throw Error('Entwurf oder Konto wurde inzwischen geändert.');
+ storage.removeItem(entry.key);listedRecovery.delete(id);return true;
+}
+function discardAllRecovery(){
+ if(!identity||testBackup)return 0;
+ const rows=recoveryList(),g=epoch,entries=rows.map(row=>listedRecovery.get(row.id));
+ if(!entries.length||!window.confirm?.('Alle '+entries.length+' älteren lokalen Entwürfe dieses Kontos endgültig entfernen? Der aktuelle Entwurf bleibt erhalten. Ungespeicherter Fortschritt kann verloren gehen.'))return 0;
+ if(g!==epoch)return 0;let removed=0;
+ for(const entry of entries){try{const storage=entry.session?window.sessionStorage:native;if(entry.session&&(dirty||operation))continue;if(storage?.getItem(entry.key)===entry.raw){storage.removeItem(entry.key);removed++;}}catch{}}
+ listedRecovery.clear();return removed;
 }
 async function recoverLocal(id){
  if(!identity||!uuid(id))throw Error('Ungültiger Entwurf.');
- const raw=native.getItem(recoveryPrefix(identity.username)+id);if(!raw)throw Error('Entwurf nicht mehr vorhanden.');
+ const raw=native?.getItem(recoveryPrefix(identity.username)+id);if(!raw)throw Error('Entwurf nicht mehr vorhanden.');
  return importDraft(raw,id);
 }
-window.TCGStore={getItem(k){if(reserved(k))return null;if(!identity)return invalidated?null:native.getItem(k);if(!allowed(k))return null;return Object.hasOwn(values,k)?values[k]:null;},setItem(k,v){if(reserved(k))return;if(!identity){if(!invalidated)native.setItem(k,v);return;}if(!allowed(k))return;v=String(v);if(values[k]!==v){values[k]=v;schedule();}}};
-window.TCGAccount={get name(){return identity?.username||'Gast'},get generation(){return epoch},invalidateSession,get online(){return !!identity},get admin(){return identity?.role==='admin'},get testing(){return !!testBackup},async enterTest(){if(identity?.role!=='admin'||testBackup)return;if(!await flush())throw Error('Speichern fehlgeschlagen.');testBackup={values,revision};values={};dirty=false;status();},exitTest(){if(!testBackup)return;values=testBackup.values;revision=testBackup.revision;testBackup=null;dirty=false;status();},async adminList(){if(identity?.role!=='admin')throw Error('Kein Adminzugriff.');return api('admin/accounts');},async adminChange(body){if(identity?.role!=='admin')throw Error('Kein Adminzugriff.');return api('admin/change','POST',body);},async login(username,password){if(location.protocol==='file:')throw Error('Spieler-Login ist erst auf der Webseite verfügbar.');await auth('login',{username,password});},async register(username,password,invite){await auth('register',{username,password,invite});},async restore(){if(location.protocol==='file:')return false;if(authBusy)return false;authBusy=true;const g=epoch;try{const data=await api('profile','GET',undefined,false);if(g!==epoch)return false;setIdentity(data);return true}catch{return false}finally{authBusy=false}},async logout(){if(authBusy)throw Error('Eine Anmeldung läuft bereits.');authBusy=true;const g=epoch;try{if(testBackup)this.exitTest();if(identity){const saved=await flush();if(g!==epoch)return;if(!saved&&!window.confirm('Fortschritt konnte nicht gespeichert werden. Trotzdem abmelden?'))throw Error(failure||'Fortschritt konnte nicht gespeichert werden.');try{await api('logout','POST',{});}catch(e){if(e.status!==401)throw e;return;}if(g!==epoch)return;setIdentity(null);announce();}else setIdentity(null);}finally{authBusy=false;}},flush,retry,status,draft,importDraft,recoveryList,recoverLocal,discardRecovery,get storageWarning(){return storageWarning},get conflict(){return !!conflict}};window.addEventListener('online',()=>{if(identity&&dirty&&!pending&&!testBackup&&!conflict){stopRetry();flush();}});window.addEventListener('pagehide',()=>{if(identity&&!testBackup&&(dirty||operation))journal();});window.addEventListener('beforeunload',e=>{if(identity&&(dirty||pending||operation)){e.preventDefault();e.returnValue='';}});})();
-
-
-
+window.TCGStore={getItem(k){if(reserved(k))return null;if(!identity){if(invalidated)return null;if(guestMemory.has(k))return guestMemory.get(k);try{return native?.getItem(k)??null;}catch{return null;}}if(!allowed(k))return null;return Object.hasOwn(values,k)?values[k]:null;},setItem(k,v){if(reserved(k))return;if(!identity){if(!invalidated){v=String(v);try{if(!native)throw Error();native.setItem(k,v);guestMemory.delete(k);}catch{guestMemory.set(k,v);}}return;}if(!allowed(k))return;v=String(v);if(k==='tcg-v21-profiles'){try{const profile=JSON.parse(v);if(!isObject(profile)||Object.keys(profile).some(n=>n!==identity.username))return;}catch{return;}}if(values[k]!==v){values[k]=v;schedule();}}};
+window.TCGAccount={get name(){return identity?.username||'Gast'},get generation(){return epoch},invalidateSession,get online(){return !!identity},get admin(){return identity?.role==='admin'},get testing(){return !!testBackup},async enterTest(){if(identity?.role!=='admin'||testBackup)return;if(!await flush())throw Error('Speichern fehlgeschlagen.');testBackup={values,revision};values={};dirty=false;status();},exitTest(){if(!testBackup)return;values=testBackup.values;revision=testBackup.revision;testBackup=null;dirty=false;status();},async adminList(){if(identity?.role!=='admin')throw Error('Kein Adminzugriff.');return api('admin/accounts');},async adminChange(body){if(identity?.role!=='admin')throw Error('Kein Adminzugriff.');return api('admin/change','POST',body);},async login(username,password){if(location.protocol==='file:')throw Error('Spieler-Login ist erst auf der Webseite verfügbar.');await auth('login',{username,password});},async register(username,password,invite){await auth('register',{username,password,invite});},async restore(){if(location.protocol==='file:')return false;if(authBusy)return false;authBusy=true;const g=epoch;try{const data=await api('profile','GET',undefined,false);if(g!==epoch)return false;setIdentity(data);return true}catch{return false}finally{authBusy=false}},async logout(){if(authBusy)throw Error('Eine Anmeldung läuft bereits.');authBusy=true;const g=epoch;try{if(testBackup)this.exitTest();if(identity){const saved=await flush();if(g!==epoch)return;if(!saved&&!window.confirm(storageWarning?'Der Entwurf konnte nicht dauerhaft auf diesem Gerät gesichert werden. Lade ihn vor dem Abmelden herunter. Trotzdem abmelden und möglichen Fortschrittsverlust akzeptieren?':'Fortschritt konnte nicht gespeichert werden. Der lokale Entwurf bleibt auf diesem Gerät. Trotzdem abmelden?'))throw Error(failure||'Fortschritt konnte nicht gespeichert werden.');try{await api('logout','POST',{});}catch(e){if(e.status!==401)throw e;return;}if(g!==epoch)return;setIdentity(null);announce();}else setIdentity(null);}finally{authBusy=false;}},flush,retry,status,draft,importDraft,recoveryList,recoverLocal,discardRecovery,discardAllRecovery,get storageWarning(){return storageWarning},get conflict(){return !!conflict}};window.addEventListener('online',()=>{if(identity&&dirty&&!pending&&!testBackup&&!conflict){stopRetry();flush();}});window.addEventListener('pagehide',()=>{if(identity&&!testBackup&&(dirty||operation))journal();});window.addEventListener('beforeunload',e=>{if(identity&&(dirty||pending||operation)){e.preventDefault();e.returnValue='';}});})();

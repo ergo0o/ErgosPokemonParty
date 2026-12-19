@@ -1,0 +1,83 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {randomUUID} from 'node:crypto';
+const {chromium}=createRequire(import.meta.url)('playwright');
+const profileKey='tcg-v21-profiles',prefix='party-profile-recovery:v2:';
+const scriptNames=['party-transport.js','accounts.js','menu.js'];
+const files=new Map(scriptNames.map(n=>['/'+n,readFileSync(new URL('../../site/src/'+n,import.meta.url),'utf8')]));
+// Real production account, transport and menu scripts, with a minimal isolated page
+// shell and a deterministic HTTP API. No production credentials or gameplay assets.
+const html=`<!doctype html><main id="home"><div class="hero"><select id="account"></select></div></main><main id="arena" hidden></main><dialog id="modal"><div id="modalContent"></div></dialog><script>
+const $=id=>document.getElementById(id),path=()=>'/blank',data={pokemon:['MEG001','SSP057','TWM130'].map(id=>({id,image:'blank'}))};
+const escapeStat=x=>String(x),info=html=>{const d=$('modalContent');d.innerHTML=html;if(!$('modal').open)$('modal').showModal();return d};
+</script>${scriptNames.map(n=>'<script src="/'+n+'"></script>').join('')}`;
+async function fixture(t){
+ const sessions=new Map(),profiles=new Map(),receipts=new Map();let writes=0;
+ const server=createServer(async(req,res)=>{
+  const url=new URL(req.url,'http://localhost'),path=url.pathname;const json=(status,body,headers={})=>{res.writeHead(status,{'content-type':'application/json',...headers});res.end(JSON.stringify(body));};
+  if(files.has(path)){res.writeHead(200,{'content-type':'application/javascript'});res.end(files.get(path));return;}
+  if(path==='/'){res.writeHead(200,{'content-type':'text/html'});res.end(html);return;}
+  if(path==='/api/access')return json(200,{locked:false});
+  const token=req.headers.cookie?.match(/testsession=([^;]+)/)?.[1],name=sessions.get(token);
+  let body={};if(req.method==='POST'||req.method==='PUT'){let raw='';for await(const c of req)raw+=c;body=JSON.parse(raw);}
+  const state=n=>profiles.get(n)||{revision:0,values:{},adminRevision:0};
+  const result=n=>({identity:{username:n,role:'player'},...state(n)});
+  if(path==='/api/login'){sessions.delete(token);const next=randomUUID();sessions.set(next,body.username);return json(200,result(body.username),{'set-cookie':'testsession='+next+'; Path=/; HttpOnly; SameSite=Lax'});}
+  if(!name||req.headers['x-party-account']&&req.headers['x-party-account']!==name)return json(401,{error:'Sitzung abgelaufen'});
+  if(path==='/api/logout'){sessions.delete(token);return json(200,{ok:true},{'set-cookie':'testsession=; Max-Age=0; Path=/'});}
+  if(path==='/api/profile'&&req.method==='GET')return json(200,result(name));
+  if(path==='/api/profile'&&req.method==='PUT'){
+   const old=state(name);const saved=receipts.get(name+':'+body.saveId);if(saved)return json(200,{...saved,currentRevision:old.revision});
+   if(body.username!==name||body.revision!==old.revision)return json(409,{error:'Revision geändert'});
+   const current={revision:old.revision+1,values:body.values,lastSaveId:body.saveId,adminRevision:body.recovery?old.revision+1:old.adminRevision};profiles.set(name,current);receipts.set(name+':'+body.saveId,{revision:current.revision,adminRevision:current.adminRevision});writes++;return json(200,{revision:current.revision,adminRevision:current.adminRevision});
+  }
+  res.writeHead(404);res.end();
+ });
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;t.after(async()=>{await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r));});
+ browser=await chromium.launch({headless:true,...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{}),args:['--no-sandbox']});
+ const origin='http://127.0.0.1:'+server.address().port;
+ async function page(options={}){const context=await browser.newContext(options);const p=await context.newPage();p.on('dialog',d=>d.accept());return {context,p};}
+ async function login(p,name){await p.goto(origin);await p.locator('#tierLogin input[name=username]').fill(name);await p.locator('#tierLogin input[name=password]').fill('test-password');await p.locator('#tierLogin button').click();await p.locator('.menuTile[data-nav=profile]').waitFor();}
+ async function recovery(p){await p.locator('.menuTile[data-nav=profile]').click();await p.locator('#profileRecovery').click();await p.locator('#recoveryList').waitFor();}
+ return {browser,origin,page,login,recovery,profiles,get writes(){return writes}};
+}
+const draft=(p,n)=>p.evaluate(([key,n])=>TCGStore.setItem(key,JSON.stringify({[TCGAccount.name]:{wins:n}})),[profileKey,n]);
+test('browser restart recovery; corrupted and foreign drafts are isolated in actual menu',async t=>{
+ const f=await fixture(t),a=await f.page();await f.login(a.p,'Alice');
+ await a.context.setOffline(true);await draft(a.p,1);assert.equal(await a.p.evaluate(()=>TCGAccount.flush()),false);
+ const aliceBad=prefix+'Alice:'+randomUUID(),bobBad=prefix+'Bob:'+randomUUID();
+ await a.p.evaluate(([a,b])=>{localStorage.setItem(a,'broken');localStorage.setItem(b,'foreign');},[aliceBad,bobBad]);
+ const saved=await a.context.storageState();await a.context.close();
+ const b=await f.page({storageState:saved});await b.p.goto(f.origin);await b.p.locator('.menuTile[data-nav=profile]').waitFor();await f.recovery(b.p);
+ assert.equal(await b.p.locator('#recoveryList > div').count(),2);
+ const corrupt=b.p.locator('#recoveryList > div').filter({hasText:'Beschädigter'});assert.equal(await corrupt.getByRole('button',{name:'Prüfen und wiederherstellen'}).isDisabled(),true);
+ await corrupt.getByRole('button',{name:'Entfernen'}).click();assert.equal(await b.p.locator('#recoveryList > div').count(),1);
+ await b.p.getByRole('button',{name:'Prüfen und wiederherstellen'}).click();await b.p.getByText('Entwurf erfolgreich geprüft und gespeichert.').waitFor();
+ assert.equal(f.writes,1);assert.equal(JSON.parse(f.profiles.get('Alice').values[profileKey]).Alice.wins,1);
+ assert.equal(await b.p.evaluate(k=>localStorage.getItem(k),bobBad),'foreign');assert.equal(await b.p.evaluate(k=>localStorage.getItem(k),aliceBad),null);
+ await b.context.close();
+});
+test('quota failure exposes real download and preserves current data until reconnect',async t=>{
+ const f=await fixture(t),a=await f.page({acceptDownloads:true});await f.login(a.p,'Alice');
+ await a.p.evaluate(()=>{const set=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k.startsWith('party-profile-'))throw new DOMException('Full','QuotaExceededError');return set.call(this,k,v);};});
+ await a.context.setOffline(true);await draft(a.p,2);assert.equal(await a.p.evaluate(()=>TCGAccount.flush()),false);
+ assert.equal(await a.p.evaluate(()=>TCGAccount.storageWarning),true);await f.recovery(a.p);
+ const downloadEvent=a.p.waitForEvent('download');await a.p.locator('#recoveryExport').click();const download=await downloadEvent;assert.equal(download.suggestedFilename(),'party-profil-entwurf.json');const raw=JSON.parse(readFileSync(await download.path(),'utf8'));assert.equal(JSON.parse(raw.values[profileKey]).Alice.wins,2);
+ await a.context.setOffline(false);await a.p.evaluate(()=>TCGAccount.flush());assert.equal(JSON.parse(f.profiles.get('Alice').values[profileKey]).Alice.wins,2);
+ await a.context.close();
+});
+test('two independent browser contexts merge same-account changes and logout is device-scoped',async t=>{
+ const f=await fixture(t),a=await f.page(),b=await f.page();await Promise.all([f.login(a.p,'Alice'),f.login(b.p,'Alice')]);
+ await Promise.all([draft(a.p,1),draft(b.p,1)]);assert.equal(await a.p.evaluate(()=>TCGAccount.flush()),true);assert.equal(await b.p.evaluate(()=>TCGAccount.flush()),true);
+ assert.equal(JSON.parse(f.profiles.get('Alice').values[profileKey]).Alice.wins,2);
+ await a.p.locator('.newMenu button[data-nav=login]').click();await a.p.locator('#tierLogin').waitFor();
+ await b.p.reload();await b.p.locator('.menuTile[data-nav=profile]').waitFor();assert.equal(await b.p.evaluate(()=>TCGAccount.name),'Alice');
+ assert.equal(await b.p.evaluate(k=>JSON.parse(TCGStore.getItem(k)).Alice.wins,profileKey),2);await a.context.close();await b.context.close();
+});
+test('blocked localStorage getter leaves login and authenticated writes functional',async t=>{
+ const f=await fixture(t),a=await f.page();await a.context.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw new DOMException('Blocked','SecurityError');}}));
+ await f.login(a.p,'Alice');await draft(a.p,1);assert.equal(await a.p.evaluate(()=>TCGAccount.flush()),true);assert.equal(f.writes,1);await a.context.close();
+});

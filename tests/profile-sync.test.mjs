@@ -20,11 +20,11 @@ function backend(){
   }throw Error(route);
  },get values(){return values},get revision(){return revision}};
 }
-function client(server,drafts=new Map(),confirm=()=>false,durable=new Map()){
+function client(server,drafts=new Map(),confirm=()=>false,durable=new Map(),options={}){
  const callbacks=new Map(),timers=new Map(),navigator={onLine:true};let next=0;
- const storage=map=>({get length(){return map.size},key:i=>[...map.keys()][i]??null,getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)});
+ const storage=map=>({get length(){return map.size},key:i=>[...map.keys()][i]??null,getItem:k=>map.get(k)??null,setItem:(k,v)=>{if(options.fail?.(map,k,v))throw Error('QuotaExceededError');map.set(k,v);},removeItem:k=>map.delete(k)});
  const ctx=vm.createContext({crypto:{randomUUID},sessionStorage:storage(drafts),localStorage:storage(durable),document:{getElementById:()=>null},navigator,location:{protocol:'https:'},setTimeout:(f,delay)=>{timers.set(++next,{f,delay});return next},clearTimeout:i=>timers.delete(i),addEventListener:(n,f)=>callbacks.set(n,f),confirm,TCGTransport:{request:server.request.bind(server)}});
- ctx.window=ctx;vm.runInContext(source,ctx);return {account:ctx.TCGAccount,store:ctx.TCGStore,drafts,durable,callbacks,timers,navigator};
+ if(options.blockStorage)Object.defineProperty(ctx,'localStorage',{get(){throw Error('SecurityError')}});ctx.window=ctx;vm.runInContext(source,ctx);return {account:ctx.TCGAccount,store:ctx.TCGStore,drafts,durable,callbacks,timers,navigator};
 }
 const key='tcg-v21-profiles',notice='mesWarn:v21:Alice:foo',profile=n=>JSON.stringify({Alice:{wins:n}});
 test('recover a committed write with lost response without adding another revision',async()=>{const server=backend(),a=client(server);await a.account.login('Alice','pass');a.store.setItem(key,profile(1));server.loseNext();assert.equal(await a.account.flush(),false);assert.equal(await a.account.flush(),true);assert.equal(server.revision,1);assert.equal(server.writes[0].saveId,server.writes[1].saveId);assert.equal(a.drafts.size,0);});
@@ -214,4 +214,54 @@ test('deleting a listed recovery record refuses a newer version written by anoth
  await a.account.login('Alice','pass');await b.account.login('Alice','pass');a.store.setItem(key,profile(1));
  const row=b.account.recoveryList()[0];a.store.setItem(key,profile(2));
  assert.throws(()=>b.account.discardRecovery(row.id,row),/aktualisiert/);assert.equal(b.account.recoveryList().length,1);
+});
+
+test('damaged local records are deletable, never recovered, and never disclose foreign records',async()=>{
+ const server=backend(),durable=new Map(),drafts=new Map(),a=client(server,drafts,()=>true,durable);
+ const alice='party-profile-recovery:v2:Alice:'+randomUUID(),bob='party-profile-recovery:v2:Bob:'+randomUUID();
+ durable.set(alice,'broken');durable.set(bob,'private');drafts.set('party-profile-draft:v1:Alice','not json');
+ await a.account.login('Alice','pass');
+ const rows=a.account.recoveryList();assert.equal(rows.length,2);assert.ok(rows.every(r=>r.invalid));
+ assert.equal(a.store.getItem(alice),null);assert.equal(a.store.getItem('party-session-change:v1'),null);
+ await assert.rejects(a.account.recoverLocal(rows.find(r=>r.id!=='session').id));assert.equal(server.writes.length,0);
+ assert.equal(a.account.discardAllRecovery(),2);assert.equal(durable.has(alice),false);assert.equal(durable.get(bob),'private');assert.equal(drafts.size,0);
+});
+test('quota errors retain older snapshots and current in-memory progress for export',async()=>{
+ const server=backend(),durable=new Map(),drafts=new Map();let full=false;
+ const a=client(server,drafts,()=>true,durable,{fail:(map,k)=>full&&k.startsWith('party-profile-')});
+ await a.account.login('Alice','pass');a.store.setItem(key,profile(1));
+ const slot=[...durable.keys()].find(k=>k.startsWith('party-profile-recovery'));const raw=durable.get(slot);
+ full=true;a.navigator.onLine=false;a.store.setItem(key,profile(2));assert.equal(await a.account.flush(),false);
+ assert.equal(a.account.storageWarning,true);assert.equal(durable.get(slot),raw);assert.equal(JSON.parse(a.account.draft()).values[key],profile(2));
+ full=false;a.navigator.onLine=true;assert.equal(await a.account.flush(),true);assert.equal(server.values[key],profile(2));assert.equal(durable.has(slot),false);
+});
+test('unavailable localStorage never blocks guest startup or authenticated saves',async()=>{
+ const server=backend(),a=client(server,new Map(),()=>true,new Map(),{blockStorage:true});
+ a.store.setItem(key,'guest');assert.equal(a.store.getItem(key),'guest');await a.account.login('Alice','pass');assert.equal(a.store.getItem(key),null);
+ a.store.setItem(key,profile(1));assert.equal(a.account.storageWarning,true);assert.equal(await a.account.flush(),true);assert.equal(server.values[key],profile(1));
+});
+test('bulk removal preserves the active slot, foreign accounts and records changed during confirmation',async()=>{
+ const server=backend(),durable=new Map(),older='party-profile-recovery:v2:Alice:'+randomUUID(),other='party-profile-recovery:v2:Bob:'+randomUUID();
+ durable.set(older,'old');durable.set(other,'foreign');
+ const a=client(server,new Map(),()=>{durable.set(older,'new');return true},durable);
+ await a.account.login('Alice','pass');a.store.setItem(key,profile(1));assert.equal(a.account.discardAllRecovery(),0);
+ assert.equal(durable.get(older),'new');assert.equal(durable.get(other),'foreign');assert.equal([...durable.keys()].filter(k=>k.startsWith('party-profile-recovery:v2:Alice:')).length,2);
+});
+test('malformed recovery metadata is rejected and UTF-8 limits apply before transmission',async()=>{
+ const server=backend(),a=client(server,new Map(),()=>true);await a.account.login('Alice','pass');
+ const d={version:2,account:'Alice',revision:0,base:{},values:{[key]:profile(1)},snapshotId:randomUUID()};
+ for(const patch of [{storageId:'bad'},{conflict:true},{conflictPaths:[{}]},{updated:-1},{operation:{id:randomUUID(),values:{},uncertain:'yes'}},{values:{[notice]:'界'.repeat(90000)}}]){
+  await assert.rejects(a.account.importDraft(JSON.stringify({...d,...patch})));
+ }assert.equal(server.writes.length,0);
+});
+
+test('a corrupted session baseline is never auto-saved even at the same revision',async()=>{
+ const server=backend(),drafts=new Map(),a=client(server,drafts,()=>true);
+ drafts.set('party-profile-draft:v1:Alice',JSON.stringify({version:2,account:'Alice',revision:0,base:{[key]:profile(9)},values:{[key]:profile(10)},snapshotId:randomUUID()}));
+ await a.account.login('Alice','pass');assert.equal(a.account.conflict,true);assert.equal(await a.account.flush(),false);assert.equal(server.writes.length,0);
+});
+test('stale callbacks cannot write another account’s profile into the browser draft',async()=>{
+ const server=backend(),a=client(server);await a.account.login('Alice','pass');
+ a.store.setItem(key,JSON.stringify({Alice:{wins:1},Bob:{wins:99}}));a.store.setItem(key,'broken');
+ assert.equal(a.account.draft(),null);assert.equal(a.store.getItem(key),null);assert.equal(server.writes.length,0);
 });
