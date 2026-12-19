@@ -9,6 +9,7 @@ function fixture(){
  for(const name of ['schema','party-auth'])db.exec(readFileSync(new URL('../db/'+name+'.sql',import.meta.url),'utf8'));
  db.exec(readFileSync(new URL('../migrations/party-invitations.sql',import.meta.url),'utf8'));
  db.exec(readFileSync(new URL('../migrations/party-pokemon-claims.sql',import.meta.url),'utf8'));
+ db.exec(readFileSync(new URL('../migrations/party-password-resets.sql',import.meta.url),'utf8'));
  const env={PARTY_INVITE:'fixture-player-invite-123456',PARTY_ADMIN_INVITE:'fixture-admin-invite-123456',TCG_DB:{async batch(statements){db.exec('BEGIN');try{const out=[];for(const statement of statements)out.push(await statement.run());db.exec('COMMIT');return out;}catch(error){db.exec('ROLLBACK');throw error;}},prepare(sql){const s=db.prepare(sql);const bind=(...args)=>({first:async()=>s.get(...args),all:async()=>({results:s.all(...args)}),run:async()=>({meta:s.run(...args)})});return {bind,...bind()}}}};
  async function call(route,{body,cookie,origin='https://party.test',ip='192.0.2.1'}={}){
  const r=await onRequest({request:new Request('https://party.test/api/'+route,{method:body===undefined?'GET':'POST',headers:{Origin:origin,'Content-Type':'application/json','CF-Connecting-IP':ip,...(cookie?{Cookie:cookie}:{})},body:body===undefined?undefined:JSON.stringify(body)}),env,params:{route:[route]}});

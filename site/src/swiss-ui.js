@@ -212,7 +212,7 @@ window.TCGTournament = (() => {
         const match=payload.match,expectedMatch=matchId;
         const scopedAction=(action,body)=>{if(g===generation&&matchId===expectedMatch)return gameAction(action,body);};
         if(match.mode==='tcg'){
-          miniModule??=await import('./mini-tcg-board.js?v=party-avatar1');
+          miniModule??=await import('./mini-tcg-board.js?v=party-recovery1');
           if(g!==generation||!matchId)return;
           miniModule.renderMiniTcgOnline(match,scopedAction);
         }else (match.mode==='mes'?window.TCGMESOnline:window.TCGOnline).render(block(),match,scopedAction);

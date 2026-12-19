@@ -1,130 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DatabaseSync} from 'node:sqlite';
-import {readFileSync} from 'node:fs';
-import {onRequest} from '../functions/api/[[route]].js';
-
-// Isolated SQLite with the production account/lobby schema. No live data or credentials.
-const schema=`CREATE TABLE party_users (id TEXT PRIMARY KEY, username TEXT NOT NULL COLLATE NOCASE UNIQUE, password_hash TEXT NOT NULL, salt TEXT NOT NULL, iterations INTEGER NOT NULL, role TEXT NOT NULL DEFAULT 'player' CHECK(role IN ('player','admin')), created_at INTEGER NOT NULL);
-CREATE TABLE party_sessions (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES party_users(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL);
-CREATE TABLE party_login_limits (key TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires_at INTEGER NOT NULL);
-CREATE TABLE tcg_profiles (
- account_key TEXT PRIMARY KEY,
- revision INTEGER NOT NULL DEFAULT 0,
- payload TEXT NOT NULL DEFAULT '{}',
- updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-CREATE TABLE tcg_lobbies (
- code TEXT PRIMARY KEY, host_key TEXT NOT NULL, host_name TEXT NOT NULL,
- guest_key TEXT, guest_name TEXT, host_ready INTEGER NOT NULL DEFAULT 0,
- guest_ready INTEGER NOT NULL DEFAULT 0, variant TEXT NOT NULL,
- expires_at INTEGER NOT NULL, revision INTEGER NOT NULL DEFAULT 0
-, mode TEXT NOT NULL DEFAULT 'catch' CHECK(mode IN ('catch','mes')), host_deck TEXT, guest_deck TEXT);
-CREATE TABLE tcg_lobby_requests (
- lobby_id TEXT NOT NULL,
- account_key TEXT NOT NULL,
- account_name TEXT NOT NULL,
- request_id TEXT NOT NULL UNIQUE,
- status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','denied','accepted','spectator')),
- updated_at INTEGER NOT NULL,
- PRIMARY KEY(lobby_id,account_key),
- FOREIGN KEY(lobby_id) REFERENCES tcg_lobbies(code) ON DELETE CASCADE
-);
-CREATE TABLE tcg_matches (
- code TEXT PRIMARY KEY,
- game_id TEXT NOT NULL UNIQUE,
- state TEXT NOT NULL,
- revision INTEGER NOT NULL DEFAULT 0,
- FOREIGN KEY(code) REFERENCES tcg_lobbies(code) ON DELETE CASCADE
-);
-CREATE TABLE tcg_tournaments (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL CHECK(length(trim(name)) > 0),
-  mode TEXT NOT NULL,
-  variant TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open', 'running', 'finished', 'cancelled')),
-  flamingo_plays INTEGER NOT NULL DEFAULT 0 CHECK(flamingo_plays IN (0, 1)),
-  created_at INTEGER NOT NULL,
-  round_count INTEGER CHECK(round_count >= 1),
-  finished_at INTEGER,
-  revision INTEGER NOT NULL DEFAULT 0,
-  operation_id TEXT
-);
-CREATE TABLE tcg_match_results (
- game_id TEXT PRIMARY KEY,
- mode TEXT NOT NULL,
- variant TEXT NOT NULL,
- player0_key TEXT NOT NULL,
- player1_key TEXT NOT NULL,
- player0_name TEXT NOT NULL,
- player1_name TEXT NOT NULL,
- winner INTEGER,
- score0 INTEGER NOT NULL,
- score1 INTEGER NOT NULL,
- end_reason TEXT NOT NULL,
- ended_at INTEGER NOT NULL,
- duration_ms INTEGER NOT NULL,
- replay TEXT
-);`;
-const origin='https://private.example.test';
-const password='isolated-test-passphrase';
-const invite='isolated-player-invite-123';
-const adminInvite='isolated-admin-invite-456';
-function setup(t){
-  const sqlite=new DatabaseSync(':memory:');
-  sqlite.exec('PRAGMA foreign_keys=ON;'+schema);
-  sqlite.exec(readFileSync(new URL('../migrations/party-invitations.sql',import.meta.url),'utf8'));
-  sqlite.exec(readFileSync(new URL('../migrations/party-pokemon-claims.sql',import.meta.url),'utf8'));
-  t.after(()=>sqlite.close());
-  let before=async()=>{},after=async()=>{};
-  const db={
-    prepare(sql){
-      let params=[];
-      return {
-        bind(...args){params=args;return this;},
-        execute(kind){
-          const s=sqlite.prepare(sql);
-          if(kind==='first')return s.get(...params)||null;
-          if(kind==='all')return {results:s.all(...params)};
-          return {meta:{changes:Number(s.run(...params).changes)}};
-        },
-        async first(){await before(sql,params);const v=this.execute('first');await after(sql,params,v);return v;},
-        async all(){await before(sql,params);const v=this.execute('all');await after(sql,params,v);return v;},
-        async run(){await before(sql,params);const v=this.execute('run');await after(sql,params,v);return v;}
-      };
-    },
-    async batch(stmts){
-      sqlite.exec('BEGIN');
-      try{const results=stmts.map(s=>s.execute('run'));sqlite.exec('COMMIT');return results;}
-      catch(e){sqlite.exec('ROLLBACK');throw e;}
-    }
-  };
-  const env={TCG_DB:db,PARTY_INVITE:invite,PARTY_ADMIN_INVITE:adminInvite};
-  async function call(route,token,body,method=body===undefined?'GET':'POST',expectedAccount){
-    const request=new Request(origin+'/api/'+route,{method,headers:{Origin:origin,...(token?{Cookie:token}:{}),...(expectedAccount?{'X-Party-Account':encodeURIComponent(expectedAccount)}:{}),'CF-Connecting-IP':'192.0.2.1','Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
-    const r=await onRequest({request,env,params:{route:route.split('?')[0].split('/')}});
-    return {status:r.status,data:await r.json(),cookie:r.headers.get('Set-Cookie')?.split(';')[0]};
-  }
-  async function register(username,code=invite){
-    const r=await call('register',null,{username,password,invite:code});
-    assert.equal(r.status,200,JSON.stringify(r.data));
-    assert.ok(r.cookie);return r.cookie;
-  }
-  async function create(token){
-    const r=await call('lobby/create',token,{mode:'catch',variant:'short'});
-    assert.equal(r.status,200,JSON.stringify(r.data));assert.ok(r.data.lobby.isHost);return r.data.lobby.code;
-  }
-  async function request(token,code){assert.equal((await call('lobby/request',token,{code})).status,200);}
-  async function requestId(host,code,username){
-    const r=await call('lobby/current',host);assert.equal(r.data.lobby.code,code);
-    const match=r.data.lobby.requests.find(x=>x.name===username);assert.ok(match);return match.id;
-  }
-  return {sqlite,call,register,create,request,requestId,setBefore(fn){before=fn},setAfter(fn){after=fn}};
-}
-function gate(){
-  let entered,release;
-  return {entered:new Promise(r=>entered=r),releasePromise:new Promise(r=>release=r),enter:()=>entered(),release:()=>release()};
-}
+import {setup,gate,password,invite,adminInvite,origin} from './fixtures/isolated-party.mjs';
 
 test('isolated registration, admin separation, session switch and lobby reconnection',{timeout:15000},async t=>{
   const x=setup(t);
@@ -581,4 +457,55 @@ test('simultaneous password rotations produce one winner; security attempts are 
  for(let i=0;i<8;i++)assert.equal((await x.call('security/revoke-all',login.cookie,{currentPassword:'wrong',confirm:true})).status,403);
  assert.equal((await x.call('security/revoke-all',login.cookie,{currentPassword:'new-password-number-'+winner,confirm:true})).status,429);
  assert.equal((await x.call('profile',login.cookie)).status,200);
+});
+
+test('Area Zero recovery requires reauthentication, stores only hashes, replaces and disables codes, excludes admins',{timeout:15000},async t=>{
+ const x=setup(t),admin=await x.register('Ho-Oh',adminInvite),a=await x.register('Pikachu'),b=await x.register('Evoli');
+ const issue={username:'Pikachu',currentPassword:password,confirm:true};
+ assert.equal((await x.call('admin/password-reset',a,issue)).status,403);
+ assert.equal((await x.call('admin/password-reset',admin,{...issue,currentPassword:'wrong'})).status,403);
+ assert.equal((await x.call('admin/password-reset',admin,{...issue,username:'Ho-Oh'})).status,404);
+ const first=await x.call('admin/password-reset',admin,issue);assert.equal(first.status,201);assert.match(first.data.code,/^PR-[a-f0-9]{32}$/);
+ assert.equal(first.data.expiresAt> Date.now(),true);
+ const second=await x.call('admin/password-reset',admin,issue);assert.equal(second.status,201);assert.notEqual(first.data.code,second.data.code);
+ const stored=x.sqlite.prepare('SELECT * FROM party_password_resets').get();assert.notEqual(stored.code_hash,second.data.code);assert.equal(stored.code_hash.length,64);
+ const next='new-recovered-password';
+ const recover=code=>({username:'Pikachu',code,newPassword:next});
+ assert.equal((await x.call('security/recover',null,recover(first.data.code))).status,403);
+ assert.equal((await x.call('security/recover',null,{...recover(second.data.code),username:'Evoli'})).status,403);
+ assert.equal((await x.call('admin/password-reset/disable',admin,issue)).status,200);
+ assert.equal((await x.call('security/recover',null,recover(second.data.code))).status,403);
+ const expired=await x.call('admin/password-reset',admin,issue);
+ x.sqlite.prepare('UPDATE party_password_resets SET issued_at=1,expires_at=2').run();
+ assert.equal((await x.call('security/recover',null,recover(expired.data.code))).status,403);
+ const fresh=await x.call('admin/password-reset',admin,issue);
+ const values={'tcg-v21-profiles':JSON.stringify({Pikachu:{wins:5}})};
+ assert.equal((await x.call('profile',a,{username:'Pikachu',revision:0,values},'PUT')).status,200);
+ const race=await Promise.all([x.call('security/recover',null,recover(fresh.data.code)),x.call('security/recover',null,recover(fresh.data.code))]);
+ assert.deepEqual(race.map(r=>r.status).sort(),[200,403]);assert.equal(race.find(r=>r.status===200).cookie,undefined);
+ assert.equal((await x.call('profile',a)).status,401);assert.equal((await x.call('profile',b)).status,200);assert.equal((await x.call('profile',admin)).status,200);
+ assert.equal((await x.call('login',null,{username:'Pikachu',password})).status,401);
+ const login=await x.call('login',null,{username:'Pikachu',password:next});assert.equal(login.status,200);assert.deepEqual(login.data.values,values);
+ assert.equal(x.sqlite.prepare('SELECT COUNT(*) AS n FROM party_password_resets').get().n,0);
+});
+
+test('individual sessions expose only derived identifiers and revoke exactly the selected session',{timeout:15000},async t=>{
+ const x=setup(t),a=await x.register('Glurak'),other=await x.register('Pikachu'),b=(await x.call('login',null,{username:'Glurak',password})).cookie;
+ const list=await x.call('security/sessions',a);assert.equal(list.status,200);assert.equal(list.data.sessions.length,2);
+ const current=list.data.sessions.find(s=>s.current),remote=list.data.sessions.find(s=>!s.current);
+ const hashes=x.sqlite.prepare('SELECT token_hash FROM party_sessions').all();assert.ok(hashes.every(h=>h.token_hash!==current.id&&h.token_hash!==remote.id));
+ assert.equal((await x.call('security/session/revoke',other,{id:remote.id,currentPassword:password,confirm:true})).status,404);
+ assert.equal((await x.call('security/session/revoke',a,{id:remote.id,currentPassword:'wrong',confirm:true})).status,403);
+ const revoked=await x.call('security/session/revoke',a,{id:remote.id,currentPassword:password,confirm:true});assert.equal(revoked.status,200);assert.equal(revoked.data.reauthenticate,false);
+ assert.equal((await x.call('profile',b)).status,401);assert.equal((await x.call('profile',a)).status,200);assert.equal((await x.call('profile',other)).status,200);
+ assert.equal((await x.call('security/session/revoke',a,{id:remote.id,currentPassword:password,confirm:true})).status,404);
+ const self=await x.call('security/session/revoke',a,{id:current.id,currentPassword:password,confirm:true});assert.equal(self.status,200);assert.equal(self.data.reauthenticate,true);assert.equal(self.cookie,undefined);assert.equal((await x.call('profile',a)).status,401);
+});
+
+test('a legitimate password change invalidates an outstanding recovery code',{timeout:15000},async t=>{
+ const x=setup(t),admin=await x.register('Ho-Oh',adminInvite),a=await x.register('Evoli');
+ const code=(await x.call('admin/password-reset',admin,{username:'Evoli',currentPassword:password,confirm:true})).data.code;
+ assert.equal((await x.call('security/password',a,{currentPassword:password,newPassword:'new-legitimate-password',confirm:true})).status,200);
+ assert.equal((await x.call('security/recover',null,{username:'Evoli',code,newPassword:'different-password-now'})).status,403);
+ assert.equal((await x.call('login',null,{username:'Evoli',password:'new-legitimate-password'})).status,200);
 });

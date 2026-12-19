@@ -1,0 +1,127 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {resolve,extname,sep} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {createRequire} from 'node:module';
+import {setup,password,adminInvite} from '../fixtures/isolated-party.mjs';
+import {onRequest} from '../../functions/api/[[route]].js';
+const {chromium}=createRequire(import.meta.url)('playwright');
+const site=fileURLToPath(new URL('../../site/',import.meta.url));
+const contentTypes={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.json':'application/json','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml'};
+const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jp/8AAAAASUVORK5CYII=','base64');
+async function localSite(t,x){
+ const server=createServer(async(req,res)=>{
+  try{
+   const url=new URL(req.url,'http://'+req.headers.host);
+   if(url.pathname.startsWith('/api/')){
+    const body=[];for await(const chunk of req)body.push(chunk);
+    const request=new Request(url,{method:req.method,headers:Object.fromEntries(Object.entries(req.headers).filter(([,v])=>typeof v==='string')),...(['GET','HEAD'].includes(req.method)?{}:{body:Buffer.concat(body)})});
+    const answer=await onRequest({request,env:x.env,params:{route:url.pathname.slice(5).split('/')}});
+    res.writeHead(answer.status,Object.fromEntries(answer.headers));res.end(Buffer.from(await answer.arrayBuffer()));return;
+   }
+   const path=resolve(site,'.'+(url.pathname==='/'?'/index.html':decodeURIComponent(url.pathname)));
+   if(!path.startsWith(resolve(site)+sep)){res.writeHead(403);res.end();return;}
+   // Gameplay works with real modules and data; avoid transferring card artwork
+   // repeatedly in four isolated browser tests. No image pixels are asserted.
+   if(['.png','.webp','.jpg','.jpeg','.gif'].includes(extname(path))){res.writeHead(200,{'Content-Type':'image/png'});res.end(png);return;}
+   const body=await readFile(path);res.writeHead(200,{'Content-Type':contentTypes[extname(path)]||'application/octet-stream'});res.end(body);
+  }catch(e){res.writeHead(e.code==='ENOENT'?404:500);res.end();}
+ });
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>{server.closeAllConnections();server.close();});
+ return 'http://127.0.0.1:'+server.address().port;
+}
+async function browserPage(browser,t,origin){
+ const context=await browser.newContext();t.after(()=>context.close());
+ await context.route('https://s3.pokeos.com/**',route=>route.fulfill({status:200,contentType:'image/png',body:png}));
+ const page=await context.newPage();page.on('dialog',dialog=>dialog.accept());
+ await page.goto(origin,{waitUntil:'domcontentloaded'});return page;
+}
+async function login(p,name,pass=password){
+ await p.locator('#tierLogin [name=username]').fill(name);await p.locator('#tierLogin [name=password]').fill(pass);await p.locator('#tierLogin button').click();
+ await p.locator('.menuTile[data-nav=profile]').waitFor();
+}
+async function multi(p){await p.locator('nav [data-nav=multi]').click();}
+const snapshot=p=>p.evaluate(async()=> (await TCGTransport.request('match/current',{account:TCGAccount.name})).match);
+async function eventually(fn,predicate,ms=30000){
+ const deadline=Date.now()+ms;let value,lastError;
+ while(Date.now()<deadline){try{value=await fn();if(predicate(value))return value;}catch(error){lastError=error;}await new Promise(r=>setTimeout(r,250));}
+ throw Error('Condition not reached: '+JSON.stringify(value?.phase??value)+' '+(lastError?.message||''));
+}
+async function refresh(p){await p.evaluate(()=>window.dispatchEvent(new Event('online')));}
+async function playAction(p,state,lobbyCode,mode){
+ // Use the real browser's authenticated transport and the server-provided
+ // legal action; the board is independently verified before and afterwards.
+ const payload={lobbyCode,gameId:state.id,revision:state.revision};
+ if(mode==='catch'){payload.id=state.players[state.you].hand[0].id;payload.slot=state.board.findIndex(Boolean);}
+ else if(mode==='mes'){payload.action=state.legal.find(x=>x.kind==='end')||state.legal[0];}
+ else{payload.index=0;payload.sequence=state.sequence;}
+ return p.evaluate(async body=>(await TCGTransport.request('match/play',{method:'POST',body,account:TCGAccount.name})).match,payload);
+}
+const modes=process.env.PARTY_MODE?[process.env.PARTY_MODE]:['catch','mes','tcg','standard-tcg'];
+for(const mode of modes)test('real two-player browser lifecycle: '+mode,{timeout:150000},async t=>{
+ const x=setup(t);const aa=await x.register('Pikachu'),bb=await x.register('Glurak');await x.call('logout',aa,{});await x.call('logout',bb,{});
+ const origin=await localSite(t,x),browser=await chromium.launch({headless:true,args:['--no-sandbox'],...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{})});t.after(()=>browser.close());
+ const a=await browserPage(browser,t,origin),b=await browserPage(browser,t,origin),control=await browserPage(browser,t,origin);
+ await Promise.all([login(a,'Pikachu'),login(b,'Glurak'),login(control,'Pikachu')]);await Promise.all([multi(a),multi(b)]);
+ await a.locator('#lobbyMode').selectOption(mode);await a.locator('#lobbyTimed').selectOption('no');await a.locator('#lobbyCreate').click();await a.locator('#lobbyReady').waitFor({state:'attached'});
+ await refresh(b);await b.locator('[data-join]').first().click();await b.locator('[data-cancel]').first().waitFor();
+ await refresh(a);await a.locator('[data-accept]').first().click();await a.locator('[data-accept]').waitFor({state:'detached'});await refresh(b);await b.locator('#lobbyReady').waitFor({state:'attached'});
+ const lobbyCode=x.sqlite.prepare('SELECT code FROM tcg_lobbies').get().code;
+ if(mode!=='catch'){
+  for(const p of [a,b]){await p.waitForFunction(()=>document.querySelector('#ownMesDeck')?.options.length>1);await p.locator('#ownMesDeck').selectOption({index:1});await p.waitForFunction(()=>document.querySelector('#lobbyReady')&&!document.querySelector('#lobbyReady').hidden);}
+ }
+ await a.locator('#lobbyReady').click();await b.locator('#lobbyReady').click();await refresh(a);await a.locator('#lobbyStart').click();
+ const coin=await eventually(()=>snapshot(a),s=>s?.phase==='coin');
+ await refresh(b);const coinSelector=mode==='catch'||mode==='mes'?'#modal [data-choice=heads]':'[data-mini-coin=heads]';
+ await a.locator(coinSelector).click();
+ let state=await eventually(()=>snapshot(a),s=>s?.phase==='play'||s?.phase==='startChoice');
+ if(mode==='standard-tcg'&&state.phase==='startChoice'){
+  const winner=state.turn===0?a:b;await refresh(winner);await winner.locator('[data-mini-first]:visible').first().click({timeout:25000});state=await eventually(()=>snapshot(a),s=>s?.phase==='play');
+ }
+ assert.equal(state.id,coin.id);
+ await refresh(a);await refresh(b);
+ const badgeSelector=mode==='catch'?'#arena [data-account-sprite]':mode==='mes'?'.mesPlayer [data-account-sprite]':'.miniPrices [data-account-sprite]';
+ for(const p of [a,b]){
+  // Both avatars must appear in the actual game board, not only the lobby.
+  await p.waitForFunction(selector=>document.querySelectorAll(selector).length>=2,badgeSelector,{timeout:35000});
+  const paths=await p.locator(badgeSelector).evaluateAll(imgs=>imgs.map(i=>i.getAttribute('src')));
+  assert.ok(paths.some(v=>v.includes('/25.png')));assert.ok(paths.some(v=>v.includes('/6.png')));
+ }
+ state=await eventually(()=>snapshot(a),s=>s?.serverNow>=s.startAt);
+ let actor=state.turn===0?a:b,turn=await snapshot(actor);
+ if(mode!=='catch'&&mode!=='mes'&&!turn.decision?.options?.length){actor=actor===a?b:a;turn=await snapshot(actor);}
+ assert.ok(mode==='catch'||mode==='mes'||turn.decision?.options?.length);
+ const played=await playAction(actor,turn,lobbyCode,mode);assert.ok(played.revision>turn.revision);
+ // A new browser page with the same cookie resumes the stored game.
+ await a.reload({waitUntil:'domcontentloaded'});await a.locator('.menuTile[data-nav=profile]').waitFor();await multi(a);
+ await a.waitForFunction(selector=>document.querySelectorAll(selector).length>=2,badgeSelector,{timeout:35000});
+ assert.equal((await snapshot(a)).id,coin.id);
+ // Revoke only A's session through another real browser's security screen.
+ await control.locator('nav [data-nav=profile]').click();await control.locator('#profileSecurity').click();
+ const remote=control.locator('#sessionList [data-session-current=false]');await remote.waitFor();assert.equal(await remote.count(),1);
+ await control.locator('#sessionPassword').fill(password);await remote.click();await control.locator('#sessionListStatus').filter({hasText:'Sitzung abgemeldet'}).waitFor();
+ await refresh(a);await a.locator('#tierLogin').waitFor({timeout:20000});
+ assert.equal(await a.evaluate(()=>TCGAccount.online),false);assert.equal((await snapshot(b)).id,coin.id);
+ await login(a,'Pikachu');await multi(a);await a.waitForFunction(selector=>document.querySelectorAll(selector).length>=2,badgeSelector,{timeout:35000});
+ const after=await snapshot(a);assert.equal(after.id,coin.id);assert.ok(after.revision>=played.revision);
+ // End using the actual game controls and verify the immutable archive.
+ const exit=mode==='catch'?'#quit':mode==='mes'?'#mesOnlineExit':'[data-mini-leave]';
+ await b.locator(exit).evaluate(el=>el.click());await eventually(()=>x.sqlite.prepare('SELECT * FROM tcg_match_results WHERE game_id=?').get(coin.id),r=>!!r);
+ const result=x.sqlite.prepare('SELECT * FROM tcg_match_results WHERE game_id=?').get(coin.id);assert.equal(result.winner,0);assert.equal(result.end_reason,'forfeit');
+});
+
+if(!process.env.PARTY_MODE||process.env.PARTY_MODE==='catch')test('real Area Zero recovery screens issue a single-use code and preserve account', {timeout:90000},async t=>{
+ const x=setup(t),admin=await x.register('Ho-Oh',adminInvite),player=await x.register('Pikachu');await x.call('logout',admin,{});await x.call('logout',player,{});
+ const origin=await localSite(t,x),browser=await chromium.launch({headless:true,args:['--no-sandbox'],...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{})});t.after(()=>browser.close());
+ const a=await browserPage(browser,t,origin),b=await browserPage(browser,t,origin),c=await browserPage(browser,t,origin);
+ await Promise.all([login(a,'Ho-Oh'),login(b,'Pikachu')]);await a.locator('nav [data-nav=admin]').click();
+ await a.locator('#adminResetForm [name=username]').fill('Pikachu');await a.locator('#adminResetForm [name=currentPassword]').fill(password);await a.locator('#issueReset').click();
+ await a.locator('#resetCreated').waitFor();const code=await a.locator('#resetCode').inputValue();assert.match(code,/^PR-[a-f0-9]{32}$/);
+ await c.getByText('Passwort vergessen?',{exact:true}).click();const form=c.locator('#partyRecover');
+ await form.locator('[name=username]').fill('Pikachu');await form.locator('[name=code]').fill(code);
+ const next='browser-recovered-password';await form.locator('[name=newPassword]').fill(next);await form.locator('[name=confirmPassword]').fill(next);await form.locator('button').click();await form.locator('[role=status]').filter({hasText:'Passwort neu gesetzt'}).waitFor();
+ await b.reload();await b.locator('#tierLogin').waitFor();assert.equal(await b.evaluate(()=>TCGAccount.online),false);
+ await login(c,'Pikachu',next);assert.equal(await c.evaluate(()=>TCGAccount.name),'Pikachu');assert.equal(await a.evaluate(()=>TCGAccount.admin),true);
+});

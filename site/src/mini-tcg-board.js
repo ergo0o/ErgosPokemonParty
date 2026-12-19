@@ -167,7 +167,7 @@ function onlineExit() {
 function coinTable() {
   const s = online.snapshot;
   if(s.phase==='startChoice'){
-    root.innerHTML='<header class="miniHeader"><h1>Grosses TCG · Multiplayer</h1>'+timerMarkup()+'<button data-mini-leave>Verlassen</button></header><section class="miniOnlineCoin panel"><h2>Wer beginnt?</h2><p>'+h((s.coin.result==='heads'?'Kopf':'Zahl')+' · '+s.names[s.turn]+' gewinnt den Münzwurf.')+'</p><p role="status">'+h(s.you===s.turn&&!s.spectator?'Du entscheidest, wer beginnt.':s.names[s.turn]+' entscheidet, wer beginnt.')+'</p><button class="primary" data-mini-first="'+s.you+'">Ich beginne</button> <button class="primary" data-mini-first="'+(1-s.you)+'">Gegner beginnt</button><p class="miniNote"></p></section>';
+    root.innerHTML='<header class="miniHeader"><h1>Grosses TCG · Multiplayer</h1>'+timerMarkup()+'<button data-mini-leave>Verlassen</button></header><section class="miniOnlineCoin panel"><h2>Wer beginnt?</h2><p>'+s.names.map(n=>window.partyAccountBadge?.(n)??h(n)).join(' – ')+'</p><p>'+h((s.coin.result==='heads'?'Kopf':'Zahl')+' · '+s.names[s.turn]+' gewinnt den Münzwurf.')+'</p><p role="status">'+h(s.you===s.turn&&!s.spectator?'Du entscheidest, wer beginnt.':s.names[s.turn]+' entscheidet, wer beginnt.')+'</p><button class="primary" data-mini-first="'+s.you+'">Ich beginne</button> <button class="primary" data-mini-first="'+(1-s.you)+'">Gegner beginnt</button><p class="miniNote"></p></section>';
     root.querySelector('[data-mini-leave]').onclick=onlineExit;
     root.querySelectorAll('[data-mini-first]').forEach(b=>{b.hidden=s.spectator||s.you!==s.turn;b.onclick=()=>{if(onlineAllowed())sendOnline('first',{first:Number(b.dataset.miniFirst)});};});
     updateOnlineClock();
@@ -175,7 +175,7 @@ function coinTable() {
   }
   root.innerHTML = '<header class="miniHeader"><h1>'+(s.variant==='standard'?'Grosses TCG':'Kleines TCG')+' · ' + (s.tiebreaker ? 'Entscheidungsspiel' : 'Multiplayer') + '</h1>' + timerMarkup() +
     '<button type="button" data-mini-leave>' + (s.spectator ? 'Zuschauen beenden' : 'Verlassen') + '</button></header>' +
-    '<section class="miniOnlineCoin panel">' + (s.tiebreaker ? '<h2>Gleichstand – Entscheidungsspiel</h2><p>Neue Starthand, drei Preiskarten. Wer nach einer vollständig ausgeführten Aktion weniger Preiskarten hat, gewinnt.</p>' : '') + '<h2>Kopf oder Zahl?</h2><p role="status">' + h(s.you === 0 && !s.spectator
+    '<section class="miniOnlineCoin panel">' + (s.tiebreaker ? '<h2>Gleichstand – Entscheidungsspiel</h2><p>Neue Starthand, drei Preiskarten. Wer nach einer vollständig ausgeführten Aktion weniger Preiskarten hat, gewinnt.</p>' : '') + '<h2>Kopf oder Zahl?</h2><p>'+s.names.map(n=>window.partyAccountBadge?.(n)??h(n)).join(' – ')+'</p><p role="status">' + h(s.you === 0 && !s.spectator
       ? (s.variant==='standard'?'Wähle eine Seite. Der Gewinner entscheidet, wer beginnt.':'Wähle eine Seite. Wer richtig tippt, beginnt.') : s.names[0] + (s.variant==='standard'?' wählt. Der Gewinner entscheidet, wer beginnt.':' wählt. Wer richtig tippt, beginnt.')) +
     '</p><button class="primary" data-mini-coin="heads">Kopf</button> <button class="primary" data-mini-coin="tails">Zahl</button>' +
     '<p class="miniNote" aria-live="polite"></p></section>';
