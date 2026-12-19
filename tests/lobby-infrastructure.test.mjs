@@ -74,6 +74,7 @@ function setup(t){
   const sqlite=new DatabaseSync(':memory:');
   sqlite.exec('PRAGMA foreign_keys=ON;'+schema);
   sqlite.exec(readFileSync(new URL('../migrations/party-invitations.sql',import.meta.url),'utf8'));
+  sqlite.exec(readFileSync(new URL('../migrations/party-pokemon-claims.sql',import.meta.url),'utf8'));
   t.after(()=>sqlite.close());
   let before=async()=>{},after=async()=>{};
   const db={
@@ -100,7 +101,7 @@ function setup(t){
   };
   const env={TCG_DB:db,PARTY_INVITE:invite,PARTY_ADMIN_INVITE:adminInvite};
   async function call(route,token,body,method=body===undefined?'GET':'POST',expectedAccount){
-    const request=new Request(origin+'/api/'+route,{method,headers:{Origin:origin,...(token?{Cookie:token}:{}),...(expectedAccount?{'X-Party-Account':expectedAccount}:{}),'CF-Connecting-IP':'192.0.2.1','Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
+    const request=new Request(origin+'/api/'+route,{method,headers:{Origin:origin,...(token?{Cookie:token}:{}),...(expectedAccount?{'X-Party-Account':encodeURIComponent(expectedAccount)}:{}),'CF-Connecting-IP':'192.0.2.1','Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
     const r=await onRequest({request,env,params:{route:route.split('?')[0].split('/')}});
     return {status:r.status,data:await r.json(),cookie:r.headers.get('Set-Cookie')?.split(';')[0]};
   }
@@ -127,34 +128,34 @@ function gate(){
 
 test('isolated registration, admin separation, session switch and lobby reconnection',{timeout:15000},async t=>{
   const x=setup(t);
-  const alice=await x.register('AliceTest');
-  const bob=await x.register('BobTest');
-  assert.equal((await x.call('register',null,{username:'aliceTEST',password,invite})).status,409);
-  assert.equal((await x.call('register',null,{username:'Ergo',password,invite})).status,403);
-  const admin=await x.register('Ergo',adminInvite);
+  const alice=await x.register('Bisasam');
+  const bob=await x.register('Glumanda');
+  assert.equal((await x.call('register',null,{username:'bisaSAM',password,invite})).status,409);
+  assert.equal((await x.call('register',null,{username:'Ho-Oh',password,invite})).status,403);
+  const admin=await x.register('Ho-Oh',adminInvite);
   assert.equal((await x.call('profile',admin)).data.identity.role,'admin');
   assert.equal((await x.call('admin/access',alice)).status,403);
   const code=await x.create(alice);
   await x.request(bob,code);
-  const id=await x.requestId(alice,code,'BobTest');
+  const id=await x.requestId(alice,code,'Glumanda');
   assert.equal((await x.call('lobby/decide',alice,{code,id,decision:'accept'})).status,200);
   assert.equal((await x.call('lobby/current',bob)).data.lobby.code,code);
-  const relog=await x.call('login',alice,{username:'AliceTest',password});
+  const relog=await x.call('login',alice,{username:'Bisasam',password});
   assert.equal(relog.status,200);assert.notEqual(relog.cookie,alice);
   assert.equal((await x.call('profile',alice)).status,401);
   assert.equal((await x.call('lobby/current',relog.cookie)).data.lobby.code,code);
   assert.equal((await x.call('lobby/current',bob)).data.lobby.code,code);
   assert.equal((await x.call('logout',relog.cookie,{},'POST')).status,200);
   assert.equal((await x.call('profile',relog.cookie)).status,401);
-  const fresh=await x.call('login',null,{username:'AliceTest',password});
+  const fresh=await x.call('login',null,{username:'Bisasam',password});
   assert.equal((await x.call('lobby/current',fresh.cookie)).data.lobby.code,code);
   assert.equal(x.sqlite.prepare('SELECT COUNT(*) n FROM party_users').get().n,3);
 });
 
 test('simultaneous ready actions for both lobby members are not lost',{timeout:15000},async t=>{
-  const x=setup(t),a=await x.register('HostTest'),b=await x.register('GuestTest');
+  const x=setup(t),a=await x.register('Pikachu'),b=await x.register('Raichu');
   const code=await x.create(a);await x.request(b,code);
-  assert.equal((await x.call('lobby/decide',a,{code,id:await x.requestId(a,code,'GuestTest'),decision:'accept'})).status,200);
+  assert.equal((await x.call('lobby/decide',a,{code,id:await x.requestId(a,code,'Raichu'),decision:'accept'})).status,200);
   const g=gate();let arrivals=0;
   x.setAfter(async(sql)=>{
     if(sql.startsWith('SELECT l.*, EXISTS(SELECT 1 FROM tcg_matches')&&arrivals<2){
@@ -170,9 +171,9 @@ test('simultaneous ready actions for both lobby members are not lost',{timeout:1
 });
 
 test('a concurrent spectator acceptance prevents creation of another lobby',{timeout:15000},async t=>{
-  const x=setup(t),a=await x.register('HostTest'),b=await x.register('GuestTest');
+  const x=setup(t),a=await x.register('Pikachu'),b=await x.register('Raichu');
   const code=await x.create(a);await x.request(b,code);
-  const id=await x.requestId(a,code,'GuestTest');
+  const id=await x.requestId(a,code,'Raichu');
   const g=gate();let once=false;
   x.setBefore(async(sql)=>{if(!once&&sql.startsWith('DELETE FROM tcg_lobbies WHERE expires_at<=?')){once=true;g.enter();await g.releasePromise;}});
   const create=x.call('lobby/create',b,{mode:'catch',variant:'short'});
@@ -185,9 +186,9 @@ test('a concurrent spectator acceptance prevents creation of another lobby',{tim
 });
 
 test('concurrent player and spectator acceptance cannot give one account two memberships',{timeout:15000},async t=>{
-  const x=setup(t),a=await x.register('HostOne'),b=await x.register('HostTwo'),c=await x.register('GuestTest');
+  const x=setup(t),a=await x.register('Taubsi'),b=await x.register('Tauboga'),c=await x.register('Raichu');
   const first=await x.create(a),second=await x.create(b);await x.request(c,first);await x.request(c,second);
-  const firstId=await x.requestId(a,first,'GuestTest'),secondId=await x.requestId(b,second,'GuestTest');
+  const firstId=await x.requestId(a,first,'Raichu'),secondId=await x.requestId(b,second,'Raichu');
   const g=gate();let once=false;
   x.setAfter(async(sql,params)=>{if(!once&&sql.startsWith('SELECT account_key,account_name FROM tcg_lobby_requests WHERE request_id=')&&params[0]===firstId){once=true;g.enter();await g.releasePromise;}});
   const accept=x.call('lobby/decide',a,{code:first,id:firstId,decision:'accept'});
@@ -201,9 +202,9 @@ test('concurrent player and spectator acceptance cannot give one account two mem
 });
 
 test('stale ready request cannot approve a changed lobby configuration',{timeout:15000},async t=>{
-  const x=setup(t),a=await x.register('HostTest'),b=await x.register('GuestTest');
+  const x=setup(t),a=await x.register('Pikachu'),b=await x.register('Raichu');
   const code=await x.create(a);await x.request(b,code);
-  assert.equal((await x.call('lobby/decide',a,{code,id:await x.requestId(a,code,'GuestTest'),decision:'accept'})).status,200);
+  assert.equal((await x.call('lobby/decide',a,{code,id:await x.requestId(a,code,'Raichu'),decision:'accept'})).status,200);
   const g=gate();let once=false;
   x.setAfter(async(sql,params)=>{if(!once&&sql.startsWith('SELECT l.*, EXISTS(SELECT 1 FROM tcg_matches')){once=true;g.enter();await g.releasePromise;}});
   const ready=x.call('lobby/ready',b,{code,ready:true});
@@ -216,20 +217,20 @@ test('stale ready request cannot approve a changed lobby configuration',{timeout
 });
 
 test('a stale tab cannot read, change or log out the account now owning the cookie',{timeout:15000},async t=>{
-  const x=setup(t),alice=await x.register('AliceTest'),bob=await x.register('BobTest');
+  const x=setup(t),alice=await x.register('Bisasam'),bob=await x.register('Glumanda');
   const code=await x.create(bob);
-  assert.equal((await x.call('lobby/current',bob,undefined,'GET','AliceTest')).status,401);
-  assert.equal((await x.call('lobby/leave',bob,{code},'POST','AliceTest')).status,401);
-  assert.equal((await x.call('logout',bob,{},'POST','AliceTest')).status,401);
-  assert.equal((await x.call('profile',bob,undefined,'GET','BobTest')).status,200);
+  assert.equal((await x.call('lobby/current',bob,undefined,'GET','Bisasam')).status,401);
+  assert.equal((await x.call('lobby/leave',bob,{code},'POST','Bisasam')).status,401);
+  assert.equal((await x.call('logout',bob,{},'POST','Bisasam')).status,401);
+  assert.equal((await x.call('profile',bob,undefined,'GET','Glumanda')).status,200);
   assert.equal((await x.call('lobby/current',bob)).data.lobby.code,code);
   assert.equal((await x.call('profile',alice)).status,200);
 });
 
 test('a spectator promotion cannot resurrect a lobby expired after the request was read',{timeout:15000},async t=>{
-  const x=setup(t),a=await x.register('HostTest'),b=await x.register('GuestTest');
+  const x=setup(t),a=await x.register('Pikachu'),b=await x.register('Raichu');
   const code=await x.create(a);await x.request(b,code);
-  const id=await x.requestId(a,code,'GuestTest');
+  const id=await x.requestId(a,code,'Raichu');
   assert.equal((await x.call('lobby/decide',a,{code,id,decision:'spectator'})).status,200);
   let once=false;
   x.setAfter(async(sql)=>{if(!once&&sql.startsWith('SELECT account_key,account_name FROM tcg_lobby_requests WHERE lobby_id=')&&sql.includes("status='spectator'")){once=true;x.sqlite.prepare('UPDATE tcg_lobbies SET expires_at=0 WHERE code=?').run(code);}});
@@ -238,11 +239,11 @@ test('a spectator promotion cannot resurrect a lobby expired after the request w
 });
 
 test('result archive paginates tied timestamps without skipping or revealing unrelated games',{timeout:15000},async t=>{
-  const x=setup(t);const alice=await x.register('AliceTest'),bob=await x.register('BobTest'),admin=await x.register('Ergo',adminInvite);
+  const x=setup(t);const alice=await x.register('Bisasam'),bob=await x.register('Glumanda'),admin=await x.register('Ho-Oh',adminInvite);
   const key=name=>x.sqlite.prepare('SELECT id FROM party_users WHERE username=?').get(name).id;
-  const a=key('AliceTest'),b=key('BobTest');
+  const a=key('Bisasam'),b=key('Glumanda');
   const stmt=x.sqlite.prepare('INSERT INTO tcg_match_results(game_id,mode,variant,player0_key,player1_key,player0_name,player1_name,winner,score0,score1,end_reason,ended_at,duration_ms,replay) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
-  for(let i=0;i<75;i++)stmt.run('own-'+String(i).padStart(3,'0'),'catch','short',a,b,'AliceTest','BobTest',i%2,4,2,'goal',i<70?1000:900,1000,i===0?'{"rounds":[]}':null);
+  for(let i=0;i<75;i++)stmt.run('own-'+String(i).padStart(3,'0'),'catch','short',a,b,'Bisasam','Glumanda',i%2,4,2,'goal',i<70?1000:900,1000,i===0?'{"rounds":[]}':null);
   for(let i=0;i<8;i++)stmt.run('private-'+i,'catch','short','other1','other2','Other1','Other2',0,4,2,'goal',1000,1000,'{"rounds":[]}');
   const ids=[];
   for(let cursor=null;;){
@@ -260,24 +261,24 @@ test('result archive paginates tied timestamps without skipping or revealing unr
 });
 
 test('admin can initialize a new account profile and simultaneous changes cannot overwrite each other',{timeout:15000},async t=>{
-  const x=setup(t),player=await x.register('PlayerTest'),admin=await x.register('Ergo',adminInvite);
+  const x=setup(t),player=await x.register('Schiggy'),admin=await x.register('Ho-Oh',adminInvite);
   const initial=await x.call('admin/accounts',admin);assert.equal(initial.data.accounts[0].revision,0);
-  const change=(id,revision)=>x.call('admin/change',admin,{username:'PlayerTest',revision,action:'accessory',id,enabled:true});
+  const change=(id,revision)=>x.call('admin/change',admin,{username:'Schiggy',revision,action:'accessory',id,enabled:true});
   assert.equal((await change('grass',0)).status,200);
   const first=await x.call('profile',player);assert.equal(first.data.revision,1);
-  assert.deepEqual(JSON.parse(first.data.values['tcg-access:v21:PlayerTest']).unlocked,['grass']);
+  assert.deepEqual(JSON.parse(first.data.values['tcg-access:v21:Schiggy']).unlocked,['grass']);
   const g=gate();let arrivals=0;
   x.setAfter(async(sql)=>{if(sql.startsWith('SELECT u.id AS account_key')&&arrivals<2){if(++arrivals===2)g.release();await g.releasePromise;}});
   const results=await Promise.all([change('fire',1),change('water',1)]);
   assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
   const final=await x.call('profile',player);assert.equal(final.data.revision,2);
-  const unlocked=JSON.parse(final.data.values['tcg-access:v21:PlayerTest']).unlocked;
+  const unlocked=JSON.parse(final.data.values['tcg-access:v21:Schiggy']).unlocked;
   assert.equal(unlocked.length,2);assert.ok(unlocked.includes('grass'));
-  const stale=await x.call('profile',player,{username:'PlayerTest',revision:0,values:{}},'PUT');assert.equal(stale.status,409);
+  const stale=await x.call('profile',player,{username:'Schiggy',revision:0,values:{}},'PUT');assert.equal(stale.status,409);
 });
 
 test('stale administrator confirmations cannot undo newer access or pause states',{timeout:15000},async t=>{
-  const x=setup(t),admin=await x.register('Ergo',adminInvite);
+  const x=setup(t),admin=await x.register('Ho-Oh',adminInvite);
   const access=await x.call('admin/access?revision=1',admin);assert.equal(access.data.revision,-1);
   assert.equal((await x.call('admin/access',admin,{locked:true,confirm:'SPERREN',expectedRevision:-1})).status,200);
   const locked=await x.call('admin/access?revision=1',admin);assert.equal(locked.data.revision,0);
@@ -293,9 +294,9 @@ test('stale administrator confirmations cannot undo newer access or pause states
 });
 
 test('parallel administrative finishes and result backfill write one immutable result per game',{timeout:15000},async t=>{
-  const x=setup(t),a=await x.register('AliceTest'),b=await x.register('BobTest'),admin=await x.register('Ergo',adminInvite);
+  const x=setup(t),a=await x.register('Bisasam'),b=await x.register('Glumanda'),admin=await x.register('Ho-Oh',adminInvite);
   const code=await x.create(a);await x.request(b,code);
-  assert.equal((await x.call('lobby/decide',a,{code,id:await x.requestId(a,code,'BobTest'),decision:'accept'})).status,200);
+  assert.equal((await x.call('lobby/decide',a,{code,id:await x.requestId(a,code,'Glumanda'),decision:'accept'})).status,200);
   x.sqlite.prepare('UPDATE tcg_lobbies SET host_ready=1,guest_ready=1 WHERE code=?').run(code);
   // Only generic persisted match metadata and empty counters are required for result processing.
   const state={id:'result-fixture',mode:'catch',variant:'short',phase:'play',players:[{caught:[],hand:[]},{caught:[],hand:[]}],startAt:Date.now()-1000,endAt:Date.now()+10000};
@@ -316,24 +317,24 @@ test('parallel administrative finishes and result backfill write one immutable r
 
 
 test('malformed stored replay is not advertised or returned, including after account switch',async t=>{
- const x=setup(t),alice=await x.register('AliceTest'),bob=await x.register('BobTest'),outsider=await x.register('OtherTest');
+ const x=setup(t),alice=await x.register('Bisasam'),bob=await x.register('Glumanda'),outsider=await x.register('Enton');
  const key=name=>x.sqlite.prepare('SELECT id FROM party_users WHERE username=?').get(name).id;
  const stmt=x.sqlite.prepare('INSERT INTO tcg_match_results VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
- for(const [id,replay] of [['bad','{'],['array','[]'],['valid','{"mode":"catch"}']])stmt.run(id,'catch','short',key('AliceTest'),key('BobTest'),'AliceTest','BobTest',null,0,0,'admin',1000,10,replay);
+ for(const [id,replay] of [['bad','{'],['array','[]'],['valid','{"mode":"catch"}']])stmt.run(id,'catch','short',key('Bisasam'),key('Glumanda'),'Bisasam','Glumanda',null,0,0,'admin',1000,10,replay);
  const rows=(await x.call('results/recent',alice)).data.results;
  assert.deepEqual(Object.fromEntries(rows.map(r=>[r.game_id,r.has_replay])),{valid:1,bad:0,array:0});
  for(const id of ['bad','array'])assert.equal((await x.call('results/replay?id='+id,bob)).status,404);
  assert.equal((await x.call('results/replay?id=valid',bob)).status,200);
  assert.equal((await x.call('results/replay?id=valid',outsider)).status,404);
- assert.equal((await x.call('results/replay?id=valid',bob,undefined,'GET','AliceTest')).status,401);
+ assert.equal((await x.call('results/replay?id=valid',bob,undefined,'GET','Bisasam')).status,401);
 });
 
 test('expired and acknowledged completed lobbies preserve missing results before cascade',async t=>{
- const x=setup(t),a=await x.register('AliceTest'),b=await x.register('BobTest'),c=await x.register('OtherTest');
+ const x=setup(t),a=await x.register('Bisasam'),b=await x.register('Glumanda'),c=await x.register('Enton');
  const key=name=>x.sqlite.prepare('SELECT id FROM party_users WHERE username=?').get(name).id;
  const lobby=x.sqlite.prepare('INSERT INTO tcg_lobbies(code,host_key,host_name,guest_key,guest_name,host_ready,guest_ready,variant,expires_at) VALUES(?,?,?,?,?,1,1,?,?)');
  const add=(code,expiry)=>{
-  lobby.run(code,key('AliceTest'),'AliceTest',key('BobTest'),'BobTest','short',expiry);
+  lobby.run(code,key('Bisasam'),'Bisasam',key('Glumanda'),'Glumanda','short',expiry);
   const state={id:code+'-game',mode:'catch',variant:'short',phase:'finished',winner:'draw',endReason:'admin',players:[{caught:[],hand:[]},{caught:[],hand:[]}],startAt:Date.now()-1000,endAt:Date.now()};
   x.sqlite.prepare('INSERT INTO tcg_matches(code,game_id,state) VALUES(?,?,?)').run(code,state.id,JSON.stringify(state));
  };
@@ -351,11 +352,11 @@ test('expired and acknowledged completed lobbies preserve missing results before
 
 
 test('stale match and start commands cannot affect the new lobby at the same revision; concurrent device commands save once',async t=>{
- const x=setup(t),a=await x.register('AliceTest'),b=await x.register('BobTest');
- const second=await x.call('login',null,{username:'AliceTest',password});assert.equal(second.status,200);
+ const x=setup(t),a=await x.register('Bisasam'),b=await x.register('Glumanda');
+ const second=await x.call('login',null,{username:'Bisasam',password});assert.equal(second.status,200);
  const key=name=>x.sqlite.prepare('SELECT id FROM party_users WHERE username=?').get(name).id;
  const code='new-lobby',gameId='new-game';
- x.sqlite.prepare('INSERT INTO tcg_lobbies(code,host_key,host_name,guest_key,guest_name,host_ready,guest_ready,variant,expires_at) VALUES(?,?,?,?,?,1,1,?,?)').run(code,key('AliceTest'),'AliceTest',key('BobTest'),'BobTest','short',Date.now()+60000);
+ x.sqlite.prepare('INSERT INTO tcg_lobbies(code,host_key,host_name,guest_key,guest_name,host_ready,guest_ready,variant,expires_at) VALUES(?,?,?,?,?,1,1,?,?)').run(code,key('Bisasam'),'Bisasam',key('Glumanda'),'Glumanda','short',Date.now()+60000);
  const state={id:gameId,mode:'catch',variant:'short',phase:'play',timed:false,turn:0,players:[{caught:[],hand:[]},{caught:[],hand:[]}],startAt:Date.now()-1000,endAt:Date.now()+50000};
  x.sqlite.prepare('INSERT INTO tcg_matches(code,game_id,state) VALUES(?,?,?)').run(code,gameId,JSON.stringify(state));
  const stale=await x.call('match/forfeit',a,{lobbyCode:code,gameId:'old-game',revision:0});assert.equal(stale.status,409);
@@ -370,14 +371,14 @@ test('stale match and start commands cannot affect the new lobby at the same rev
  assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
  assert.equal(x.sqlite.prepare('SELECT revision FROM tcg_matches').get().revision,1);
  assert.equal(x.sqlite.prepare('SELECT count(*) n FROM tcg_match_results').get().n,1);
- x.sqlite.prepare('UPDATE party_sessions SET expires_at=0 WHERE user_id=?').run(key('AliceTest'));
+ x.sqlite.prepare('UPDATE party_sessions SET expires_at=0 WHERE user_id=?').run(key('Bisasam'));
  assert.equal((await x.call('match/forfeit',a,{...body,revision:1})).status,401);
 });
 
 
 test('profile save receipt permits exact replay but rejects competing or altered writes',{timeout:15000},async t=>{
-  const x=setup(t),player=await x.register('PlayerTest'),admin=await x.register('Ergo',adminInvite);
-  const body={username:'PlayerTest',revision:0,saveId:crypto.randomUUID(),values:{'tcg-v21-profiles':JSON.stringify({PlayerTest:{wins:1}})}};
+  const x=setup(t),player=await x.register('Schiggy'),admin=await x.register('Ho-Oh',adminInvite);
+  const body={username:'Schiggy',revision:0,saveId:crypto.randomUUID(),values:{'tcg-v21-profiles':JSON.stringify({Schiggy:{wins:1}})}};
   const save=b=>x.call('profile',player,b,'PUT');
   const competing={...body,saveId:crypto.randomUUID()};
   const results=await Promise.all([save(body),save(competing)]);
@@ -388,17 +389,17 @@ test('profile save receipt permits exact replay but rejects competing or altered
   assert.equal((await save({...winner,values:{}})).status,409);
   const profile=await x.call('profile',player);assert.equal(profile.data.revision,1);assert.equal(profile.data.lastSaveId,winner.saveId);assert.deepEqual(profile.data.values,body.values);
   const list=await x.call('admin/accounts',admin);assert.deepEqual(list.data.accounts[0].values,body.values);
-  assert.equal((await x.call('admin/change',admin,{username:'PlayerTest',revision:1,action:'reset',confirm:'PlayerTest'})).status,200);
+  assert.equal((await x.call('admin/change',admin,{username:'Schiggy',revision:1,action:'reset',confirm:'Schiggy'})).status,200);
   assert.equal((await save(winner)).status,409);
   const reset=await x.call('profile',player);assert.equal(reset.data.revision,2);assert.deepEqual(reset.data.values,{});assert.equal(reset.data.lastSaveId,undefined);
 });
 
 test('historical profile receipts acknowledge earlier operations after intervening saves without rewriting values',{timeout:15000},async t=>{
-  const x=setup(t),player=await x.register('HistoryTest');
-  const save=b=>x.call('profile',player,{username:'HistoryTest',...b},'PUT');
-  const first={revision:0,saveId:crypto.randomUUID(),values:{'tcg-v21-profiles':JSON.stringify({HistoryTest:{wins:1}})}};
+  const x=setup(t),player=await x.register('Abra');
+  const save=b=>x.call('profile',player,{username:'Abra',...b},'PUT');
+  const first={revision:0,saveId:crypto.randomUUID(),values:{'tcg-v21-profiles':JSON.stringify({Abra:{wins:1}})}};
   assert.equal((await save(first)).status,200);
-  const second={revision:1,saveId:crypto.randomUUID(),values:{'tcg-v21-profiles':JSON.stringify({HistoryTest:{wins:2}})}};
+  const second={revision:1,saveId:crypto.randomUUID(),values:{'tcg-v21-profiles':JSON.stringify({Abra:{wins:2}})}};
   assert.equal((await save(second)).status,200);
   const replay=await save(first);assert.equal(replay.status,200);assert.equal(replay.data.revision,1);assert.equal(replay.data.currentRevision,2);
   assert.equal((await save({...first,revision:2})).status,409);
@@ -408,23 +409,23 @@ test('historical profile receipts acknowledge earlier operations after interveni
 });
 
 test('administrative revision barrier persists through later normal writes and old receipts cannot resurrect a reset',{timeout:15000},async t=>{
-  const x=setup(t),player=await x.register('BarrierTest'),admin=await x.register('Ergo',adminInvite);
-  const first={username:'BarrierTest',revision:0,saveId:crypto.randomUUID(),values:{'tcg-v21-profiles':JSON.stringify({BarrierTest:{wins:1}})}};
+  const x=setup(t),player=await x.register('Kadabra'),admin=await x.register('Ho-Oh',adminInvite);
+  const first={username:'Kadabra',revision:0,saveId:crypto.randomUUID(),values:{'tcg-v21-profiles':JSON.stringify({Kadabra:{wins:1}})}};
   assert.equal((await x.call('profile',player,first,'PUT')).status,200);
-  assert.equal((await x.call('admin/change',admin,{username:'BarrierTest',revision:1,action:'reset',confirm:'BarrierTest'})).status,200);
+  assert.equal((await x.call('admin/change',admin,{username:'Kadabra',revision:1,action:'reset',confirm:'Kadabra'})).status,200);
   const reset=await x.call('profile',player);assert.equal(reset.data.adminRevision,2);assert.deepEqual(reset.data.values,{});
-  const next=await x.call('profile',player,{username:'BarrierTest',revision:2,saveId:crypto.randomUUID(),values:{'mesWarn:v21:BarrierTest:notice':'true'}},'PUT');
+  const next=await x.call('profile',player,{username:'Kadabra',revision:2,saveId:crypto.randomUUID(),values:{'mesWarn:v21:Kadabra:notice':'true'}},'PUT');
   assert.equal(next.status,200);assert.equal(next.data.adminRevision,2);
   assert.equal((await x.call('profile',player,first,'PUT')).status,409);
-  const after=await x.call('profile',player);assert.equal(after.data.adminRevision,2);assert.equal(after.data.revision,3);assert.deepEqual(after.data.values,{'mesWarn:v21:BarrierTest:notice':'true'});
+  const after=await x.call('profile',player);assert.equal(after.data.adminRevision,2);assert.equal(after.data.revision,3);assert.deepEqual(after.data.values,{'mesWarn:v21:Kadabra:notice':'true'});
 });
 
 test('recovery writes form a persistent barrier and historical receipts retain their original barrier',{timeout:15000},async t=>{
- const x=setup(t),player=await x.register('RecoverTest');
- const save=b=>x.call('profile',player,{username:'RecoverTest',...b},'PUT');
- const a={revision:0,saveId:crypto.randomUUID(),values:{'tcg-v21-profiles':JSON.stringify({RecoverTest:{wins:1}})}};
+ const x=setup(t),player=await x.register('Simsala');
+ const save=b=>x.call('profile',player,{username:'Simsala',...b},'PUT');
+ const a={revision:0,saveId:crypto.randomUUID(),values:{'tcg-v21-profiles':JSON.stringify({Simsala:{wins:1}})}};
  assert.equal((await save(a)).status,200);
- const b={revision:1,saveId:crypto.randomUUID(),recovery:true,values:{'tcg-v21-profiles':JSON.stringify({RecoverTest:{wins:2}})}};
+ const b={revision:1,saveId:crypto.randomUUID(),recovery:true,values:{'tcg-v21-profiles':JSON.stringify({Simsala:{wins:2}})}};
  const recovered=await save(b);assert.equal(recovered.status,200);assert.equal(recovered.data.adminRevision,2);
  const replay=await save(a);assert.equal(replay.status,200);assert.equal(replay.data.adminRevision,0);assert.equal(replay.data.currentRevision,2);
  const current=await x.call('profile',player);assert.equal(current.data.adminRevision,2);assert.deepEqual(current.data.values,b.values);
@@ -434,13 +435,13 @@ test('recovery writes form a persistent barrier and historical receipts retain t
 });
 
 test('evicted receipts cannot replay an older recovery after 32 newer saves',{timeout:15000},async t=>{
- const x=setup(t),player=await x.register('ReceiptTest');
- const save=b=>x.call('profile',player,{username:'ReceiptTest',...b},'PUT');
- const first={revision:0,saveId:crypto.randomUUID(),values:{'tcg-v21-profiles':JSON.stringify({ReceiptTest:{wins:1}})}};
+ const x=setup(t),player=await x.register('Machollo');
+ const save=b=>x.call('profile',player,{username:'Machollo',...b},'PUT');
+ const first={revision:0,saveId:crypto.randomUUID(),values:{'tcg-v21-profiles':JSON.stringify({Machollo:{wins:1}})}};
  assert.equal((await save(first)).status,200);
  let last;
  for(let revision=1;revision<=32;revision++){
-  last={revision,saveId:crypto.randomUUID(),values:{'tcg-v21-profiles':JSON.stringify({ReceiptTest:{wins:revision+1}})}};
+  last={revision,saveId:crypto.randomUUID(),values:{'tcg-v21-profiles':JSON.stringify({Machollo:{wins:revision+1}})}};
   assert.equal((await save(last)).status,200);
  }
  assert.equal((await save({...first,recovery:true})).status,409);
@@ -449,50 +450,82 @@ test('evicted receipts cannot replay an older recovery after 32 newer saves',{ti
 });
 
 test('managed invitations are admin-only, redacted, limited, expiring and deactivatable',{timeout:15000},async t=>{
- const x=setup(t),admin=await x.register('Ergo',adminInvite),player=await x.register('ExistingPlayer');
+ const x=setup(t),admin=await x.register('Ho-Oh',adminInvite),player=await x.register('Pichu');
  const body={label:'Friends',expiresAt:Date.now()+3600000,maxUses:2};
  assert.equal((await x.call('admin/invitations',null)).status,401);
  assert.equal((await x.call('admin/invitations',player)).status,403);
  assert.equal((await x.call('admin/invitations',player,body)).status,403);
- assert.equal((await x.call('admin/invitations',admin,body,'POST','ExistingPlayer')).status,401);
+ assert.equal((await x.call('admin/invitations',admin,body,'POST','Pichu')).status,401);
  for(const patch of [{label:''},{maxUses:0},{maxUses:1001},{expiresAt:Date.now()-1},{expiresAt:Date.now()+367*86400000}])assert.equal((await x.call('admin/invitations',admin,{...body,...patch})).status,400);
  const created=await x.call('admin/invitations',admin,body);assert.equal(created.status,201);assert.match(created.data.code,/^EP-[a-f0-9]{32}$/);
  const {code,invitation:{id}}=created.data;
  const row=x.sqlite.prepare('SELECT * FROM party_invites WHERE id=?').get(id);assert.equal(row.code_hash.length,64);assert.notEqual(row.code_hash,code);
  const listed=await x.call('admin/invitations',admin);assert.equal(listed.data.invitations.length,1);assert.equal(listed.data.invitations[0].uses,0);
  assert.equal(JSON.stringify(listed.data).includes(code),false);assert.equal(JSON.stringify(listed.data).includes(row.code_hash),false);
- assert.equal((await x.call('register',null,{username:'Ergo',password,invite:code})).status,403);
- assert.equal((await x.call('register',null,{username:'ExistingPlayer',password,invite:code})).status,409);
+ assert.equal((await x.call('register',null,{username:'Ho-Oh',password,invite:code})).status,403);
+ assert.equal((await x.call('register',null,{username:'Pichu',password,invite:code})).status,409);
  assert.equal(x.sqlite.prepare('SELECT uses FROM party_invites WHERE id=?').get(id).uses,0);
- const first=await x.register('FriendOne',code.toUpperCase());await x.register('FriendTwo',code);
- assert.equal((await x.call('register',null,{username:'FriendThree',password,invite:code})).status,403);
+ const first=await x.register('Evoli',code.toUpperCase());await x.register('Aquana',code);
+ assert.equal((await x.call('register',null,{username:'Blitza',password,invite:code})).status,403);
  assert.equal(x.sqlite.prepare('SELECT uses FROM party_invites WHERE id=?').get(id).uses,2);
  const unlimited=await x.call('admin/invitations',admin,{...body,label:'Unlimited',maxUses:null});
- assert.equal(unlimited.status,201);await x.register('FriendFour',unlimited.data.code);
+ assert.equal(unlimited.status,201);await x.register('Flamara',unlimited.data.code);
  assert.equal((await x.call('admin/invitations/disable',player,{id:unlimited.data.invitation.id,confirm:true})).status,403);
  assert.equal((await x.call('admin/invitations/disable',admin,{id:unlimited.data.invitation.id,confirm:false})).status,400);
  assert.equal((await x.call('admin/invitations/disable',admin,{id:unlimited.data.invitation.id,confirm:true})).status,200);
  assert.equal((await x.call('admin/invitations/disable',admin,{id:unlimited.data.invitation.id,confirm:true})).status,200);
- assert.equal((await x.call('register',null,{username:'FriendFive',password,invite:unlimited.data.code})).status,403);
+ assert.equal((await x.call('register',null,{username:'Psiana',password,invite:unlimited.data.code})).status,403);
  assert.equal((await x.call('profile',first)).status,200);
  const expired=await x.call('admin/invitations',admin,{...body,label:'Expired'});
  x.sqlite.prepare('UPDATE party_invites SET created_at=?,expires_at=? WHERE id=?').run(Date.now()-2000,Date.now()-1000,expired.data.invitation.id);
- assert.equal((await x.call('register',null,{username:'FriendSix',password,invite:expired.data.code})).status,403);
- await x.register('LegacyStillWorks');
+ assert.equal((await x.call('register',null,{username:'Nachtara',password,invite:expired.data.code})).status,403);
+ await x.register('Folipurba');
 });
 test('concurrent registrations cannot spend a single-use invitation twice or consume a duplicate username',{timeout:15000},async t=>{
- const x=setup(t),admin=await x.register('Ergo',adminInvite);
+ const x=setup(t),admin=await x.register('Ho-Oh',adminInvite);
  const c=await x.call('admin/invitations',admin,{label:'One use',expiresAt:Date.now()+3600000,maxUses:1});
- const requests=await Promise.all(['ConcurrentA','ConcurrentB'].map(username=>x.call('register',null,{username,password,invite:c.data.code})));
+ const requests=await Promise.all(['Glaziola','Feelinara'].map(username=>x.call('register',null,{username,password,invite:c.data.code})));
  assert.deepEqual(requests.map(r=>r.status).sort(),[200,403]);assert.equal(x.sqlite.prepare('SELECT uses FROM party_invites WHERE id=?').get(c.data.invitation.id).uses,1);
  const multi=await x.call('admin/invitations',admin,{label:'Many',expiresAt:Date.now()+3600000,maxUses:5});
- const duplicate=await Promise.all([1,2].map(()=>x.call('register',null,{username:'SameName',password,invite:multi.data.code})));
+ const duplicate=await Promise.all([1,2].map(()=>x.call('register',null,{username:'Mauzi',password,invite:multi.data.code})));
  assert.deepEqual(duplicate.map(r=>r.status).sort(),[200,409]);assert.equal(x.sqlite.prepare('SELECT uses FROM party_invites WHERE id=?').get(multi.data.invitation.id).uses,1);
 });
 test('deactivating an invitation while registration is in flight prevents account creation',{timeout:15000},async t=>{
- const x=setup(t),admin=await x.register('Ergo',adminInvite),c=await x.call('admin/invitations',admin,{label:'Race',expiresAt:Date.now()+3600000,maxUses:2});
+ const x=setup(t),admin=await x.register('Ho-Oh',adminInvite),c=await x.call('admin/invitations',admin,{label:'Race',expiresAt:Date.now()+3600000,maxUses:2});
  const g=gate();x.setAfter(async(sql)=>{if(sql.startsWith('SELECT id FROM party_invites WHERE code_hash=')){g.enter();await g.releasePromise;}});
- const pending=x.call('register',null,{username:'RaceAccount',password,invite:c.data.code});await g.entered;
+ const pending=x.call('register',null,{username:'Snobilikat',password,invite:c.data.code});await g.entered;
  assert.equal((await x.call('admin/invitations/disable',admin,{id:c.data.invitation.id,confirm:true})).status,200);g.release();
- assert.equal((await pending).status,403);assert.equal(x.sqlite.prepare('SELECT COUNT(*) AS n FROM party_users WHERE username=?').get('RaceAccount').n,0);assert.equal(x.sqlite.prepare('SELECT uses FROM party_invites WHERE id=?').get(c.data.invitation.id).uses,0);
+ assert.equal((await pending).status,403);assert.equal(x.sqlite.prepare('SELECT COUNT(*) AS n FROM party_users WHERE username=?').get('Snobilikat').n,0);assert.equal(x.sqlite.prepare('SELECT uses FROM party_invites WHERE id=?').get(c.data.invitation.id).uses,0);
+});
+
+test('German and English aliases reserve the same species, including concurrent registration and invite consumption',{timeout:15000},async t=>{
+ const x=setup(t);
+ const reserved=await x.call('registration/pokemon-name?name=Ho-Oh',null);assert.equal(reserved.data.adminOnly,true);assert.equal(reserved.data.available,false);
+ assert.equal((await x.call('register',null,{username:'Ho-Oh',password,invite})).status,403);
+ const admin=await x.register('Ho-Oh',adminInvite);assert.equal(x.sqlite.prepare('SELECT COUNT(*) AS n FROM party_pokemon_claims WHERE species_id=250').get().n,1);
+ assert.equal((await x.call('register',null,{username:'NotAPokemon',password,invite})).status,400);
+ const initial=await x.call('registration/pokemon-name?name=Charizard',null);assert.equal(initial.data.available,true);assert.equal(initial.data.german,'Glurak');
+ const c=await x.call('admin/invitations',admin,{label:'Two names',expiresAt:Date.now()+3600000,maxUses:2});
+ const requests=await Promise.all(['Glurak','Charizard'].map(username=>x.call('register',null,{username,password,invite:c.data.code})));
+ assert.deepEqual(requests.map(r=>r.status).sort(),[200,409]);
+ assert.equal(x.sqlite.prepare('SELECT uses FROM party_invites WHERE id=?').get(c.data.invitation.id).uses,1);
+ assert.equal(x.sqlite.prepare('SELECT COUNT(*) AS n FROM party_pokemon_claims WHERE species_id=6').get().n,1);
+ for(const name of ['GLURAK','charizard'])assert.equal((await x.call('registration/pokemon-name?name='+encodeURIComponent(name),null)).data.available,false);
+ const winner=requests.find(r=>r.status===200);assert.equal((await x.call('profile',winner.cookie)).status,200);
+ const special=await x.call('register',null,{username:'nidoran♀',password,invite:c.data.code});assert.equal(special.status,200);assert.equal(special.data.identity.username,'Nidoran♀');
+ assert.equal((await x.call('profile',special.cookie,undefined,'GET','Nidoran♀')).status,200);
+ assert.equal((await x.call('login',null,{username:'NIDORAN♀',password})).status,200);
+ const mime=await x.call('register',null,{username:'Mr. Mime',password,invite});assert.equal(mime.status,200);
+ assert.equal((await x.call('register',null,{username:'Pantimos',password,invite})).status,409);
+ await x.register("Farfetch'd");assert.equal((await x.call('login',null,{username:"Farfetch’d",password})).status,200);
+});
+test('existing legacy accounts still sign in and reserve a matching species without being renamed',{timeout:15000},async t=>{
+ const x=setup(t);await x.register('Pikachu');
+ const source=x.sqlite.prepare("SELECT password_hash,salt,iterations FROM party_users WHERE username='Pikachu'").get();
+ const insert=x.sqlite.prepare("INSERT INTO party_users(id,username,password_hash,salt,iterations,role,created_at) VALUES(?,?,?,?,?,'player',?)");
+ insert.run(crypto.randomUUID(),'LegacyAccount',source.password_hash,source.salt,source.iterations,Date.now());
+ insert.run(crypto.randomUUID(),'Bulbasaur',source.password_hash,source.salt,source.iterations,Date.now());
+ assert.equal((await x.call('login',null,{username:'LegacyAccount',password})).status,200);
+ assert.equal((await x.call('login',null,{username:'Bulbasaur',password})).status,200);
+ assert.equal((await x.call('register',null,{username:'Bisasam',password,invite})).status,409);
 });

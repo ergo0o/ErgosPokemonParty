@@ -6,7 +6,7 @@ window.TCGTransport=(()=>{
     const timer=setTimeout(()=>controller.abort(),timeout);
     try{
       const headers={'Content-Type':'application/json'};
-      if(account)headers['X-Party-Account']=account;
+      if(account)headers['X-Party-Account']=encodeURIComponent(account);
       const r=await fetch('/api/'+route,{method,headers,credentials:'same-origin',cache:'no-store',signal:controller.signal,body:body===undefined?undefined:JSON.stringify(body)});
       if(r.status===401&&scoped&&current())window.TCGAccount.invalidateSession(account,generation);
       if(!current())throw Object.assign(Error('Sitzung abgelaufen oder Konto gewechselt.'),{status:401});
@@ -26,4 +26,5 @@ window.TCGTransport=(()=>{
   }
   return {request};
 })();
+
 

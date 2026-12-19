@@ -4,10 +4,11 @@ import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {randomUUID} from 'node:crypto';
+import {pokemonAccountName} from '../../site/src/pokemon-account-names.js';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const profileKey='tcg-v21-profiles',prefix='party-profile-recovery:v2:';
 const scriptNames=['party-transport.js','accounts.js','menu.js'];
-const files=new Map(scriptNames.map(n=>['/'+n,readFileSync(new URL('../../site/src/'+n,import.meta.url),'utf8')]));
+const files=new Map([...scriptNames,'pokemon-account-names.js'].map(n=>['/'+n,readFileSync(new URL('../../site/src/'+n,import.meta.url),'utf8')]));
 // Real production account, transport and menu scripts, with a minimal isolated page
 // shell and a deterministic HTTP API. No production credentials or gameplay assets.
 const html=`<!doctype html><meta charset="utf-8"><main id="home"><div class="hero"><select id="account"></select></div></main><main id="arena" hidden></main><dialog id="modal"><div id="modalContent"></div></dialog><script>
@@ -21,14 +22,15 @@ async function fixture(t){
   if(files.has(path)){res.writeHead(200,{'content-type':'application/javascript; charset=utf-8'});res.end(files.get(path));return;}
   if(path==='/'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(html);return;}
   if(path==='/api/access')return json(200,{locked:false});
+  if(path==='/api/registration/pokemon-name'){const x=pokemonAccountName(url.searchParams.get('name'));return json(200,x?{valid:true,name:x.name,german:x.de,english:x.en,available:x.id!==6}:{valid:false});}
   const token=req.headers.cookie?.match(/testsession=([^;]+)/)?.[1],name=sessions.get(token);
   let body={};if(req.method==='POST'||req.method==='PUT'){let raw='';for await(const c of req)raw+=c;body=JSON.parse(raw);}
   const state=n=>profiles.get(n)||{revision:0,values:{},adminRevision:0};
-  const result=n=>({identity:{username:n,role:n==='Ergo'?'admin':'player'},...state(n)});
-  if(path==='/api/login'){sessions.delete(token);const next=randomUUID();sessions.set(next,body.username);return json(200,result(body.username),{'set-cookie':'testsession='+next+'; Path=/; HttpOnly; SameSite=Lax'});}
-  if(!name||req.headers['x-party-account']&&req.headers['x-party-account']!==name)return json(401,{error:'Sitzung abgelaufen'});
+  const result=n=>({identity:{username:n,role:n==='Ho-Oh'?'admin':'player'},...state(n)});
+  if(path==='/api/login'||path==='/api/register'){if(path==='/api/register'){const x=pokemonAccountName(body.username);if(!x||x.id===6)return json(409,{error:'Name bereits vergeben'});body.username=x.name;}sessions.delete(token);const next=randomUUID();sessions.set(next,body.username);return json(200,result(body.username),{'set-cookie':'testsession='+next+'; Path=/; HttpOnly; SameSite=Lax'});}
+  if(!name||req.headers['x-party-account']&&decodeURIComponent(req.headers['x-party-account'])!==name)return json(401,{error:'Sitzung abgelaufen'});
   if(path.startsWith('/api/admin/')){
-   if(name!=='Ergo')return json(403,{error:'Kein Adminzugriff'});
+   if(name!=='Ho-Oh')return json(403,{error:'Kein Adminzugriff'});
    if(path==='/api/admin/access')return json(200,{locked:false,revision:0});
    if(path==='/api/admin/pause')return json(200,{paused:false,revision:0});
    if(path==='/api/admin/accounts')return json(200,{accounts:[]});
@@ -91,9 +93,10 @@ test('blocked localStorage getter leaves login and authenticated writes function
  await f.login(a.p,'Alice');await draft(a.p,1);assert.equal(await a.p.evaluate(()=>TCGAccount.flush()),true);assert.equal(f.writes,1);await a.context.close();
 });
 
-test('Ergo can create, view once, refresh and deactivate invitation codes in the real admin menu',async t=>{
- const f=await fixture(t),a=await f.page();await f.login(a.p,'Ergo');
- await a.p.locator('nav button[data-nav=admin]').click();
+test('Ho-Oh can create, view once, refresh and deactivate invitation codes in the real admin menu',async t=>{
+ const f=await fixture(t),a=await f.page();await f.login(a.p,'Ho-Oh');
+ const sprite=a.p.locator('.menuTop img[data-account-sprite]');await sprite.waitFor({state:'attached'});assert.match(await sprite.getAttribute('src'),/home\/250\.png/);assert.equal(await sprite.getAttribute('referrerpolicy'),'no-referrer');
+ await a.p.getByRole('button',{name:'Area Zero',exact:true}).click();
  await a.p.getByText('Noch keine verwalteten Einladungen.').waitFor();
  await a.p.locator('#inviteForm input[name=label]').fill('Friends');
  await a.p.locator('#inviteForm input[name=limit]').fill('3');
@@ -109,4 +112,19 @@ test('Ergo can create, view once, refresh and deactivate invitation codes in the
  await a.p.locator('#inviteList').getByText('Deaktiviert',{exact:false}).waitFor();assert.ok(invitation.disabledAt);
  const b=await f.page();await f.login(b.p,'Alice');assert.equal(await b.p.locator('nav button[data-nav=admin]').count(),0);
  await a.context.close();await b.context.close();
+});
+
+test('registration suggests German and English names, reports reserved species, and supports Unicode account headers',async t=>{
+ const f=await fixture(t),a=await f.page();await a.p.goto(f.origin);
+ await a.p.getByText('Konto erstellen',{exact:true}).click();
+ const form=a.p.locator('#partyRegister'),name=form.locator('input[name=username]');
+ await a.p.locator('#pokemonNames option[value=Charizard]').waitFor({state:'attached'});
+ assert.equal(await a.p.locator('#pokemonNames option[value=Glurak]').count(),1);
+ await name.fill('Charizard');await name.blur();await a.p.locator('#pokemonNameStatus').filter({hasText:'bereits vergeben'}).waitFor();
+ await name.fill('Nidoran♀');await name.blur();await a.p.locator('#pokemonNameStatus').filter({hasText:'verfügbar'}).waitFor();
+ const preview=a.p.locator('#pokemonNamePreview img[data-account-sprite]');await preview.waitFor({state:'attached'});assert.match(await preview.getAttribute('src'),/home\/29\.png/);
+ await form.locator('input[name=password]').fill('long-test-password');await form.locator('input[name=invite]').fill('generated-test-invite');
+ await form.getByRole('button',{name:'Registrieren',exact:true}).click();await a.p.locator('.menuTile[data-nav=profile]').waitFor();
+ assert.equal(await a.p.evaluate(()=>TCGAccount.name),'Nidoran♀');await draft(a.p,1);assert.equal(await a.p.evaluate(()=>TCGAccount.flush()),true);
+ assert.equal(JSON.parse(f.profiles.get('Nidoran♀').values[profileKey])['Nidoran♀'].wins,1);await a.context.close();
 });
