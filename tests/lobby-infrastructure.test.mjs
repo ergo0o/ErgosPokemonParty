@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
 import {onRequest} from '../functions/api/[[route]].js';
 
 // Isolated SQLite with the production account/lobby schema. No live data or credentials.
@@ -72,6 +73,7 @@ const adminInvite='isolated-admin-invite-456';
 function setup(t){
   const sqlite=new DatabaseSync(':memory:');
   sqlite.exec('PRAGMA foreign_keys=ON;'+schema);
+  sqlite.exec(readFileSync(new URL('../migrations/party-invitations.sql',import.meta.url),'utf8'));
   t.after(()=>sqlite.close());
   let before=async()=>{},after=async()=>{};
   const db={
@@ -444,4 +446,53 @@ test('evicted receipts cannot replay an older recovery after 32 newer saves',{ti
  assert.equal((await save({...first,recovery:true})).status,409);
  assert.equal((await save(last)).data.revision,33);
  const current=await x.call('profile',player);assert.equal(current.data.revision,33);assert.deepEqual(current.data.values,last.values);
+});
+
+test('managed invitations are admin-only, redacted, limited, expiring and deactivatable',{timeout:15000},async t=>{
+ const x=setup(t),admin=await x.register('Ergo',adminInvite),player=await x.register('ExistingPlayer');
+ const body={label:'Friends',expiresAt:Date.now()+3600000,maxUses:2};
+ assert.equal((await x.call('admin/invitations',null)).status,401);
+ assert.equal((await x.call('admin/invitations',player)).status,403);
+ assert.equal((await x.call('admin/invitations',player,body)).status,403);
+ assert.equal((await x.call('admin/invitations',admin,body,'POST','ExistingPlayer')).status,401);
+ for(const patch of [{label:''},{maxUses:0},{maxUses:1001},{expiresAt:Date.now()-1},{expiresAt:Date.now()+367*86400000}])assert.equal((await x.call('admin/invitations',admin,{...body,...patch})).status,400);
+ const created=await x.call('admin/invitations',admin,body);assert.equal(created.status,201);assert.match(created.data.code,/^EP-[a-f0-9]{32}$/);
+ const {code,invitation:{id}}=created.data;
+ const row=x.sqlite.prepare('SELECT * FROM party_invites WHERE id=?').get(id);assert.equal(row.code_hash.length,64);assert.notEqual(row.code_hash,code);
+ const listed=await x.call('admin/invitations',admin);assert.equal(listed.data.invitations.length,1);assert.equal(listed.data.invitations[0].uses,0);
+ assert.equal(JSON.stringify(listed.data).includes(code),false);assert.equal(JSON.stringify(listed.data).includes(row.code_hash),false);
+ assert.equal((await x.call('register',null,{username:'Ergo',password,invite:code})).status,403);
+ assert.equal((await x.call('register',null,{username:'ExistingPlayer',password,invite:code})).status,409);
+ assert.equal(x.sqlite.prepare('SELECT uses FROM party_invites WHERE id=?').get(id).uses,0);
+ const first=await x.register('FriendOne',code.toUpperCase());await x.register('FriendTwo',code);
+ assert.equal((await x.call('register',null,{username:'FriendThree',password,invite:code})).status,403);
+ assert.equal(x.sqlite.prepare('SELECT uses FROM party_invites WHERE id=?').get(id).uses,2);
+ const unlimited=await x.call('admin/invitations',admin,{...body,label:'Unlimited',maxUses:null});
+ assert.equal(unlimited.status,201);await x.register('FriendFour',unlimited.data.code);
+ assert.equal((await x.call('admin/invitations/disable',player,{id:unlimited.data.invitation.id,confirm:true})).status,403);
+ assert.equal((await x.call('admin/invitations/disable',admin,{id:unlimited.data.invitation.id,confirm:false})).status,400);
+ assert.equal((await x.call('admin/invitations/disable',admin,{id:unlimited.data.invitation.id,confirm:true})).status,200);
+ assert.equal((await x.call('admin/invitations/disable',admin,{id:unlimited.data.invitation.id,confirm:true})).status,200);
+ assert.equal((await x.call('register',null,{username:'FriendFive',password,invite:unlimited.data.code})).status,403);
+ assert.equal((await x.call('profile',first)).status,200);
+ const expired=await x.call('admin/invitations',admin,{...body,label:'Expired'});
+ x.sqlite.prepare('UPDATE party_invites SET created_at=?,expires_at=? WHERE id=?').run(Date.now()-2000,Date.now()-1000,expired.data.invitation.id);
+ assert.equal((await x.call('register',null,{username:'FriendSix',password,invite:expired.data.code})).status,403);
+ await x.register('LegacyStillWorks');
+});
+test('concurrent registrations cannot spend a single-use invitation twice or consume a duplicate username',{timeout:15000},async t=>{
+ const x=setup(t),admin=await x.register('Ergo',adminInvite);
+ const c=await x.call('admin/invitations',admin,{label:'One use',expiresAt:Date.now()+3600000,maxUses:1});
+ const requests=await Promise.all(['ConcurrentA','ConcurrentB'].map(username=>x.call('register',null,{username,password,invite:c.data.code})));
+ assert.deepEqual(requests.map(r=>r.status).sort(),[200,403]);assert.equal(x.sqlite.prepare('SELECT uses FROM party_invites WHERE id=?').get(c.data.invitation.id).uses,1);
+ const multi=await x.call('admin/invitations',admin,{label:'Many',expiresAt:Date.now()+3600000,maxUses:5});
+ const duplicate=await Promise.all([1,2].map(()=>x.call('register',null,{username:'SameName',password,invite:multi.data.code})));
+ assert.deepEqual(duplicate.map(r=>r.status).sort(),[200,409]);assert.equal(x.sqlite.prepare('SELECT uses FROM party_invites WHERE id=?').get(multi.data.invitation.id).uses,1);
+});
+test('deactivating an invitation while registration is in flight prevents account creation',{timeout:15000},async t=>{
+ const x=setup(t),admin=await x.register('Ergo',adminInvite),c=await x.call('admin/invitations',admin,{label:'Race',expiresAt:Date.now()+3600000,maxUses:2});
+ const g=gate();x.setAfter(async(sql)=>{if(sql.startsWith('SELECT id FROM party_invites WHERE code_hash=')){g.enter();await g.releasePromise;}});
+ const pending=x.call('register',null,{username:'RaceAccount',password,invite:c.data.code});await g.entered;
+ assert.equal((await x.call('admin/invitations/disable',admin,{id:c.data.invitation.id,confirm:true})).status,200);g.release();
+ assert.equal((await pending).status,403);assert.equal(x.sqlite.prepare('SELECT COUNT(*) AS n FROM party_users WHERE username=?').get('RaceAccount').n,0);assert.equal(x.sqlite.prepare('SELECT uses FROM party_invites WHERE id=?').get(c.data.invitation.id).uses,0);
 });

@@ -33,7 +33,6 @@ jobs:
         run: npx --yes wrangler@4 pages deploy site --project-name=ergos-pokemon-party-private --branch=main
       - name: Verify live API
         run: |
-          curl --fail --silent --show-error --retry 5 --retry-all-errors https://ergos-pokemon-party-private.pages.dev/api/health | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const j=JSON.parse(s);if(j.database!==true||j.independentAuth!==true)process.exit(1);console.log("Independent API and database binding verified")})'
+          curl --fail --silent --show-error --retry 5 --retry-all-errors https://ergos-pokemon-party-private.pages.dev/api/health | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const j=JSON.parse(s);if(j.database!==true||j.independentAuth!==true||j.invitationManagement!==true)process.exit(1);console.log("Independent API, database binding and invitation schema verified")})'
           curl --fail --silent --show-error --retry 5 --retry-all-errors https://ergos-pokemon-party-private.pages.dev/api/access
           curl --fail --silent --show-error --retry 5 --retry-all-errors https://ergos-pokemon-party-private.pages.dev/ -o /dev/null
-

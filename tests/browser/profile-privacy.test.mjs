@@ -12,10 +12,10 @@ const files=new Map(scriptNames.map(n=>['/'+n,readFileSync(new URL('../../site/s
 // shell and a deterministic HTTP API. No production credentials or gameplay assets.
 const html=`<!doctype html><meta charset="utf-8"><main id="home"><div class="hero"><select id="account"></select></div></main><main id="arena" hidden></main><dialog id="modal"><div id="modalContent"></div></dialog><script>
 const $=id=>document.getElementById(id),path=()=>'/blank',data={pokemon:['MEG001','SSP057','TWM130'].map(id=>({id,image:'blank'}))};
-const escapeStat=x=>String(x),info=html=>{const d=$('modalContent');d.innerHTML=html;if(!$('modal').open)$('modal').showModal();return d};
+const openMatchArchive=()=>{},escapeStat=x=>String(x),info=html=>{const d=$('modalContent');d.innerHTML=html;if(!$('modal').open)$('modal').showModal();return d};
 </script>${scriptNames.map(n=>'<script src="/'+n+'"></script>').join('')}`;
 async function fixture(t){
- const sessions=new Map(),profiles=new Map(),receipts=new Map();let writes=0;
+ const sessions=new Map(),profiles=new Map(),receipts=new Map(),invitations=new Map();let writes=0;
  const server=createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost'),path=url.pathname;const json=(status,body,headers={})=>{res.writeHead(status,{'content-type':'application/json',...headers});res.end(JSON.stringify(body));};
   if(files.has(path)){res.writeHead(200,{'content-type':'application/javascript; charset=utf-8'});res.end(files.get(path));return;}
@@ -24,9 +24,18 @@ async function fixture(t){
   const token=req.headers.cookie?.match(/testsession=([^;]+)/)?.[1],name=sessions.get(token);
   let body={};if(req.method==='POST'||req.method==='PUT'){let raw='';for await(const c of req)raw+=c;body=JSON.parse(raw);}
   const state=n=>profiles.get(n)||{revision:0,values:{},adminRevision:0};
-  const result=n=>({identity:{username:n,role:'player'},...state(n)});
+  const result=n=>({identity:{username:n,role:n==='Ergo'?'admin':'player'},...state(n)});
   if(path==='/api/login'){sessions.delete(token);const next=randomUUID();sessions.set(next,body.username);return json(200,result(body.username),{'set-cookie':'testsession='+next+'; Path=/; HttpOnly; SameSite=Lax'});}
   if(!name||req.headers['x-party-account']&&req.headers['x-party-account']!==name)return json(401,{error:'Sitzung abgelaufen'});
+  if(path.startsWith('/api/admin/')){
+   if(name!=='Ergo')return json(403,{error:'Kein Adminzugriff'});
+   if(path==='/api/admin/access')return json(200,{locked:false,revision:0});
+   if(path==='/api/admin/pause')return json(200,{paused:false,revision:0});
+   if(path==='/api/admin/accounts')return json(200,{accounts:[]});
+   if(path==='/api/admin/invitations'&&req.method==='GET')return json(200,{invitations:[...invitations.values()],now:Date.now()});
+   if(path==='/api/admin/invitations'&&req.method==='POST'){const invitation={id:randomUUID(),label:body.label,expiresAt:body.expiresAt,maxUses:body.maxUses,uses:0,createdAt:Date.now(),disabledAt:null};invitations.set(invitation.id,invitation);return json(201,{invitation,code:'EP-'+randomUUID().replaceAll('-','')});}
+   if(path==='/api/admin/invitations/disable'&&req.method==='POST'){const item=invitations.get(body.id);if(!item||body.confirm!==true)return json(400,{error:'Ungültig'});item.disabledAt=Date.now();return json(200,{ok:true});}
+  }
   if(path==='/api/logout'){sessions.delete(token);return json(200,{ok:true},{'set-cookie':'testsession=; Max-Age=0; Path=/'});}
   if(path==='/api/profile'&&req.method==='GET')return json(200,result(name));
   if(path==='/api/profile'&&req.method==='PUT'){
@@ -42,7 +51,7 @@ async function fixture(t){
  async function page(options={}){const context=await browser.newContext(options);const p=await context.newPage();p.on('dialog',d=>d.accept());return {context,p};}
  async function login(p,name){await p.goto(origin);await p.locator('#tierLogin input[name=username]').fill(name);await p.locator('#tierLogin input[name=password]').fill('test-password');await p.locator('#tierLogin button').click();await p.locator('.menuTile[data-nav=profile]').waitFor();}
  async function recovery(p){await p.locator('.menuTile[data-nav=profile]').click();await p.locator('#profileRecovery').click();await p.locator('#recoveryList').waitFor();}
- return {browser,origin,page,login,recovery,profiles,get writes(){return writes}};
+ return {browser,origin,page,login,recovery,profiles,invitations,get writes(){return writes}};
 }
 const draft=(p,n)=>p.evaluate(([key,n])=>TCGStore.setItem(key,JSON.stringify({[TCGAccount.name]:{wins:n}})),[profileKey,n]);
 test('browser restart recovery; corrupted and foreign drafts are isolated in actual menu',async t=>{
@@ -80,4 +89,24 @@ test('two independent browser contexts merge same-account changes and logout is 
 test('blocked localStorage getter leaves login and authenticated writes functional',async t=>{
  const f=await fixture(t),a=await f.page();await a.context.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw new DOMException('Blocked','SecurityError');}}));
  await f.login(a.p,'Alice');await draft(a.p,1);assert.equal(await a.p.evaluate(()=>TCGAccount.flush()),true);assert.equal(f.writes,1);await a.context.close();
+});
+
+test('Ergo can create, view once, refresh and deactivate invitation codes in the real admin menu',async t=>{
+ const f=await fixture(t),a=await f.page();await f.login(a.p,'Ergo');
+ await a.p.locator('nav button[data-nav=admin]').click();
+ await a.p.getByText('Noch keine verwalteten Einladungen.').waitFor();
+ await a.p.locator('#inviteForm input[name=label]').fill('Friends');
+ await a.p.locator('#inviteForm input[name=limit]').fill('3');
+ await a.p.getByRole('button',{name:'Einladung erstellen',exact:true}).click();
+ await a.p.locator('#inviteCreated').waitFor();
+ const code=await a.p.locator('#inviteCode').inputValue();assert.match(code,/^EP-[a-f0-9]{32}$/);
+ await a.p.locator('#inviteList').getByText('Aktiv · 0 / 3 verwendet',{exact:false}).waitFor();
+ const invitation=[...f.invitations.values()][0];assert.equal(invitation.maxUses,3);assert.ok(invitation.expiresAt>Date.now());
+ await a.p.reload();await a.p.locator('nav button[data-nav=admin]').click();
+ await a.p.locator('#inviteList').getByText('Friends').waitFor();assert.equal(await a.p.locator('#inviteCreated').isVisible(),false);
+ assert.equal((await a.p.locator('#inviteList').innerText()).includes(code),false);
+ await a.p.locator('#inviteList').getByRole('button',{name:'Deaktivieren',exact:true}).click();
+ await a.p.locator('#inviteList').getByText('Deaktiviert',{exact:false}).waitFor();assert.ok(invitation.disabledAt);
+ const b=await f.page();await f.login(b.p,'Alice');assert.equal(await b.p.locator('nav button[data-nav=admin]').count(),0);
+ await a.context.close();await b.context.close();
 });
