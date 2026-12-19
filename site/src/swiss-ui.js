@@ -2,7 +2,7 @@ window.TCGTournament = (() => {
   const esc = escapeStat;
   const date = new Intl.DateTimeFormat('de-CH',{timeZone:'Europe/Zurich',day:'2-digit',month:'2-digit',year:'numeric'});
   let host, timer, countdown, generation = 0, matchId, current, redrawKey, pending;
-  let lastPollAt = 0;
+  let lastPollAt = 0, sessionEnded=false;
   let miniModule,standardDecks=[];
 
   function format(t) {
@@ -26,18 +26,11 @@ window.TCGTournament = (() => {
     clearTimeout(timer);
     clearInterval(countdown);
     stopMatch();
-    host=null;current=null;redrawKey=null;pending=false;
+    host=null;current=null;redrawKey=null;pending=false;sessionEnded=false;
   }
 
   async function api(route, body) {
-    const res = await fetch('/api/tournaments/'+route,{
-      method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',
-      headers:{'Content-Type':'application/json'},
-      body:body===undefined?undefined:JSON.stringify(body)
-    });
-    const payload = await res.json();
-    if (!res.ok) throw Object.assign(Error(payload.error||'Turnier nicht erreichbar.'),{status:res.status});
-    return payload;
+    return window.TCGTransport.request('tournaments/'+route,{method:body===undefined?'GET':'POST',body,account:TCGAccount.name});
   }
 
   const block = () => host.querySelector('[data-tournament-body]');
@@ -204,7 +197,7 @@ window.TCGTournament = (() => {
   }
 
   async function update(action,body,gameCall=false) {
-    if (!host?.isConnected||pending||!TCGAccount.online||TCGAccount.testing) return;
+    if (sessionEnded||!host?.isConnected||pending||!TCGAccount.online||TCGAccount.testing) return;
     const g=generation;
     clearTimeout(timer);
     pending=true;
@@ -244,6 +237,7 @@ window.TCGTournament = (() => {
       notice('');
     } catch (error) {
       if (g!==generation) return;
+      if(error.status===401){sessionEnded=true;stopMatch();block().textContent='Bitte melde dich über die Startseite erneut an.';notice(error.message);return;}
       if (matchId&&error.status===404) stopMatch();
       if (matchId) {
         miniModule?.miniTcgOnlineStatus(error.message);
@@ -257,7 +251,7 @@ window.TCGTournament = (() => {
     } finally {
       if (g===generation) {
         pending=false;
-        timer=setTimeout(()=>update(),matchId?1800:current?.status==='running'?2200:6000);
+        if(!sessionEnded)timer=setTimeout(()=>update(),matchId?1800:current?.status==='running'?2200:6000);
       }
     }
   }
@@ -278,5 +272,6 @@ window.TCGTournament = (() => {
     update();
   }
 
+  window.addEventListener('online',()=>{if(!sessionEnded&&host?.isConnected&&!pending&&!document.hidden)update();});
   return { open,stop,titleInfo };
 })();

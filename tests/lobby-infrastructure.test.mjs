@@ -81,8 +81,8 @@ function setup(t){
     }
   };
   const env={TCG_DB:db,PARTY_INVITE:invite,PARTY_ADMIN_INVITE:adminInvite};
-  async function call(route,token,body,method=body===undefined?'GET':'POST'){
-    const request=new Request(origin+'/api/'+route,{method,headers:{Origin:origin,...(token?{Cookie:token}:{}),'CF-Connecting-IP':'192.0.2.1','Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
+  async function call(route,token,body,method=body===undefined?'GET':'POST',expectedAccount){
+    const request=new Request(origin+'/api/'+route,{method,headers:{Origin:origin,...(token?{Cookie:token}:{}),...(expectedAccount?{'X-Party-Account':expectedAccount}:{}),'CF-Connecting-IP':'192.0.2.1','Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
     const r=await onRequest({request,env,params:{route:route.split('/')}});
     return {status:r.status,data:await r.json(),cookie:r.headers.get('Set-Cookie')?.split(';')[0]};
   }
@@ -195,4 +195,26 @@ test('stale ready request cannot approve a changed lobby configuration',{timeout
   assert.equal((await ready).status,409);
   const current=await x.call('lobby/current',b);
   assert.equal(current.data.lobby.timed,false);assert.equal(current.data.lobby.guestReady,false);
+});
+
+test('a stale tab cannot read, change or log out the account now owning the cookie',{timeout:15000},async t=>{
+  const x=setup(t),alice=await x.register('AliceTest'),bob=await x.register('BobTest');
+  const code=await x.create(bob);
+  assert.equal((await x.call('lobby/current',bob,undefined,'GET','AliceTest')).status,401);
+  assert.equal((await x.call('lobby/leave',bob,{code},'POST','AliceTest')).status,401);
+  assert.equal((await x.call('logout',bob,{},'POST','AliceTest')).status,401);
+  assert.equal((await x.call('profile',bob,undefined,'GET','BobTest')).status,200);
+  assert.equal((await x.call('lobby/current',bob)).data.lobby.code,code);
+  assert.equal((await x.call('profile',alice)).status,200);
+});
+
+test('a spectator promotion cannot resurrect a lobby expired after the request was read',{timeout:15000},async t=>{
+  const x=setup(t),a=await x.register('HostTest'),b=await x.register('GuestTest');
+  const code=await x.create(a);await x.request(b,code);
+  const id=await x.requestId(a,code,'GuestTest');
+  assert.equal((await x.call('lobby/decide',a,{code,id,decision:'spectator'})).status,200);
+  let once=false;
+  x.setAfter(async(sql)=>{if(!once&&sql.startsWith('SELECT account_key,account_name FROM tcg_lobby_requests WHERE lobby_id=')&&sql.includes("status='spectator'")){once=true;x.sqlite.prepare('UPDATE tcg_lobbies SET expires_at=0 WHERE code=?').run(code);}});
+  assert.equal((await x.call('lobby/role',a,{code,id,role:'player'})).status,409);
+  assert.equal(x.sqlite.prepare('SELECT guest_key FROM tcg_lobbies WHERE code=?').get(code).guest_key,null);
 });
