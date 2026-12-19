@@ -15,7 +15,7 @@ function fixture(request,{withMatch=false}={}){
  TCGAccount:{online:true,testing:false,admin:false,name:'Player'},TCGTransport:{request},
  TCGMESOnline:{stop(){},status(){}},TCGOnline:{stop(){},status(){},render(a,m,fn){rendered.push(m.id);gameAction=fn;}}});
  ctx.window=ctx;vm.runInContext(source,ctx);
- return {ctx,host,body,status,breakNode,events,docEvents,currentButton,archiveButton,matchButton,rendered,setTime(m,w){millis=m;wall=w;},countdown:()=>countdown(),leave:()=>gameAction('leave')};
+ return {ctx,host,body,status,breakNode,events,docEvents,currentButton,archiveButton,matchButton,rendered,setTime(m,w){millis=m;wall=w;},countdown:()=>countdown(),leave:()=>gameAction('leave'),action:()=>gameAction};
 }
 const tournament={id:'t1',name:'Test event',mode:'catch',variant:'short',status:'running',timed:false,createdAt:1000,round:1,rounds:2,members:3,ready:3,serverNow:10000,nextAt:40000,paused:false,flamingoPlays:false,
  viewer:{joined:true,withdrawn:false,canWatch:false},standings:[],matches:[{game:'m1',first:'Player',second:'Opponent',outcome:'pending',own:true}]};
@@ -51,5 +51,17 @@ test('intermission countdown uses monotonic elapsed time rather than wall-clock 
  const x=fixture(async()=>({tournament}));
  x.ctx.TCGTournament.open(x.host);await tick();assert.match(x.breakNode.textContent,/30 s/);
  x.setTime(2000,9000000);x.countdown();assert.match(x.breakNode.textContent,/29 s/);
+ x.ctx.TCGTournament.stop();
+});
+
+
+test('an old tournament game callback cannot submit an action to a different pairing',async()=>{
+ const calls=[];
+ const x=fixture(async(route,options)=>{calls.push({route,body:options.body});if(route.includes('match/current'))return {match:{id:route.split('id=')[1],mode:'catch'}};return {tournament};},{withMatch:true});
+ x.ctx.TCGTournament.open(x.host);await tick();x.matchButton.onclick();await tick();const old=x.action();
+ await x.leave();x.matchButton.dataset.tournamentGame='m2';x.matchButton.onclick();await tick();
+ assert.deepEqual(x.rendered,['m1','m2']);
+ await old('forfeit',{revision:0});
+ assert.equal(calls.filter(c=>c.route.endsWith('/forfeit')).length,0);
  x.ctx.TCGTournament.stop();
 });

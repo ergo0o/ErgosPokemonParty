@@ -87,3 +87,55 @@ test('simultaneous login and registration are serialized by rejecting the second
   assert.equal(calls,1);resolveLogin({identity:{username:'Alice',role:'player'},values:{},revision:0});await first;
   assert.equal(x.ctx.TCGAccount.name,'Alice');
 });
+
+
+test('another tab changing session clears the old account and does not write to guest storage',async()=>{
+  const persisted=new Map(),events=[];
+  const x=context({Event,localStorage:{getItem:k=>persisted.get(k),setItem:(k,v)=>persisted.set(k,v)},TCGTransport:{async request(route,options){
+    if(route==='login')return {identity:{username:options.body.username,role:'player'},values:{'tcg-v21-profiles':'private'},revision:2};
+    throw Error(route);
+  }},dispatchEvent:e=>events.push(e.type)});
+  x.load('accounts.js');await x.ctx.TCGAccount.login('Alice','pass');
+  const marker=persisted.get('party-session-change:v1');
+  assert.ok(marker);assert.equal(x.ctx.TCGStore.getItem('tcg-v21-profiles'),'private');
+  x.listeners.storage?.({key:'party-session-change:v1',newValue:'next'});
+  assert.equal(x.ctx.TCGAccount.online,false);assert.equal(x.ctx.TCGStore.getItem('tcg-v21-profiles'),null);
+  assert.ok(events.includes('party-session-invalidated'));
+  x.ctx.TCGStore.setItem('tcg-v21-profiles','stale private');
+  assert.equal(persisted.has('tcg-v21-profiles'),false);
+  await x.ctx.TCGAccount.login('Bob','pass');
+  assert.equal(x.ctx.TCGAccount.name,'Bob');
+});
+
+test('expired session invalidates current account but late 401 cannot invalidate a newer login',async()=>{
+  let resolveOld;
+  const x=context({Event,dispatchEvent(){},fetch:async(url,options)=>{
+    if(url.endsWith('/login')){const b=JSON.parse(options.body);return {ok:true,status:200,json:async()=>({identity:{username:b.username,role:'player'},values:{},revision:0})};}
+    if(url.endsWith('/results/recent'))return new Promise(resolve=>resolveOld=resolve);
+    return {ok:false,status:401,json:async()=>({error:'Bitte erneut anmelden.'})};
+  }});
+  x.load('party-transport.js');x.load('accounts.js');await x.ctx.TCGAccount.login('Alice','pass');
+  const old=x.ctx.TCGTransport.request('results/recent',{account:'Alice'});
+  await x.ctx.TCGAccount.login('Alice','pass');
+  resolveOld({ok:false,status:401,json:async()=>({error:'expired'})});
+  await assert.rejects(old,e=>e.status===401);
+  assert.equal(x.ctx.TCGAccount.online,true);
+  await assert.rejects(x.ctx.TCGTransport.request('lobby/current',{account:'Alice'}),e=>e.status===401);
+  assert.equal(x.ctx.TCGAccount.online,false);
+});
+
+test('reconnect sends the current match identity and ignores callbacks belonging to the previous match',async()=>{
+ const status={textContent:''},area={textContent:'',children:[]},host={isConnected:true,innerHTML:'',querySelector(s){return s==='#lobbyBody'?area:status}};
+ let phase='one',firstAction,lastAction,posts=[];
+ const x=context({escapeStat:String,TCGAccount:{online:true,testing:false,name:'Alice'},TCGPauseOverlay:{show(){}},TCGOnline:{stop(){},render(a,m,action){firstAction??=action;lastAction=action;},status(){}},TCGMESOnline:{stop(){}},TCGTransport:{async request(route,o){
+   if(route==='lobby/current')return {lobby:{code:'code-'+phase,matchStarted:true,revision:3},open:[],running:[],requests:[]};
+   if(route==='match/current'){if(phase==='missing'){phase='two';throw Object.assign(Error('missing'),{status:404});}return {match:{id:phase,revision:0,mode:'catch',phase:'active'}};}
+   posts.push(o.body);return {match:{id:phase,revision:1,mode:'catch',phase:'active'}};
+ }}});
+ x.load('lobby.js');x.ctx.TCGLobby.open(host);await tick();await tick();
+ phase='missing';x.listeners.online();await tick();await tick();
+ await firstAction('forfeit',{revision:0});assert.equal(posts.length,0);
+ await lastAction('forfeit',{revision:0});assert.equal(posts.length,1);
+ assert.equal(posts[0].gameId,'two');assert.equal(posts[0].lobbyCode,'code-two');
+ x.ctx.TCGLobby.stop();
+});

@@ -346,3 +346,28 @@ test('expired and acknowledged completed lobbies preserve missing results before
  assert.deepEqual(results.map(r=>r.game_id),['ack-game','expired-game']);
  assert.equal(x.sqlite.prepare('SELECT count(*) n FROM tcg_matches').get().n,0);
 });
+
+
+test('stale match and start commands cannot affect the new lobby at the same revision; concurrent device commands save once',async t=>{
+ const x=setup(t),a=await x.register('AliceTest'),b=await x.register('BobTest');
+ const second=await x.call('login',null,{username:'AliceTest',password});assert.equal(second.status,200);
+ const key=name=>x.sqlite.prepare('SELECT id FROM party_users WHERE username=?').get(name).id;
+ const code='new-lobby',gameId='new-game';
+ x.sqlite.prepare('INSERT INTO tcg_lobbies(code,host_key,host_name,guest_key,guest_name,host_ready,guest_ready,variant,expires_at) VALUES(?,?,?,?,?,1,1,?,?)').run(code,key('AliceTest'),'AliceTest',key('BobTest'),'BobTest','short',Date.now()+60000);
+ const state={id:gameId,mode:'catch',variant:'short',phase:'play',players:[{caught:[],hand:[]},{caught:[],hand:[]}],startAt:Date.now()-1000,endAt:Date.now()+50000};
+ x.sqlite.prepare('INSERT INTO tcg_matches(code,game_id,state) VALUES(?,?,?)').run(code,gameId,JSON.stringify(state));
+ const stale=await x.call('match/forfeit',a,{lobbyCode:code,gameId:'old-game',revision:0});assert.equal(stale.status,409);
+ assert.equal((await x.call('match/forfeit',a,{revision:0})).status,409);
+ assert.equal((await x.call('match/start',a,{lobbyCode:'old-lobby',lobbyRevision:0})).status,409);
+ assert.equal((await x.call('match/start',a,{lobbyCode:code,lobbyRevision:99})).status,409);
+ assert.equal(x.sqlite.prepare('SELECT revision FROM tcg_matches').get().revision,0);
+ const g=gate();let arrivals=0;
+ x.setAfter(async sql=>{if(sql.startsWith('SELECT * FROM tcg_matches WHERE code=')&&arrivals<2){if(++arrivals===2)g.release();await g.releasePromise;}});
+ const body={lobbyCode:code,gameId,revision:0};
+ const results=await Promise.all([x.call('match/forfeit',a,body),x.call('match/forfeit',second.cookie,body)]);
+ assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+ assert.equal(x.sqlite.prepare('SELECT revision FROM tcg_matches').get().revision,1);
+ assert.equal(x.sqlite.prepare('SELECT count(*) n FROM tcg_match_results').get().n,1);
+ x.sqlite.prepare('UPDATE party_sessions SET expires_at=0 WHERE user_id=?').run(key('AliceTest'));
+ assert.equal((await x.call('match/forfeit',a,{...body,revision:1})).status,401);
+});

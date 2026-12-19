@@ -209,12 +209,13 @@ window.TCGTournament = (() => {
         const payload=command==='current'?await api('match/current?id='+encodeURIComponent(matchId)):
           await api('match/'+command,{...body,id:matchId,idCard:body?.id});
         if (g!==generation) return;
-        const match=payload.match;
+        const match=payload.match,expectedMatch=matchId;
+        const scopedAction=(action,body)=>{if(g===generation&&matchId===expectedMatch)return gameAction(action,body);};
         if(match.mode==='tcg'){
           miniModule??=await import('./mini-tcg-board.js?v=0300');
           if(g!==generation||!matchId)return;
-          miniModule.renderMiniTcgOnline(match,gameAction);
-        }else (match.mode==='mes'?window.TCGMESOnline:window.TCGOnline).render(block(),match,gameAction);
+          miniModule.renderMiniTcgOnline(match,scopedAction);
+        }else (match.mode==='mes'?window.TCGMESOnline:window.TCGOnline).render(block(),match,scopedAction);
       } else {
         const payload=await api(action||'current',body);
         const receivedAt=performance.now();
@@ -281,3 +282,4 @@ window.TCGTournament = (() => {
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)resume();});
   return { open,stop,titleInfo };
 })();
+
