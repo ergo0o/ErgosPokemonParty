@@ -48,6 +48,22 @@ CREATE TABLE tcg_tournaments (
   finished_at INTEGER,
   revision INTEGER NOT NULL DEFAULT 0,
   operation_id TEXT
+);
+CREATE TABLE tcg_match_results (
+ game_id TEXT PRIMARY KEY,
+ mode TEXT NOT NULL,
+ variant TEXT NOT NULL,
+ player0_key TEXT NOT NULL,
+ player1_key TEXT NOT NULL,
+ player0_name TEXT NOT NULL,
+ player1_name TEXT NOT NULL,
+ winner INTEGER,
+ score0 INTEGER NOT NULL,
+ score1 INTEGER NOT NULL,
+ end_reason TEXT NOT NULL,
+ ended_at INTEGER NOT NULL,
+ duration_ms INTEGER NOT NULL,
+ replay TEXT
 );`;
 const origin='https://private.example.test';
 const password='isolated-test-passphrase';
@@ -83,7 +99,7 @@ function setup(t){
   const env={TCG_DB:db,PARTY_INVITE:invite,PARTY_ADMIN_INVITE:adminInvite};
   async function call(route,token,body,method=body===undefined?'GET':'POST',expectedAccount){
     const request=new Request(origin+'/api/'+route,{method,headers:{Origin:origin,...(token?{Cookie:token}:{}),...(expectedAccount?{'X-Party-Account':expectedAccount}:{}),'CF-Connecting-IP':'192.0.2.1','Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
-    const r=await onRequest({request,env,params:{route:route.split('/')}});
+    const r=await onRequest({request,env,params:{route:route.split('?')[0].split('/')}});
     return {status:r.status,data:await r.json(),cookie:r.headers.get('Set-Cookie')?.split(';')[0]};
   }
   async function register(username,code=invite){
@@ -217,4 +233,81 @@ test('a spectator promotion cannot resurrect a lobby expired after the request w
   x.setAfter(async(sql)=>{if(!once&&sql.startsWith('SELECT account_key,account_name FROM tcg_lobby_requests WHERE lobby_id=')&&sql.includes("status='spectator'")){once=true;x.sqlite.prepare('UPDATE tcg_lobbies SET expires_at=0 WHERE code=?').run(code);}});
   assert.equal((await x.call('lobby/role',a,{code,id,role:'player'})).status,409);
   assert.equal(x.sqlite.prepare('SELECT guest_key FROM tcg_lobbies WHERE code=?').get(code).guest_key,null);
+});
+
+test('result archive paginates tied timestamps without skipping or revealing unrelated games',{timeout:15000},async t=>{
+  const x=setup(t);const alice=await x.register('AliceTest'),bob=await x.register('BobTest'),admin=await x.register('Ergo',adminInvite);
+  const key=name=>x.sqlite.prepare('SELECT id FROM party_users WHERE username=?').get(name).id;
+  const a=key('AliceTest'),b=key('BobTest');
+  const stmt=x.sqlite.prepare('INSERT INTO tcg_match_results(game_id,mode,variant,player0_key,player1_key,player0_name,player1_name,winner,score0,score1,end_reason,ended_at,duration_ms,replay) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+  for(let i=0;i<75;i++)stmt.run('own-'+String(i).padStart(3,'0'),'catch','short',a,b,'AliceTest','BobTest',i%2,4,2,'goal',i<70?1000:900,1000,i===0?'{"rounds":[]}':null);
+  for(let i=0;i<8;i++)stmt.run('private-'+i,'catch','short','other1','other2','Other1','Other2',0,4,2,'goal',1000,1000,'{"rounds":[]}');
+  const ids=[];
+  for(let cursor=null;;){
+    const r=await x.call('results/recent'+(cursor?'?before='+cursor.endedAt+'&beforeId='+cursor.id:''),alice);
+    assert.equal(r.status,200);assert.ok(r.data.results.length<=50);
+    ids.push(...r.data.results.map(row=>row.game_id));cursor=r.data.nextCursor;
+    if(!cursor)break;
+  }
+  assert.equal(ids.length,75);assert.equal(new Set(ids).size,75);assert.ok(ids.every(id=>id.startsWith('own-')));
+  assert.equal((await x.call('results/recent?beforeId=own-000',alice)).status,400);
+  assert.equal((await x.call('results/replay?id=private-0',alice)).status,404);
+  assert.equal((await x.call('results/replay?id=private-0',admin)).status,200);
+  assert.equal((await x.call('results/replay?id=own-000',bob)).status,200);
+  const all=await x.call('results/recent',admin);assert.equal(all.data.results.length,50);assert.ok(all.data.nextCursor);
+});
+
+test('admin can initialize a new account profile and simultaneous changes cannot overwrite each other',{timeout:15000},async t=>{
+  const x=setup(t),player=await x.register('PlayerTest'),admin=await x.register('Ergo',adminInvite);
+  const initial=await x.call('admin/accounts',admin);assert.equal(initial.data.accounts[0].revision,0);
+  const change=(id,revision)=>x.call('admin/change',admin,{username:'PlayerTest',revision,action:'accessory',id,enabled:true});
+  assert.equal((await change('grass',0)).status,200);
+  const first=await x.call('profile',player);assert.equal(first.data.revision,1);
+  assert.deepEqual(JSON.parse(first.data.values['tcg-access:v21:PlayerTest']).unlocked,['grass']);
+  const g=gate();let arrivals=0;
+  x.setAfter(async(sql)=>{if(sql.startsWith('SELECT u.id AS account_key')&&arrivals<2){if(++arrivals===2)g.release();await g.releasePromise;}});
+  const results=await Promise.all([change('fire',1),change('water',1)]);
+  assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+  const final=await x.call('profile',player);assert.equal(final.data.revision,2);
+  const unlocked=JSON.parse(final.data.values['tcg-access:v21:PlayerTest']).unlocked;
+  assert.equal(unlocked.length,2);assert.ok(unlocked.includes('grass'));
+  const stale=await x.call('profile',player,{username:'PlayerTest',revision:0,values:{}},'PUT');assert.equal(stale.status,409);
+});
+
+test('stale administrator confirmations cannot undo newer access or pause states',{timeout:15000},async t=>{
+  const x=setup(t),admin=await x.register('Ergo',adminInvite);
+  const access=await x.call('admin/access?revision=1',admin);assert.equal(access.data.revision,-1);
+  assert.equal((await x.call('admin/access',admin,{locked:true,confirm:'SPERREN',expectedRevision:-1})).status,200);
+  const locked=await x.call('admin/access?revision=1',admin);assert.equal(locked.data.revision,0);
+  assert.equal((await x.call('admin/access',admin,{locked:false,confirm:'FREIGEBEN',expectedRevision:0})).status,200);
+  assert.equal((await x.call('admin/access',admin,{locked:true,confirm:'SPERREN',expectedRevision:-1})).status,409);
+  assert.equal((await x.call('admin/access',admin)).data.locked,false);
+  const pause=await x.call('admin/pause?revision=1',admin);assert.equal(pause.data.revision,-1);
+  assert.equal((await x.call('admin/pause',admin,{paused:true,confirm:true,expectedRevision:-1})).status,200);
+  const paused=await x.call('admin/pause?revision=1',admin);assert.equal(paused.data.revision,0);
+  assert.equal((await x.call('admin/pause',admin,{paused:false,confirm:true,expectedRevision:0})).status,200);
+  assert.equal((await x.call('admin/pause',admin,{paused:true,confirm:true,expectedRevision:-1})).status,409);
+  assert.equal((await x.call('admin/pause',admin)).data.paused,false);
+});
+
+test('parallel administrative finishes and result backfill write one immutable result per game',{timeout:15000},async t=>{
+  const x=setup(t),a=await x.register('AliceTest'),b=await x.register('BobTest'),admin=await x.register('Ergo',adminInvite);
+  const code=await x.create(a);await x.request(b,code);
+  assert.equal((await x.call('lobby/decide',a,{code,id:await x.requestId(a,code,'BobTest'),decision:'accept'})).status,200);
+  x.sqlite.prepare('UPDATE tcg_lobbies SET host_ready=1,guest_ready=1 WHERE code=?').run(code);
+  // Only generic persisted match metadata and empty counters are required for result processing.
+  const state={id:'result-fixture',mode:'catch',variant:'short',phase:'play',players:[{caught:[],hand:[]},{caught:[],hand:[]}],startAt:Date.now()-1000,endAt:Date.now()+10000};
+  x.sqlite.prepare('INSERT INTO tcg_matches(code,game_id,state) VALUES(?,?,?)').run(code,state.id,JSON.stringify(state));
+  const g=gate();let arrivals=0;
+  x.setAfter(async(sql)=>{if(sql.startsWith('SELECT l.*,m.state,m.game_id,m.revision AS match_revision')&&arrivals<2){if(++arrivals===2)g.release();await g.releasePromise;}});
+  const results=await Promise.all([x.call('admin/end-match',admin,{id:state.id,confirm:true}),x.call('admin/end-match',admin,{id:state.id,confirm:true})]);
+  assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+  const row=x.sqlite.prepare('SELECT * FROM tcg_match_results').get();assert.equal(row.game_id,state.id);assert.equal(row.winner,null);assert.equal(row.end_reason,'admin');
+  assert.equal(x.sqlite.prepare('SELECT COUNT(*) n FROM tcg_match_results').get().n,1);
+  // Simulate an old missing archive row, then two independent recovery polls.
+  x.sqlite.prepare('DELETE FROM tcg_match_results WHERE game_id=?').run(state.id);
+  const repair=await Promise.all([x.call('match/current',a),x.call('match/current',b)]);
+  assert.ok(repair.every(r=>r.status===200));
+  assert.equal(x.sqlite.prepare('SELECT COUNT(*) n FROM tcg_match_results').get().n,1);
+  const stats=await x.call('results/mine',a);assert.equal(stats.data.opponents[0].games,1);assert.equal(stats.data.opponents[0].draws,1);
 });
