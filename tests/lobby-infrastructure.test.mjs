@@ -371,3 +371,22 @@ test('stale match and start commands cannot affect the new lobby at the same rev
  x.sqlite.prepare('UPDATE party_sessions SET expires_at=0 WHERE user_id=?').run(key('AliceTest'));
  assert.equal((await x.call('match/forfeit',a,{...body,revision:1})).status,401);
 });
+
+
+test('profile save receipt permits exact replay but rejects competing or altered writes',{timeout:15000},async t=>{
+  const x=setup(t),player=await x.register('PlayerTest'),admin=await x.register('Ergo',adminInvite);
+  const body={username:'PlayerTest',revision:0,saveId:crypto.randomUUID(),values:{'tcg-v21-profiles':JSON.stringify({PlayerTest:{wins:1}})}};
+  const save=b=>x.call('profile',player,b,'PUT');
+  const competing={...body,saveId:crypto.randomUUID()};
+  const results=await Promise.all([save(body),save(competing)]);
+  assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+  const winner=results[0].status===200?body:competing,loser=winner===body?competing:body;
+  assert.equal((await save(winner)).data.revision,1);
+  assert.equal((await save(loser)).status,409);
+  assert.equal((await save({...winner,values:{}})).status,409);
+  const profile=await x.call('profile',player);assert.equal(profile.data.revision,1);assert.equal(profile.data.lastSaveId,winner.saveId);assert.deepEqual(profile.data.values,body.values);
+  const list=await x.call('admin/accounts',admin);assert.deepEqual(list.data.accounts[0].values,body.values);
+  assert.equal((await x.call('admin/change',admin,{username:'PlayerTest',revision:1,action:'reset',confirm:'PlayerTest'})).status,200);
+  assert.equal((await save(winner)).status,409);
+  const reset=await x.call('profile',player);assert.equal(reset.data.revision,2);assert.deepEqual(reset.data.values,{});assert.equal(reset.data.lastSaveId,undefined);
+});
