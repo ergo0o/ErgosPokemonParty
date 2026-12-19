@@ -2,7 +2,7 @@ window.TCGTournament = (() => {
   const esc = escapeStat;
   const date = new Intl.DateTimeFormat('de-CH',{timeZone:'Europe/Zurich',day:'2-digit',month:'2-digit',year:'numeric'});
   let host, timer, countdown, generation = 0, matchId, current, redrawKey, pending;
-  let lastPollAt = 0, sessionEnded=false;
+  let lastPollAt = 0, sessionEnded=false, archiveView=null;
   let miniModule,standardDecks=[];
 
   function format(t) {
@@ -26,7 +26,7 @@ window.TCGTournament = (() => {
     clearTimeout(timer);
     clearInterval(countdown);
     stopMatch();
-    host=null;current=null;redrawKey=null;pending=false;sessionEnded=false;
+    host=null;current=null;redrawKey=null;pending=false;sessionEnded=false;archiveView=null;
   }
 
   async function api(route, body) {
@@ -144,7 +144,7 @@ window.TCGTournament = (() => {
       if (confirm('Möchtest du dieses Turnier abbrechen?')) update('cancel',{tournament:t.id});
     };
     block().querySelectorAll('[data-tournament-game]').forEach(button=>button.onclick=()=>{
-      matchId=button.dataset.tournamentGame;
+      generation++;clearTimeout(timer);pending=false;redrawKey=null;matchId=button.dataset.tournamentGame;
       update();
     });
   }
@@ -152,12 +152,14 @@ window.TCGTournament = (() => {
   function updateCountdown() {
     const timerNode=host?.querySelector('[data-break]');
     if (!timerNode||current?.nextAt==null) return;
-    const now=current.serverNow+(current.paused?0:Date.now()-lastPollAt);
+    const now=current.serverNow+(current.paused?0:Math.max(0,performance.now()-lastPollAt));
     const seconds=Math.max(0,Math.ceil((current.nextAt-now)/1000));
     timerNode.textContent=(current.paused?'Rundenpause angehalten · ':'Nächste Runde in ')+seconds+' s';
   }
 
   async function archive(page=0,id=null) {
+    if(sessionEnded||!host?.isConnected)return;
+    archiveView={page,id,failed:false};
     const g=++generation;
     pending=false;
     clearTimeout(timer);
@@ -183,13 +185,13 @@ window.TCGTournament = (() => {
       if (prev) prev.onclick=()=>archive(page-1);
       if (next) next.onclick=()=>archive(page+1);
     } catch (error) {
-      if (g===generation) notice(error.message);
+      if (g===generation){archiveView.failed=true;if(error.status===401){sessionEnded=true;block().textContent='Bitte melde dich über die Startseite erneut an.';}notice(error.message);}
     }
   }
 
   async function gameAction(action, body={}) {
     if (action==='leave') {
-      stopMatch();
+      generation++;clearTimeout(timer);pending=false;stopMatch();
       redrawKey=null;
       return update();
     }
@@ -197,7 +199,7 @@ window.TCGTournament = (() => {
   }
 
   async function update(action,body,gameCall=false) {
-    if (sessionEnded||!host?.isConnected||pending||!TCGAccount.online||TCGAccount.testing) return;
+    if (sessionEnded||archiveView||!host?.isConnected||pending||!TCGAccount.online||TCGAccount.testing) return;
     const g=generation;
     clearTimeout(timer);
     pending=true;
@@ -215,6 +217,7 @@ window.TCGTournament = (() => {
         }else (match.mode==='mes'?window.TCGMESOnline:window.TCGOnline).render(block(),match,gameAction);
       } else {
         const payload=await api(action||'current',body);
+        const receivedAt=performance.now();
         if (g!==generation) return;
         let tournament=payload.tournament;
         if (!tournament&&!action&&current?.status==='running') {
@@ -230,7 +233,7 @@ window.TCGTournament = (() => {
           if(g!==generation)return;
         }
         current=tournament??(!action&&current?.status==='finished'?current:null);
-        lastPollAt=Date.now();
+        lastPollAt=receivedAt;
         draw(current);
         updateCountdown();
       }
@@ -238,7 +241,7 @@ window.TCGTournament = (() => {
     } catch (error) {
       if (g!==generation) return;
       if(error.status===401){sessionEnded=true;stopMatch();block().textContent='Bitte melde dich über die Startseite erneut an.';notice(error.message);return;}
-      if (matchId&&error.status===404) stopMatch();
+      if (matchId&&error.status===404){stopMatch();redrawKey=null;}
       if (matchId) {
         miniModule?.miniTcgOnlineStatus(error.message);
         window.TCGMESOnline.status(error.message);
@@ -263,6 +266,7 @@ window.TCGTournament = (() => {
     host.querySelector('[data-current]').onclick=()=>{
       generation++;
       pending=false;
+      archiveView=null;
       redrawKey=null;
       stopMatch();
       update();
@@ -272,6 +276,8 @@ window.TCGTournament = (() => {
     update();
   }
 
-  window.addEventListener('online',()=>{if(!sessionEnded&&host?.isConnected&&!pending&&!document.hidden)update();});
+  function resume(){if(sessionEnded||!host?.isConnected||pending||document.hidden)return;if(archiveView){if(archiveView.failed)archive(archiveView.page,archiveView.id);return;}update();}
+  window.addEventListener('online',resume);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)resume();});
   return { open,stop,titleInfo };
 })();
