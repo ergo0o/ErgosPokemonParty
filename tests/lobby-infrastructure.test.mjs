@@ -354,7 +354,7 @@ test('stale match and start commands cannot affect the new lobby at the same rev
  const key=name=>x.sqlite.prepare('SELECT id FROM party_users WHERE username=?').get(name).id;
  const code='new-lobby',gameId='new-game';
  x.sqlite.prepare('INSERT INTO tcg_lobbies(code,host_key,host_name,guest_key,guest_name,host_ready,guest_ready,variant,expires_at) VALUES(?,?,?,?,?,1,1,?,?)').run(code,key('AliceTest'),'AliceTest',key('BobTest'),'BobTest','short',Date.now()+60000);
- const state={id:gameId,mode:'catch',variant:'short',phase:'play',players:[{caught:[],hand:[]},{caught:[],hand:[]}],startAt:Date.now()-1000,endAt:Date.now()+50000};
+ const state={id:gameId,mode:'catch',variant:'short',phase:'play',timed:false,turn:0,players:[{caught:[],hand:[]},{caught:[],hand:[]}],startAt:Date.now()-1000,endAt:Date.now()+50000};
  x.sqlite.prepare('INSERT INTO tcg_matches(code,game_id,state) VALUES(?,?,?)').run(code,gameId,JSON.stringify(state));
  const stale=await x.call('match/forfeit',a,{lobbyCode:code,gameId:'old-game',revision:0});assert.equal(stale.status,409);
  assert.equal((await x.call('match/forfeit',a,{revision:0})).status,409);
