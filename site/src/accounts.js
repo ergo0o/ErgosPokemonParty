@@ -34,7 +34,7 @@ const nonnegative=x=>Number.isSafeInteger(x)&&x>=0;
 function counter(path){
  const [key,username,section,...rest]=path;
  if(key!=='tcg-v21-profiles'||username!==identity?.username)return false;
- const results=['wins','losses','draws','aborted'];
+ const results=['games','wins','losses','draws','aborted'];
  if(!rest.length)return results.includes(section);
  const last=rest.at(-1);
  if(section==='levels')return rest.length===1&&['easy','normal','pro','human'].includes(last);
@@ -42,6 +42,29 @@ function counter(path){
  return ['variants','mes','results','opponents','tcgDecks'].includes(section)&&results.includes(last);
 }
 const own=(o,k)=>Object.hasOwn(o,k)?o[k]:undefined;
+// Counts are additive, but first-discovery numbers need a deterministic order.
+function mergeCatches(old,local,remote){
+ const read=p=>{
+  const f=p.fangs??{},seq=p.fangSequence??0;
+  if(!isObject(f)||!nonnegative(seq))return null;
+  const used=new Set();
+  for(const e of Object.values(f)){
+   if(!isObject(e)||!nonnegative(e.count)||e.count<1||!nonnegative(e.first)||e.first<1||e.first>seq||used.has(e.first))return null;
+   used.add(e.first);
+  }
+  return {f,seq};
+ };
+ const b=read(old),l=read(local),r=read(remote);if(!b||!l||!r)return null;
+ const validExtension=x=>x.seq>=b.seq&&Object.entries(b.f).every(([k,v])=>own(x.f,k)?.first===v.first&&x.f[k].count>=v.count)&&Object.entries(x.f).every(([k,v])=>Object.hasOwn(b.f,k)||v.first>b.seq);
+ if(!validExtension(l)||!validExtension(r))return null;
+ const f=Object.assign(Object.create(null),copy(r.f));let seq=r.seq;
+ for(const [k,v] of Object.entries(l.f).sort((a,b)=>a[1].first-b[1].first)){
+  const delta=v.count-(own(b.f,k)?.count??0);
+  if(Object.hasOwn(f,k)){const count=f[k].count+delta;if(!nonnegative(count))return null;f[k]={...f[k],count};}
+  else{if(!Number.isSafeInteger(seq+1))return null;f[k]={...v,first:++seq};}
+ }
+ return {fangs:f,fangSequence:seq};
+}
 function mergeField(old,local,remote,path,conflicts){
  if(same(local,old))return remote;
  if(same(remote,old))return local;
@@ -59,15 +82,16 @@ function mergeField(old,local,remote,path,conflicts){
   if(path[0]==='tcg-v21-profiles'&&path.length===2){
    const catchChanged=x=>!same(own(x,'fangs'),own(old,'fangs'))||!same(own(x,'fangSequence'),own(old,'fangSequence'));
    if(catchChanged(local)&&catchChanged(remote)){
-    conflicts.push([...path,'fangs / fangSequence'].join(' › '));
-    for(const k of ['fangs','fangSequence']){if(Object.hasOwn(remote,k))out[k]=remote[k];keys.delete(k);}
+    const catches=mergeCatches(old,local,remote);
+    if(!catches)conflicts.push([...path,'fangs / fangSequence'].join(' › '));
+    for(const k of ['fangs','fangSequence']){if(catches)out[k]=catches[k];else if(Object.hasOwn(remote,k))out[k]=remote[k];keys.delete(k);}
    }
   }
   for(const k of keys){const v=mergeField(own(old,k),own(local,k),own(remote,k),[...path,k],conflicts);if(v!==undefined)out[k]=v;}
   return out;
  }
  // Only explicitly append-only tutorial sets can be unioned safely.
- if(path[0]==='tcg-v21-profiles'&&path.length===3&&['tutorial','mesTutorial','standardTutorial','standardDeckTutorial'].includes(path[2])&&Array.isArray(local)&&Array.isArray(remote)&&(old===undefined||Array.isArray(old))&&[...local,...remote,...(old||[])].every(x=>typeof x==='string')&&(old||[]).every(x=>local.includes(x)&&remote.includes(x)))return [...new Set([...remote,...local])];
+ if(path[0]==='tcg-v21-profiles'&&path.length===3&&['tutorial','mesTutorial','standardTutorial','standardDeckTutorial'].includes(path[2])&&Array.isArray(local)&&Array.isArray(remote)&&(old===undefined||Array.isArray(old))&&[...local,...remote,...(old||[])].every(x=>typeof x==='string'||nonnegative(x))&&(old||[]).every(x=>local.includes(x)&&remote.includes(x)))return [...new Set([...remote,...local])];
  conflicts.push(path.join(' › '));return remote;
 }
 function mergePlan(remote){

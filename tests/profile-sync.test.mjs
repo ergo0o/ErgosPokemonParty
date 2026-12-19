@@ -69,10 +69,10 @@ test('an administrative reset followed by a normal save cannot resurrect stale d
  server.reset();await b.account.login('Alice','pass');b.store.setItem(notice,'true');await b.account.flush();
  assert.equal(await a.account.flush(),false);assert.equal(server.values[key],undefined);assert.equal(server.values[notice],'true');
 });
-test('simultaneous catch discoveries do not silently duplicate first-discovery order',async()=>{
+test('simultaneous catch discoveries preserve both counts and unique first-discovery order',async()=>{
  const server=backend(),a=client(server),b=client(server);await a.account.login('Alice','pass');await b.account.login('Alice','pass');
  a.store.setItem(key,data({fangs:{a:{count:1,first:1}},fangSequence:1}));b.store.setItem(key,data({fangs:{b:{count:1,first:1}},fangSequence:1}));
- await a.account.flush();assert.equal(await b.account.flush(),false);assert.equal(b.account.conflict,true);assert.match(b.account.draft(),/fangSequence/);
+ await a.account.flush();assert.equal(await b.account.flush(),true);assert.deepEqual(getProfile(server),{fangs:{a:{count:1,first:1},b:{count:1,first:2}},fangSequence:2});
 });
 test('a conflict stays unresolved across reload until the user confirms',async()=>{
  const server=backend(),a=client(server),b=client(server);await a.account.login('Alice','pass');await b.account.login('Alice','pass');
@@ -90,4 +90,17 @@ test('several edits and flush calls during an in-flight save serialize the next 
 test('conflicting counter decrements are never treated as additive increments',async()=>{
  const server=backend(),a=client(server),b=client(server);await a.account.login('Alice','pass');a.store.setItem(key,profile(10));await a.account.flush();await b.account.login('Alice','pass');
  a.store.setItem(key,profile(5));b.store.setItem(key,profile(11));await a.account.flush();assert.equal(await b.account.flush(),false);assert.equal(server.values[key],profile(5));assert.equal(b.account.conflict,true);
+});
+
+test('game totals and matching discoveries are additive; numeric lesson completions merge',async()=>{
+ const server=backend(),a=client(server),b=client(server);await a.account.login('Alice','pass');await b.account.login('Alice','pass');
+ a.store.setItem(key,data({games:1,wins:1,variants:{short:{games:1,wins:1}},fangs:{a:{count:1,first:1}},fangSequence:1,mesTutorial:[1]}));
+ b.store.setItem(key,data({games:1,wins:1,variants:{short:{games:1,wins:1}},fangs:{a:{count:1,first:1}},fangSequence:1,mesTutorial:[2]}));
+ await a.account.flush();assert.equal(await b.account.flush(),true);
+ assert.deepEqual(getProfile(server),{fangs:{a:{count:2,first:1}},fangSequence:1,games:2,wins:2,variants:{short:{games:2,wins:2}},mesTutorial:[1,2]});
+});
+test('changed discovery ordering cannot be silently merged',async()=>{
+ const server=backend(),a=client(server),b=client(server);await a.account.login('Alice','pass');a.store.setItem(key,data({fangs:{a:{count:1,first:1}},fangSequence:1}));await a.account.flush();await b.account.login('Alice','pass');
+ a.store.setItem(key,data({fangs:{a:{count:2,first:1}},fangSequence:1}));b.store.setItem(key,data({fangs:{a:{count:2,first:2}},fangSequence:2}));
+ await a.account.flush();assert.equal(await b.account.flush(),false);assert.equal(b.account.conflict,true);
 });
