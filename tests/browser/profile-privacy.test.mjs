@@ -10,7 +10,7 @@ const scriptNames=['party-transport.js','accounts.js','menu.js'];
 const files=new Map(scriptNames.map(n=>['/'+n,readFileSync(new URL('../../site/src/'+n,import.meta.url),'utf8')]));
 // Real production account, transport and menu scripts, with a minimal isolated page
 // shell and a deterministic HTTP API. No production credentials or gameplay assets.
-const html=`<!doctype html><main id="home"><div class="hero"><select id="account"></select></div></main><main id="arena" hidden></main><dialog id="modal"><div id="modalContent"></div></dialog><script>
+const html=`<!doctype html><meta charset="utf-8"><main id="home"><div class="hero"><select id="account"></select></div></main><main id="arena" hidden></main><dialog id="modal"><div id="modalContent"></div></dialog><script>
 const $=id=>document.getElementById(id),path=()=>'/blank',data={pokemon:['MEG001','SSP057','TWM130'].map(id=>({id,image:'blank'}))};
 const escapeStat=x=>String(x),info=html=>{const d=$('modalContent');d.innerHTML=html;if(!$('modal').open)$('modal').showModal();return d};
 </script>${scriptNames.map(n=>'<script src="/'+n+'"></script>').join('')}`;
@@ -18,8 +18,8 @@ async function fixture(t){
  const sessions=new Map(),profiles=new Map(),receipts=new Map();let writes=0;
  const server=createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost'),path=url.pathname;const json=(status,body,headers={})=>{res.writeHead(status,{'content-type':'application/json',...headers});res.end(JSON.stringify(body));};
-  if(files.has(path)){res.writeHead(200,{'content-type':'application/javascript'});res.end(files.get(path));return;}
-  if(path==='/'){res.writeHead(200,{'content-type':'text/html'});res.end(html);return;}
+  if(files.has(path)){res.writeHead(200,{'content-type':'application/javascript; charset=utf-8'});res.end(files.get(path));return;}
+  if(path==='/'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(html);return;}
   if(path==='/api/access')return json(200,{locked:false});
   const token=req.headers.cookie?.match(/testsession=([^;]+)/)?.[1],name=sessions.get(token);
   let body={};if(req.method==='POST'||req.method==='PUT'){let raw='';for await(const c of req)raw+=c;body=JSON.parse(raw);}
@@ -73,7 +73,7 @@ test('two independent browser contexts merge same-account changes and logout is 
  const f=await fixture(t),a=await f.page(),b=await f.page();await Promise.all([f.login(a.p,'Alice'),f.login(b.p,'Alice')]);
  await Promise.all([draft(a.p,1),draft(b.p,1)]);assert.equal(await a.p.evaluate(()=>TCGAccount.flush()),true);assert.equal(await b.p.evaluate(()=>TCGAccount.flush()),true);
  assert.equal(JSON.parse(f.profiles.get('Alice').values[profileKey]).Alice.wins,2);
- await a.p.locator('.newMenu button[data-nav=login]').click();await a.p.locator('#tierLogin').waitFor();
+ await a.p.getByRole('button',{name:'Abmelden',exact:true}).click();await a.p.locator('#tierLogin').waitFor();
  await b.p.reload();await b.p.locator('.menuTile[data-nav=profile]').waitFor();assert.equal(await b.p.evaluate(()=>TCGAccount.name),'Alice');
  assert.equal(await b.p.evaluate(k=>JSON.parse(TCGStore.getItem(k)).Alice.wins,profileKey),2);await a.context.close();await b.context.close();
 });
