@@ -77,11 +77,11 @@ test('invalid login, profile, lobby and admin JSON receives 400 with no writes',
 test('locked registration cannot create a regular player account',async()=>{
   const env=envFor({locked:true});
   env.PARTY_INVITE='test-invite-long-enough';
-  const regular=await call('register',{body:JSON.stringify({username:'NewPlayer',password:'test-password-long',invite:env.PARTY_INVITE})},env);
+  const regular=await call('register',{body:JSON.stringify({username:'Bisasam',password:'test-password-long',invite:env.PARTY_INVITE})},env);
   assert.equal(regular.response.status,423);
   assert.equal(regular.body.locked,true);
   assert.deepEqual(env.writes,[]);
-  const admin=await call('register',{body:JSON.stringify({username:'Ergo',password:'test-password-long',invite:'invalid'})},env);
+  const admin=await call('register',{body:JSON.stringify({username:'Ho-Oh',password:'test-password-long',invite:'invalid'})},env);
   assert.equal(admin.response.status,403);
   assert.deepEqual(env.writes,[]);
 });
@@ -102,3 +102,4 @@ test('input limits and origin checks apply before DB mutation',async()=>{
   assert.equal(crossOrigin.response.status,403);
   assert.deepEqual(crossOrigin.env.writes,[]);
 });
+
