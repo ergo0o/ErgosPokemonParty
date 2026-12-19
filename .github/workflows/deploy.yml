@@ -13,10 +13,13 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
+          package-manager-cache: false
       - run: npm test
       - name: Verify deployment credential
         env:
@@ -33,3 +36,4 @@ jobs:
           curl --fail --silent --show-error --retry 5 --retry-all-errors https://ergos-pokemon-party-private.pages.dev/api/health | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const j=JSON.parse(s);if(j.database!==true||j.independentAuth!==true)process.exit(1);console.log("Independent API and database binding verified")})'
           curl --fail --silent --show-error --retry 5 --retry-all-errors https://ergos-pokemon-party-private.pages.dev/api/access
           curl --fail --silent --show-error --retry 5 --retry-all-errors https://ergos-pokemon-party-private.pages.dev/ -o /dev/null
+
