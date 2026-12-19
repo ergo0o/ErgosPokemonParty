@@ -1,3 +1,4 @@
+import {archivedCatchCounts} from '../../lib/catch-archive.js';
 import * as Online from '../../lib/catch-online.js';
 import * as MES from '../../lib/mes-online.js';
 import * as Mini from '../../lib/mini-tcg-online.js';
@@ -128,6 +129,11 @@ else if(s.phase==='finished'){const exists=await db.prepare('SELECT 1 AS ok FROM
 
 return response({match:{...engine.publicState(s,row.spectator?0:you,!!row.spectator),spectator:!!row.spectator,revision:match.revision,names:[row.host_name,row.guest_name],serverNow:now,paused:clock.paused}});
 }
+if(route==='results/catches'&&method==='GET'){
+ const expected=r.headers.get('X-Party-Account');
+ if(expected&&expected!==p.username)return response({error:'Konto gewechselt. Bitte erneut anmelden.'},401);
+ return response(await archivedCatchCounts(env.TCG_DB,p.key));
+}
 if(route==='results/mine'&&method==='GET'){const db=env.TCG_DB;const rows=(await db.prepare('SELECT CASE WHEN player0_key=? THEN player1_key ELSE player0_key END AS opponent_key, CASE WHEN player0_key=? THEN player1_name ELSE player0_name END AS opponent, mode, COUNT(*) AS games, SUM(CASE WHEN (player0_key=? AND winner=0) OR (player1_key=? AND winner=1) THEN 1 ELSE 0 END) AS wins, SUM(CASE WHEN (player0_key=? AND winner=1) OR (player1_key=? AND winner=0) THEN 1 ELSE 0 END) AS losses, SUM(CASE WHEN winner IS NULL THEN 1 ELSE 0 END) AS draws FROM tcg_match_results WHERE player0_key=? OR player1_key=? GROUP BY opponent_key, opponent, mode ORDER BY games DESC, opponent').bind(p.key,p.key,p.key,p.key,p.key,p.key,p.key,p.key).all()).results||[];const variants=(await db.prepare('SELECT CASE WHEN player0_key=? THEN player1_name ELSE player0_name END AS opponent, variant, COUNT(*) AS games, SUM(CASE WHEN (player0_key=? AND winner=0) OR (player1_key=? AND winner=1) THEN 1 ELSE 0 END) AS wins, SUM(CASE WHEN (player0_key=? AND winner=1) OR (player1_key=? AND winner=0) THEN 1 ELSE 0 END) AS losses, SUM(CASE WHEN winner IS NULL THEN 1 ELSE 0 END) AS draws FROM tcg_match_results WHERE mode=\'tcg\' AND (player0_key=? OR player1_key=?) GROUP BY opponent,variant').bind(p.key,p.key,p.key,p.key,p.key,p.key,p.key).all()).results||[];return response({opponents:rows.map(({opponent_key,...x})=>x),tcgVariants:variants});}
 if(route==='results/backgrounds'&&method==='GET'){
 const rows=(await env.TCG_DB.prepare(`SELECT mode,variant,deck,COUNT(*) AS wins FROM (
@@ -165,6 +171,7 @@ const result=await env.TCG_DB.prepare('INSERT INTO tcg_profiles (account_key, re
 if(result.meta.changes!==1){current=await profileRow(env,p);const retry=profileReplay(current,b,hash);return retry!==null?response({...retry,currentRevision:current.revision}):rejected();}
 return response({revision:b.revision+1,adminRevision:b.recovery===true?b.revision+1:current.adminRevision});}return response({error:'Nicht gefunden.'},404);}catch(e){if(e instanceof RequestInputError)return response({error:e.message},e.status);const diagnostic='';console.warn('TCG request failed at '+stage+diagnostic);return response({error:'Server momentan nicht erreichbar ('+stage+diagnostic+').'},503);}}
 // Deployment retry: login diagnostics.
+
 
 
 
