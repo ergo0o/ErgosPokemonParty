@@ -35,15 +35,15 @@ test('late profile save cannot overwrite revision or data of a newly signed-in a
   }}});
   x.load('accounts.js');
   await x.ctx.TCGAccount.login('Alice','test');
-  x.ctx.TCGStore.setItem('tcg-v21-profiles','old');
+  x.ctx.TCGStore.setItem('tcg-v21-profiles',JSON.stringify({Alice:{wins:1}}));
   const saving=x.ctx.TCGAccount.flush();await tick();
   assert.equal(writes[0].account,'Alice');
   await x.ctx.TCGAccount.login('Bob','test');
   resolveOld({revision:99});await saving;
-  x.ctx.TCGStore.setItem('tcg-v21-profiles','new');
+  x.ctx.TCGStore.setItem('tcg-v21-profiles',JSON.stringify({Bob:{wins:2}}));
   assert.equal(await x.ctx.TCGAccount.flush(),true);
   assert.equal(writes[1].account,'Bob');assert.equal(writes[1].body.revision,7);
-  assert.equal(writes[1].body.values['tcg-v21-profiles'],'new');
+  assert.equal(writes[1].body.values['tcg-v21-profiles'],JSON.stringify({Bob:{wins:2}}));
 });
 test('online event reconnects and a missing match returns to lobby discovery instead of polling the missing match',async()=>{
   const status={textContent:''},area={textContent:'',children:[]};
