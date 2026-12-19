@@ -1109,7 +1109,8 @@ function benchRow(player, decision) {
 }
 
 function prizeArea(player, decision) {
-  const owner = h(seatLabel(player.index));
+  const accountName=online?seatLabel(player.index):(player.index?'Computer':gameSettings?.account||'Du');
+  const owner = window.partyAccountBadge?.(accountName)??h(seatLabel(player.index));
   const prizes = player.prizes.map((_, i) => {
     const index = decision?.prompt === 'prize' && player.index === 0
       ? decision.options.findIndex(a => a.index === i) : -1;
@@ -1635,3 +1636,4 @@ export function openMiniTcgReplay(log) {
   }
   paint(0);
 }
+

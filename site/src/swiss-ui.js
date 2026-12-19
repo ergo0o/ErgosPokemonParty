@@ -1,5 +1,5 @@
 window.TCGTournament = (() => {
-  const esc = escapeStat;
+  const esc = escapeStat, badge=name=>window.partyAccountBadge?.(name)??esc(name);
   const date = new Intl.DateTimeFormat('de-CH',{timeZone:'Europe/Zurich',day:'2-digit',month:'2-digit',year:'numeric'});
   let host, timer, countdown, generation = 0, matchId, current, redrawKey, pending;
   let lastPollAt = 0, sessionEnded=false, archiveView=null;
@@ -39,10 +39,10 @@ window.TCGTournament = (() => {
   function drawStandings(t) {
     const done=t.status==='finished';
     const rows=t.standings.map(p=>`<tr${done&&p.rank===1?' class="tournamentWinning"':''}>
-      <td>${p.rank}</td><th scope="row">${esc(p.name)}${p.withdrawn?' <small>Zurückgezogen</small>':''}</th>
+      <td>${p.rank}</td><th scope="row">${badge(p.name)}${p.withdrawn?' <small>Zurückgezogen</small>':''}</th>
       <td>${p.points}</td><td>${p.wins}</td><td>${p.draws}</td><td>${p.losses}</td><td>${p.byes}</td></tr>`).join('');
     if (!rows) return '<p>Die Teilnehmerliste ist noch leer.</p>';
-    const champs = done ? t.standings.filter(p=>p.rank===1).map(p=>esc(p.name)).join(', ') : '';
+    const champs = done ? t.standings.filter(p=>p.rank===1).map(p=>badge(p.name)).join(', ') : '';
     return `<h3>${done?'Abschlussrangliste':'Rangliste'}</h3>
       ${champs?`<p><strong>1. Platz</strong> · ${champs}</p>`:''}
       <div class="tournamentTable"><table>
@@ -55,7 +55,7 @@ window.TCGTournament = (() => {
       <label>Turniername<input name="name" maxlength="80" required></label>
       <label>Spielmodus<select name="mode"><option value="mes">Mein erstes Spiel</option><option value="catch">Pokémon Catch</option><option value="tcg">Grosses TCG · TEF–DLR · 60 Karten</option></select></label>
       <label hidden>Spielziel<select name="variant"><option value="short">4 Punkte</option><option value="long">6 Punkte</option></select></label>
-      <label>Zeitlimit<select name="timed"><option value="yes">Mit Zeit</option><option value="no">Ohne Zeit</option></select></label><label class="tournamentCheck"><input name="flamingoPlays" type="checkbox"> Ich spiele als Ergo mit</label>
+      <label>Zeitlimit<select name="timed"><option value="yes">Mit Zeit</option><option value="no">Ohne Zeit</option></select></label><label class="tournamentCheck"><input name="flamingoPlays" type="checkbox"> Ich spiele als Ho-Oh mit</label>
       <button class="primary">Turnier eröffnen</button></form></section>`;
   }
 
@@ -79,7 +79,7 @@ window.TCGTournament = (() => {
     const rounds=Array.from({length:t.round},(_,i)=>i+1);
     return rounds.map(round=>`<section><h3>Runde ${round}</h3>
       ${t.results.filter(pair=>pair.round===round).map(pair=>`<div class="studioRow"><div>
-        <strong>${esc(pair.second?pair.first+' – '+pair.second:pair.first)}</strong>
+        <strong>${badge(pair.first)+(pair.second?' – '+badge(pair.second):'')}</strong>
         <small>${esc(resultLabel(pair))}</small></div></div>`).join('')}</section>`).join('');
   }
 
@@ -87,7 +87,7 @@ window.TCGTournament = (() => {
     return `<section><h3>Runde ${t.round} von ${t.rounds}</h3>
       ${t.nextAt!==null?`<p data-break>${t.paused?'Rundenpause angehalten':'Nächste Runde wird vorbereitet …'}</p>`:''}
       ${t.matches.map(p=>{
-        let label = p.second ? esc(p.first)+' – '+esc(p.second) : esc(p.first)+' · Freilos';
+        let label = p.second ? badge(p.first)+' – '+badge(p.second) : badge(p.first)+' · Freilos';
         if (p.own) label += ' · Deine Paarung';
         const result=resultLabel(p);
         const button = p.game && ((p.own && p.outcome==='pending'&&!t.viewer.withdrawn)||(t.viewer.canWatch&&p.outcome==='pending'));
@@ -112,7 +112,7 @@ window.TCGTournament = (() => {
         ? `<button data-tournament-cancel${t.paused?' disabled':''}>Turnier abbrechen</button>`:'';
       block().innerHTML=`<section><h2>${title(t)}</h2><p>${esc(format(t))} · ${t.timed===false?'Ohne Zeit':'Mit Zeit'}</p>
         <p>${t.members} angemeldet${open?' · Anmeldung offen':t.status==='finished'?' · Abgeschlossen':''}</p>
-        ${t.paused&&t.status==='running'?'<p>Ergo hat alle Multiplayer-Spiele pausiert.</p>':''}
+        ${t.paused&&t.status==='running'?'<p>Ho-Oh hat alle Multiplayer-Spiele pausiert.</p>':''}
         ${open?registration(t):''}<div class="tournamentActions">${adminStart}${withdraw}${cancel}</div></section>
         ${t.round&&t.status!=='finished'?drawFixtures(t):''}
         <section>${drawStandings(t)}</section>${t.status==='finished'?drawArchivedRounds(t):''}
@@ -212,7 +212,7 @@ window.TCGTournament = (() => {
         const match=payload.match,expectedMatch=matchId;
         const scopedAction=(action,body)=>{if(g===generation&&matchId===expectedMatch)return gameAction(action,body);};
         if(match.mode==='tcg'){
-          miniModule??=await import('./mini-tcg-board.js?v=0300');
+          miniModule??=await import('./mini-tcg-board.js?v=party-avatar1');
           if(g!==generation||!matchId)return;
           miniModule.renderMiniTcgOnline(match,scopedAction);
         }else (match.mode==='mes'?window.TCGMESOnline:window.TCGOnline).render(block(),match,scopedAction);
@@ -282,4 +282,5 @@ window.TCGTournament = (() => {
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)resume();});
   return { open,stop,titleInfo };
 })();
+
 

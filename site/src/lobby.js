@@ -8,7 +8,7 @@ const variantFor=(mode,goal='short')=>mode==='standard-tcg'?'standard':mode==='t
 const modeFor=mode=>mode==='standard-tcg'?'tcg':mode;
 function matchActionFor(id,g){return (action,body)=>{if(g!==generation||match?.id!==id)return;return runMatch(action,body);};}
 function stopViews(){window.TCGOnline?.stop();window.TCGMESOnline?.stop();miniModule?.stopMiniTcgOnline();}
-async function drawMini(area){const id=match.id,g=generation;try{miniModule??=await import('./mini-tcg-board.js?v=0300');if(g!==generation||id!==match?.id)return;miniModule.renderMiniTcgOnline(match,matchActionFor(id,g));}catch(e){if(g===generation)area.textContent=e.message;}}
+async function drawMini(area){const id=match.id,g=generation;try{miniModule??=await import('./mini-tcg-board.js?v=party-avatar1');if(g!==generation||id!==match?.id)return;miniModule.renderMiniTcgOnline(match,matchActionFor(id,g));}catch(e){if(g===generation)area.textContent=e.message;}}
 function stop(){TCGPauseOverlay.show(false);paused=false;sessionEnded=false;stopViews();match=null;generation++;clearTimeout(timer);host=null;pending=false;lobby=null;failures=0;directory={open:[],running:[],requests:[],tournament:null};}
 async function api(action,body,group='lobby'){const j=await window.TCGTransport.request(group+'/'+action,{method:body===undefined?'GET':'POST',body,account:TCGAccount.name});return group==='match'?j.match:j;}
 function endSession(status){sessionEnded=true;match=null;lobby=null;stopViews();TCGPauseOverlay.show(false);host.querySelector('#lobbyBody').textContent='Bitte melde dich über die Startseite erneut an.';status.textContent='Sitzung abgelaufen oder Konto gewechselt.';}

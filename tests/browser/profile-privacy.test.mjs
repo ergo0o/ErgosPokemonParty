@@ -7,16 +7,16 @@ import {randomUUID} from 'node:crypto';
 import {pokemonAccountName} from '../../site/src/pokemon-account-names.js';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const profileKey='tcg-v21-profiles',prefix='party-profile-recovery:v2:';
-const scriptNames=['party-transport.js','accounts.js','menu.js'];
+const scriptNames=['party-transport.js','accounts.js','progress.js','swiss-ui.js','menu.js'];
 const files=new Map([...scriptNames,'pokemon-account-names.js'].map(n=>['/'+n,readFileSync(new URL('../../site/src/'+n,import.meta.url),'utf8')]));
 // Real production account, transport and menu scripts, with a minimal isolated page
 // shell and a deterministic HTTP API. No production credentials or gameplay assets.
 const html=`<!doctype html><meta charset="utf-8"><main id="home"><div class="hero"><select id="account"></select></div></main><main id="arena" hidden></main><dialog id="modal"><div id="modalContent"></div></dialog><script>
 const $=id=>document.getElementById(id),path=()=>'/blank',data={pokemon:['MEG001','SSP057','TWM130'].map(id=>({id,image:'blank'}))};
-const openMatchArchive=()=>{},escapeStat=x=>String(x),info=html=>{const d=$('modalContent');d.innerHTML=html;if(!$('modal').open)$('modal').showModal();return d};
+const MESEngine={deckNames:{}},read=()=>JSON.parse(TCGStore.getItem('tcg-v21-profiles')||'{}'),info=html=>{const d=$('modalContent');d.innerHTML=html;if(!$('modal').open)$('modal').showModal();return d};
 </script>${scriptNames.map(n=>'<script src="/'+n+'"></script>').join('')}`;
 async function fixture(t){
- const sessions=new Map(),profiles=new Map(),receipts=new Map(),invitations=new Map();let writes=0;
+ const sessions=new Map(),profiles=new Map(),receipts=new Map(),invitations=new Map(),passwords=new Map();let writes=0;
  const server=createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost'),path=url.pathname;const json=(status,body,headers={})=>{res.writeHead(status,{'content-type':'application/json',...headers});res.end(JSON.stringify(body));};
   if(files.has(path)){res.writeHead(200,{'content-type':'application/javascript; charset=utf-8'});res.end(files.get(path));return;}
@@ -27,8 +27,16 @@ async function fixture(t){
   let body={};if(req.method==='POST'||req.method==='PUT'){let raw='';for await(const c of req)raw+=c;body=JSON.parse(raw);}
   const state=n=>profiles.get(n)||{revision:0,values:{},adminRevision:0};
   const result=n=>({identity:{username:n,role:n==='Ho-Oh'?'admin':'player'},...state(n)});
-  if(path==='/api/login'||path==='/api/register'){if(path==='/api/register'){const x=pokemonAccountName(body.username);if(!x||x.id===6)return json(409,{error:'Name bereits vergeben'});body.username=x.name;}sessions.delete(token);const next=randomUUID();sessions.set(next,body.username);return json(200,result(body.username),{'set-cookie':'testsession='+next+'; Path=/; HttpOnly; SameSite=Lax'});}
+  if(path==='/api/login'||path==='/api/register'){if(path==='/api/register'){const x=pokemonAccountName(body.username);if(!x||x.id===6)return json(409,{error:'Name bereits vergeben'});body.username=x.name;passwords.set(body.username,body.password);}else if(passwords.has(body.username)&&passwords.get(body.username)!==body.password)return json(401,{error:'Anmeldung fehlgeschlagen'});sessions.delete(token);const next=randomUUID();sessions.set(next,body.username);return json(200,result(body.username),{'set-cookie':'testsession='+next+'; Path=/; HttpOnly; SameSite=Lax'});}
   if(!name||req.headers['x-party-account']&&decodeURIComponent(req.headers['x-party-account'])!==name)return json(401,{error:'Sitzung abgelaufen'});
+  if(path.startsWith('/api/security/')){
+   if(body.currentPassword!==(passwords.get(name)||'test-password'))return json(403,{error:'Aktuelles Passwort ist falsch.'});
+   if(path.endsWith('/password'))passwords.set(name,body.newPassword);
+   for(const [key,user] of sessions)if(user===name)sessions.delete(key);
+   return json(200,{ok:true,reauthenticate:true});
+  }
+  if(path==='/api/results/recent')return json(200,{results:[{player0_name:'Pikachu',player1_name:'Glurak',winner:0,ended_at:Date.now(),end_reason:'goal',game_id:'archived',mode:'catch',variant:'short',score0:4,score1:2,duration_ms:1000,has_replay:false}],nextCursor:null});
+  if(path==='/api/tournaments/current')return json(200,{tournament:{id:'test-tournament',name:'Test-Turnier',createdAt:Date.now(),serverNow:Date.now(),mode:'catch',variant:'short',status:'finished',members:2,round:1,rounds:1,standings:[{rank:1,name:'Pikachu',points:3,wins:1,draws:0,losses:0,byes:0},{rank:2,name:'Charizard',points:0,wins:0,draws:0,losses:1,byes:0}],results:[{round:1,first:'Pikachu',second:'Charizard',outcome:'a'}],viewer:{joined:true}}});
   if(path.startsWith('/api/admin/')){
    if(name!=='Ho-Oh')return json(403,{error:'Kein Adminzugriff'});
    if(path==='/api/admin/access')return json(200,{locked:false,revision:0});
@@ -127,4 +135,36 @@ test('registration suggests German and English names, reports reserved species, 
  await form.getByRole('button',{name:'Registrieren',exact:true}).click();await a.p.locator('.menuTile[data-nav=profile]').waitFor();
  assert.equal(await a.p.evaluate(()=>TCGAccount.name),'Nidoran♀');await draft(a.p,1);assert.equal(await a.p.evaluate(()=>TCGAccount.flush()),true);
  assert.equal(JSON.parse(f.profiles.get('Nidoran♀').values[profileKey])['Nidoran♀'].wins,1);await a.context.close();
+});
+
+test('real avatar rendering covers delayed labels, tournament standings, archived rounds and match archive',async t=>{
+ const f=await fixture(t),a=await f.page();await f.login(a.p,'Pikachu');
+ await a.p.evaluate(()=>{const div=document.createElement('div');div.id='dynamicAvatars';document.body.append(div);div.innerHTML=partyAccountBadge('Glurak')+partyAccountBadge('Charizard')+partyAccountBadge('Computer')+partyAccountBadge('<img src=x onerror=alert(1)>');});
+ const avatars=a.p.locator('#dynamicAvatars img[data-account-sprite]');await avatars.first().waitFor({state:'attached'});assert.equal(await avatars.count(),2);
+ assert.equal(await avatars.nth(0).getAttribute('src'),await avatars.nth(1).getAttribute('src'));assert.match(await avatars.first().getAttribute('src'),/home\/6\.png/);
+ assert.equal(await a.p.locator('#dynamicAvatars img:not([data-account-sprite])').count(),0);
+ await a.p.evaluate(()=>openMatchArchive());
+ const archived=a.p.locator('#matchArchiveList img[data-account-sprite]');await archived.first().waitFor({state:'attached'});assert.equal(await archived.count(),2);
+ await a.p.evaluate(()=>{document.getElementById('modal').close();const node=document.createElement('div');node.id='testTournament';document.body.append(node);TCGTournament.open(node);});
+ const ranking=a.p.locator('#testTournament .tournamentTable img[data-account-sprite]');await ranking.first().waitFor({state:'attached'});assert.equal(await ranking.count(),2);
+ assert.match(await ranking.nth(1).getAttribute('src'),/home\/6\.png/);assert.ok(await a.p.locator('#testTournament .studioRow img[data-account-sprite]').count()>=2);
+ await a.context.close();
+});
+
+test('security menu saves pending changes, validates confirmation and revokes a second device',async t=>{
+ const f=await fixture(t),a=await f.page(),b=await f.page();await f.login(a.p,'Pikachu');await f.login(b.p,'Pikachu');
+ await draft(a.p,9);await a.p.locator('.menuTile[data-nav=profile]').click();await a.p.locator('#profileSecurity').click();
+ const form=a.p.locator('#securityChange');
+ await form.locator('[name=currentPassword]').fill('wrong');
+ await form.locator('[name=newPassword]').fill('new-browser-password');await form.locator('[name=confirmPassword]').fill('new-browser-password');await form.locator('button').click();
+ await a.p.locator('#securityStatus').filter({hasText:'falsch'}).waitFor();
+ assert.equal(await a.p.evaluate(()=>TCGAccount.online),true);
+ await form.locator('[name=currentPassword]').fill('test-password');await form.locator('[name=newPassword]').fill('new-browser-password');await form.locator('[name=confirmPassword]').fill('new-browser-password');await form.locator('button').click();
+ await a.p.locator('#tierLogin').waitFor();assert.match(await a.p.locator('#loginStatus').innerText(),/Passwort geändert/);
+ assert.equal(JSON.parse(f.profiles.get('Pikachu').values[profileKey]).Pikachu.wins,9);
+ await b.p.reload();await b.p.locator('#tierLogin').waitFor();
+ await a.p.locator('#tierLogin input[name=username]').fill('Pikachu');await a.p.locator('#tierLogin input[name=password]').fill('new-browser-password');await a.p.locator('#tierLogin button').click();
+ await a.p.locator('.menuTile[data-nav=profile]').waitFor();await a.p.locator('.menuTile[data-nav=profile]').click();await a.p.locator('#profileSecurity').click();
+ await a.p.locator('#securityRevoke [name=currentPassword]').fill('new-browser-password');await a.p.locator('#securityRevoke button').click();await a.p.locator('#tierLogin').waitFor();assert.match(await a.p.locator('#loginStatus').innerText(),/Alle Geräte/);
+ await a.context.close();await b.context.close();
 });

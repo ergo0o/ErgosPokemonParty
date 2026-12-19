@@ -529,3 +529,56 @@ test('existing legacy accounts still sign in and reserve a matching species with
  assert.equal((await x.call('login',null,{username:'Bulbasaur',password})).status,200);
  assert.equal((await x.call('register',null,{username:'Bisasam',password,invite})).status,409);
 });
+
+test('password changes require current password, preserve profiles, revoke every session and isolate other accounts', {timeout:15000}, async t=>{
+ const x=setup(t),a=await x.register('Pikachu'),other=await x.register('Glumanda');
+ const second=await x.call('login',null,{username:'Pikachu',password}),b=second.cookie;
+ const values={'tcg-v21-profiles':JSON.stringify({Pikachu:{wins:3}})};
+ assert.equal((await x.call('profile',a,{username:'Pikachu',revision:0,values},'PUT')).status,200);
+ const next='a-fresh-secure-password';
+ const args={currentPassword:password,newPassword:next,confirm:true};
+ assert.equal((await x.call('security/password',null,args)).status,401);
+ assert.equal((await x.call('security/password',a,args,'POST','Glumanda')).status,401);
+ assert.equal((await x.call('security/password',a,{...args,currentPassword:'wrong'})).status,403);
+ assert.equal((await x.call('security/password',a,{...args,newPassword:'short'})).status,400);
+ assert.equal((await x.call('security/password',a,{...args,newPassword:password})).status,400);
+ assert.equal((await x.call('security/password',a,{...args,confirm:false})).status,400);
+ assert.equal((await x.call('profile',b)).status,200);
+ const changed=await x.call('security/password',a,args);assert.equal(changed.status,200);assert.deepEqual(changed.data,{ok:true,reauthenticate:true});
+ assert.equal(changed.cookie,undefined);
+ for(const token of [a,b])assert.equal((await x.call('profile',token)).status,401);
+ assert.equal((await x.call('profile',other)).status,200);
+ assert.equal((await x.call('login',null,{username:'Pikachu',password})).status,401);
+ const login=await x.call('login',null,{username:'Pikachu',password:next});assert.equal(login.status,200);
+ assert.deepEqual(login.data.values,values);
+ const again=await x.call('login',null,{username:'Pikachu',password:next});
+ assert.equal((await x.call('security/revoke-all',login.cookie,{currentPassword:next,confirm:true})).status,200);
+ assert.equal((await x.call('profile',again.cookie)).status,401);
+ assert.equal((await x.call('profile',login.cookie)).status,401);
+ assert.equal((await x.call('login',null,{username:'Pikachu',password:next})).status,200);
+ assert.equal((await x.call('profile',other)).status,200);
+});
+
+test('a login verified before password rotation cannot insert a new session afterwards', {timeout:15000}, async t=>{
+ const x=setup(t),a=await x.register('Ho-Oh',adminInvite),wait=gate();let held=false;
+ x.setBefore(async sql=>{if(!held&&sql.startsWith('INSERT INTO party_sessions')&&sql.includes('password_hash')){held=true;wait.enter();await wait.releasePromise;}});
+ const late=x.call('login',null,{username:'Ho-Oh',password});await wait.entered;
+ const next='new-admin-test-password';
+ try{assert.equal((await x.call('security/password',a,{currentPassword:password,newPassword:next,confirm:true})).status,200);}
+ finally{wait.release();}
+ const result=await late;assert.equal(result.status,401);assert.equal(result.cookie,undefined);
+ assert.equal(x.sqlite.prepare('SELECT COUNT(*) AS n FROM party_sessions').get().n,0);
+ const login=await x.call('login',null,{username:'Ho-Oh',password:next});assert.equal(login.status,200);assert.equal(login.data.identity.role,'admin');
+});
+
+test('simultaneous password rotations produce one winner; security attempts are rate limited', {timeout:15000}, async t=>{
+ const x=setup(t),a=await x.register('Evoli'),b=(await x.call('login',null,{username:'Evoli',password})).cookie;
+ const results=await Promise.all([a,b].map((cookie,i)=>x.call('security/password',cookie,{currentPassword:password,newPassword:'new-password-number-'+i,confirm:true})));
+ assert.equal(results.filter(r=>r.status===200).length,1);
+ assert.ok(results.every(r=>[200,401,403,409].includes(r.status)));
+ const winner=results.findIndex(r=>r.status===200),login=await x.call('login',null,{username:'Evoli',password:'new-password-number-'+winner});
+ assert.equal(login.status,200);
+ for(let i=0;i<8;i++)assert.equal((await x.call('security/revoke-all',login.cookie,{currentPassword:'wrong',confirm:true})).status,403);
+ assert.equal((await x.call('security/revoke-all',login.cookie,{currentPassword:'new-password-number-'+winner,confirm:true})).status,429);
+ assert.equal((await x.call('profile',login.cookie)).status,200);
+});
