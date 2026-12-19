@@ -1,25 +1,153 @@
 /* Authenticated profiles never fall back to browser guest/test data. */
-(()=>{let testBackup=null, identity=null, values={}, revision=0, dirty=false, pending=null, timer=null, failure='', epoch=0, authBusy=false, invalidated=false, operation=null, conflict=false, base={};const native=window.localStorage,sessionSignal='party-session-change:v1';const announce=()=>{try{native.setItem(sessionSignal,String(Date.now())+':'+Math.random());}catch{}};const status=()=>{const e=document.getElementById('syncStatus');if(e)e.textContent=identity?(testBackup?'Testmodus · nichts wird gespeichert':conflict?'Profilkonflikt – lokale Änderungen bleiben erhalten':failure?'Speichern fehlgeschlagen – erneut versuchen':dirty||pending?'Wird gespeichert …':'Gespeichert'):''};
+(()=>{let testBackup=null, identity=null, values={}, revision=0, dirty=false, pending=null, timer=null, failure='', epoch=0, authBusy=false, invalidated=false, operation=null, conflict=false, base={}, adminRevision=0, conflictPaths=[];const native=window.localStorage,sessionSignal='party-session-change:v1';const announce=()=>{try{native.setItem(sessionSignal,String(Date.now())+':'+Math.random());}catch{}};const status=()=>{const e=document.getElementById('syncStatus');if(e)e.textContent=identity?(testBackup?'Testmodus · nichts wird gespeichert':conflict?'Profilkonflikt – Änderungen prüfen':failure?'Speichern fehlgeschlagen – erneut versuchen':dirty||pending?'Wird gespeichert …':'Gespeichert'):''};
 async function api(route,method='GET',body,checkAccount=true){return window.TCGTransport.request(route,{method,body,account:checkAccount?identity?.username:undefined});}
 async function auth(route,body){if(authBusy)throw Error('Eine Anmeldung läuft bereits.');authBusy=true;try{setIdentity(await api(route,'POST',body,false));announce();}finally{authBusy=false;}}
 const copy=x=>JSON.parse(JSON.stringify(x));
 const journalKey=name=>'party-profile-draft:v1:'+name;
-function journal(){if(!identity||testBackup)return;try{const storage=window.sessionStorage;if(!storage)return;const key=journalKey(identity.username);if(dirty||operation)storage.setItem(key,JSON.stringify({revision,base,values,operation}));else storage.removeItem(key);}catch{}}
+function journal(){if(!identity||testBackup)return;try{const storage=window.sessionStorage;if(!storage)return;const key=journalKey(identity.username);if(dirty||operation)storage.setItem(key,JSON.stringify({revision,base,values,operation,adminRevision,conflict,conflictPaths}));else storage.removeItem(key);}catch{}}
 function readDraft(name){try{const d=JSON.parse(window.sessionStorage?.getItem(journalKey(name))||'null');if(d&&Number.isSafeInteger(d.revision)&&d.revision>=0&&d.values&&d.base&&typeof d.values==='object'&&typeof d.base==='object'&&(!d.operation||typeof d.operation.id==='string'))return d;}catch{}return null;}
-function setIdentity(j){clearTimeout(timer);epoch++;pending=null;testBackup=null;identity=j?.identity||null;invalidated=false;values=j?.values||{};base=copy(values);revision=j?.revision||0;dirty=false;failure='';operation=null;conflict=false;
- if(identity){const d=readDraft(identity.username);if(d){values=d.values;base=d.base;revision=d.revision;operation=d.operation?{...d.operation,uncertain:true}:null;dirty=true;if(operation&&j.lastSaveId===operation.id&&j.revision===revision+1){revision=j.revision;base=copy(operation.values);operation=null;dirty=JSON.stringify(values)!==JSON.stringify(base);}journal();if(dirty)timer=setTimeout(flush,300);}}
- status();window.dispatchEvent?.(new Event('party-account-changed'));}
+function setIdentity(j){
+ clearTimeout(timer);epoch++;pending=null;testBackup=null;identity=j?.identity||null;invalidated=false;
+ values=j?.values||{};base=copy(values);revision=j?.revision||0;adminRevision=j?.adminRevision??0;
+ dirty=false;failure='';operation=null;conflict=false;conflictPaths=[];
+ if(identity){
+  const d=readDraft(identity.username);
+  if(d){values=d.values;base=d.base;revision=d.revision;adminRevision=d.adminRevision??0;
+   operation=d.operation?{...d.operation,uncertain:!d.operation.rejected}:null;dirty=true;
+   conflict=d.conflict||false;conflictPaths=Array.isArray(d.conflictPaths)?d.conflictPaths:[];
+   journal();if(dirty&&!conflict)timer=setTimeout(flush,300);
+  }
+ }
+ status();window.dispatchEvent?.(new Event('party-account-changed'));
+}
 function invalidateSession(account,generation){if(account!==undefined&&(!identity||account!==identity.username||generation!==epoch))return;if(!identity&&!authBusy)return;setIdentity(null);invalidated=true;window.dispatchEvent?.(new Event('party-session-invalidated'));}
 window.addEventListener('storage',e=>{if(e.key===sessionSignal&&e.newValue)invalidateSession();});
-// Only rebase independent storage keys after a definitive rejected write. Never guess whether an uncertain increment reached the server.
-function rebase(remote){if(!remote.lastSaveId)return false;const merged=copy(remote.values);for(const key of new Set([...Object.keys(base),...Object.keys(values)])){if(values[key]===base[key])continue;if(remote.values[key]!==base[key])return false;if(Object.hasOwn(values,key))merged[key]=values[key];else delete merged[key];}values=merged;base=copy(remote.values);revision=remote.revision;operation=null;dirty=true;journal();return true;}
-async function flush(){if(testBackup)return true;const g=epoch;clearTimeout(timer);if(pending){await pending;if(g!==epoch)return false;return dirty&&!failure?flush():!failure;}if(g!==epoch)return false;if(!identity||(!dirty&&!operation))return !failure;if(conflict)return false;
- pending=(async()=>{try{for(let attempts=0;attempts<3;attempts++){if(!operation){operation={id:window.crypto?.randomUUID?.(),values:copy(values),uncertain:false};}const current=operation;dirty=false;journal();try{const j=await api('profile','PUT',{username:identity.username,revision,values:current.values,...(current.id?{saveId:current.id}:{})});if(g!==epoch)return;revision=j.revision;base=copy(current.values);operation=null;failure='';conflict=false;dirty=JSON.stringify(values)!==JSON.stringify(base);journal();return;}catch(e){if(g!==epoch)return;dirty=true;if(e.status===409&&!current.uncertain){const remote=await api('profile');if(g!==epoch)return;if(rebase(remote))continue;}if(e.status===409)conflict=true;else current.uncertain=true;failure=e.message;journal();return;}}conflict=true;failure='Profil wurde wiederholt geändert.';journal();}catch(e){if(g!==epoch)return;dirty=true;if(operation)operation.uncertain=true;failure=e.message;journal();}finally{if(g===epoch){pending=null;status();}}})();status();await pending;if(g!==epoch)return false;if(dirty&&!failure)return flush();return !failure;}
+// Three-way merge for confirmed rejected writes only. Unknown changes never get guessed.
+const isObject=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+function same(a,b){
+ if(a===b)return true;
+ if(Array.isArray(a)&&Array.isArray(b))return a.length===b.length&&a.every((v,i)=>same(v,b[i]));
+ if(isObject(a)&&isObject(b))return Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>Object.hasOwn(b,k)&&same(a[k],b[k]));
+ return false;
+}
+const nonnegative=x=>Number.isSafeInteger(x)&&x>=0;
+function counter(path){
+ const [key,username,section,...rest]=path;
+ if(key!=='tcg-v21-profiles'||username!==identity?.username)return false;
+ const results=['wins','losses','draws','aborted'];
+ if(!rest.length)return results.includes(section);
+ const last=rest.at(-1);
+ if(section==='levels')return rest.length===1&&['easy','normal','pro','human'].includes(last);
+ if(section==='combat')return rest.length===1&&['damage','knockouts','evolutions','healed','attacks'].includes(last);
+ return ['variants','mes','results','opponents','tcgDecks'].includes(section)&&results.includes(last);
+}
+const own=(o,k)=>Object.hasOwn(o,k)?o[k]:undefined;
+function mergeField(old,local,remote,path,conflicts){
+ if(same(local,old))return remote;
+ if(same(remote,old))return local;
+ // Independent increments to known monotonic counters are additive, even when equal.
+ const start=old===undefined?0:old;
+ if(counter(path)&&nonnegative(start)&&nonnegative(local)&&nonnegative(remote)&&local>=start&&remote>=start&&Number.isSafeInteger(local+remote-start))return local+remote-start;
+ if(same(local,remote)){
+  // Identical decrements or resets of counters cannot be inferred as independent increments.
+  if(!counter(path)&&!isObject(local))return local;
+ }
+ if(isObject(local)&&isObject(remote)&&(isObject(old)||old===undefined)){
+  old=old??{};
+  const out=Object.create(null),keys=new Set([...Object.keys(old),...Object.keys(local),...Object.keys(remote)]);
+  // Catch counts and discovery ordering are a single coupled value.
+  if(path[0]==='tcg-v21-profiles'&&path.length===2){
+   const catchChanged=x=>!same(own(x,'fangs'),own(old,'fangs'))||!same(own(x,'fangSequence'),own(old,'fangSequence'));
+   if(catchChanged(local)&&catchChanged(remote)){
+    conflicts.push([...path,'fangs / fangSequence'].join(' › '));
+    for(const k of ['fangs','fangSequence']){if(Object.hasOwn(remote,k))out[k]=remote[k];keys.delete(k);}
+   }
+  }
+  for(const k of keys){const v=mergeField(own(old,k),own(local,k),own(remote,k),[...path,k],conflicts);if(v!==undefined)out[k]=v;}
+  return out;
+ }
+ // Only explicitly append-only tutorial sets can be unioned safely.
+ if(path[0]==='tcg-v21-profiles'&&path.length===3&&['tutorial','mesTutorial','standardTutorial','standardDeckTutorial'].includes(path[2])&&Array.isArray(local)&&Array.isArray(remote)&&(old===undefined||Array.isArray(old))&&[...local,...remote,...(old||[])].every(x=>typeof x==='string')&&(old||[]).every(x=>local.includes(x)&&remote.includes(x)))return [...new Set([...remote,...local])];
+ conflicts.push(path.join(' › '));return remote;
+}
+function mergePlan(remote){
+ if((remote.adminRevision??0)!==adminRevision||!remote.lastSaveId)return {values:copy(remote.values),conflicts:['Profil wurde administrativ oder ohne Speicherkennung geändert.'],barrier:true};
+ const merged=Object.create(null),conflicts=[];
+ for(const key of new Set([...Object.keys(base),...Object.keys(values),...Object.keys(remote.values)])){
+  const old=own(base,key),local=own(values,key),server=own(remote.values,key);
+  let result;
+  if(same(local,old))result=server;
+  else if(same(server,old))result=local;
+  else if(key==='tcg-v21-profiles'||key==='tcg-access:v21:'+identity?.username){
+   try{
+    const parse=v=>v===undefined?undefined:JSON.parse(v);
+    const o=parse(old),l=parse(local),r=parse(server);
+    const v=mergeField(o,l,r,[key],conflicts);
+    result=v===undefined?undefined:JSON.stringify(v);
+   }catch{conflicts.push(key);result=server;}
+  }else if(same(local,server))result=local;
+  else{conflicts.push(key);result=server;}
+  if(result!==undefined)merged[key]=result;
+ }
+ return {values:merged,conflicts,barrier:false};
+}
+function acceptRemote(remote,merged){
+ values=merged;base=copy(remote.values);revision=remote.revision;adminRevision=remote.adminRevision??0;
+ operation=null;dirty=!same(values,base);conflict=false;conflictPaths=[];failure='';journal();
+}
+async function flush(){
+ if(testBackup)return true;const g=epoch;clearTimeout(timer);
+ if(pending){await pending;if(g!==epoch)return false;return dirty&&!failure?flush():!failure&&!conflict;}
+ if(g!==epoch)return false;if(!identity||(!dirty&&!operation))return !failure;if(conflict)return false;
+ pending=(async()=>{try{
+  for(let attempts=0;attempts<3;attempts++){
+   if(!operation)operation={id:window.crypto?.randomUUID?.(),values:copy(values),uncertain:false};
+   const current=operation;dirty=false;journal();
+   try{
+    const j=await api('profile','PUT',{username:identity.username,revision,values:current.values,...(current.id?{saveId:current.id}:{})});
+    if(g!==epoch)return;
+    revision=j.revision;adminRevision=j.adminRevision??adminRevision;base=copy(current.values);
+    operation=null;failure='';conflict=false;conflictPaths=[];dirty=!same(values,base);journal();
+    if(!dirty&&j.currentRevision>revision){
+     try{const latest=await api('profile');if(g!==epoch)return;if(same(values,base))acceptRemote(latest,copy(latest.values));}catch{/* Historical acknowledgement is still valid; refresh on the next write. */}
+    }
+    return;
+   }catch(e){
+    if(g!==epoch)return;dirty=true;
+    if(e.status===409&&!current.uncertain){
+     current.rejected=true;journal();
+     const remote=await api('profile');if(g!==epoch)return;
+     const plan=mergePlan(remote);
+     if(!plan.conflicts.length){acceptRemote(remote,plan.values);if(!dirty)return;continue;}
+     conflict=plan.barrier?'barrier':'fields';conflictPaths=plan.conflicts;
+    }else if(e.status===409){conflict='uncertain';conflictPaths=['Bestätigung einer früheren Speicherung nicht mehr verfügbar.'];}
+    else current.uncertain=true;
+    failure=e.message;journal();return;
+   }
+  }
+  conflict='fields';conflictPaths=['Profil wurde wiederholt geändert.'];failure='Profil wurde wiederholt geändert.';journal();
+ }catch(e){if(g!==epoch)return;dirty=true;if(operation&&!operation.rejected)operation.uncertain=true;failure=e.message;journal();}
+ finally{if(g===epoch){pending=null;status();}}})();status();await pending;if(g!==epoch)return false;if(dirty&&!failure)return flush();return !failure&&!conflict;
+}
 function schedule(){if(testBackup)return;dirty=true;journal();status();clearTimeout(timer);timer=setTimeout(flush,300);}
-async function retry(){if(!conflict)return flush();if(!window.confirm?.('Auf einem anderen Gerät wurde dasselbe Profil geändert. Deine lokalen, ungespeicherten Änderungen verwerfen und den Serverstand laden?'))return false;const g=epoch;try{const j=await api('profile');if(g!==epoch)return false;dirty=false;operation=null;journal();setIdentity(j);return true;}catch(e){if(g===epoch){failure=e.message;status();}return false;}}
+async function retry(){
+ if(!conflict)return flush();
+ const g=epoch;
+ try{
+  const remote=await api('profile');if(g!==epoch)return false;
+  const plan=conflict==='uncertain'?{values:copy(remote.values),conflicts:conflictPaths,barrier:true}:mergePlan(remote);
+  const labels=plan.conflicts.slice(0,6).join('\n');
+  const count=plan.conflicts.length>6?'\n… und '+(plan.conflicts.length-6)+' weitere':'';
+  const message=plan.barrier?'Der lokale Entwurf kann nicht sicher zusammengeführt werden. Serverstand laden und lokalen Entwurf verwerfen?':
+   'Konfliktfelder vom Server übernehmen und alle sicher zusammenführbaren lokalen Änderungen behalten?';
+  if(!window.confirm?.(message+'\n\n'+labels+count+'\n\nAbbrechen behält den lokalen Entwurf.'))return false;
+  acceptRemote(remote,plan.values);status();return dirty?flush():true;
+ }catch(e){if(g===epoch){failure=e.message;status();}return false;}
+}
+function draft(){return identity&&!testBackup&&(dirty||operation)?JSON.stringify({account:identity.username,revision,adminRevision,values,base,operation,conflicts:conflictPaths},null,2):null;}
 function allowed(k){return k==='tcg-v21-profiles'||k==='tcg-access:v21:'+identity?.username||k.startsWith('mesWarn:v21:'+identity?.username+':');}
 window.TCGStore={getItem(k){if(!identity)return invalidated?null:native.getItem(k);if(!allowed(k))return null;return Object.hasOwn(values,k)?values[k]:null;},setItem(k,v){if(!identity){if(!invalidated)native.setItem(k,v);return;}if(!allowed(k))return;v=String(v);if(values[k]!==v){values[k]=v;schedule();}}};
-window.TCGAccount={get name(){return identity?.username||'Gast'},get generation(){return epoch},invalidateSession,get online(){return !!identity},get admin(){return identity?.role==='admin'},get testing(){return !!testBackup},async enterTest(){if(identity?.role!=='admin'||testBackup)return;if(!await flush())throw Error('Speichern fehlgeschlagen.');testBackup={values,revision};values={};dirty=false;status();},exitTest(){if(!testBackup)return;values=testBackup.values;revision=testBackup.revision;testBackup=null;dirty=false;status();},async adminList(){if(identity?.role!=='admin')throw Error('Kein Adminzugriff.');return api('admin/accounts');},async adminChange(body){if(identity?.role!=='admin')throw Error('Kein Adminzugriff.');return api('admin/change','POST',body);},async login(username,password){if(location.protocol==='file:')throw Error('Spieler-Login ist erst auf der Webseite verfügbar.');await auth('login',{username,password});},async register(username,password,invite){await auth('register',{username,password,invite});},async restore(){if(location.protocol==='file:')return false;if(authBusy)return false;authBusy=true;const g=epoch;try{const data=await api('profile','GET',undefined,false);if(g!==epoch)return false;setIdentity(data);return true}catch{return false}finally{authBusy=false}},async logout(){if(authBusy)throw Error('Eine Anmeldung läuft bereits.');authBusy=true;const g=epoch;try{if(testBackup)this.exitTest();if(identity){const saved=await flush();if(g!==epoch)return;if(!saved&&!window.confirm('Fortschritt konnte nicht gespeichert werden. Trotzdem abmelden?'))throw Error(failure||'Fortschritt konnte nicht gespeichert werden.');try{await api('logout','POST',{});}catch(e){if(e.status!==401)throw e;return;}if(g!==epoch)return;setIdentity(null);announce();}else setIdentity(null);}finally{authBusy=false;}},flush,retry,status};window.addEventListener('online',()=>{if(identity&&dirty&&!pending&&!testBackup)flush();});window.addEventListener('beforeunload',e=>{if(identity&&(dirty||pending||operation)){e.preventDefault();e.returnValue='';}});})();
+window.TCGAccount={get name(){return identity?.username||'Gast'},get generation(){return epoch},invalidateSession,get online(){return !!identity},get admin(){return identity?.role==='admin'},get testing(){return !!testBackup},async enterTest(){if(identity?.role!=='admin'||testBackup)return;if(!await flush())throw Error('Speichern fehlgeschlagen.');testBackup={values,revision};values={};dirty=false;status();},exitTest(){if(!testBackup)return;values=testBackup.values;revision=testBackup.revision;testBackup=null;dirty=false;status();},async adminList(){if(identity?.role!=='admin')throw Error('Kein Adminzugriff.');return api('admin/accounts');},async adminChange(body){if(identity?.role!=='admin')throw Error('Kein Adminzugriff.');return api('admin/change','POST',body);},async login(username,password){if(location.protocol==='file:')throw Error('Spieler-Login ist erst auf der Webseite verfügbar.');await auth('login',{username,password});},async register(username,password,invite){await auth('register',{username,password,invite});},async restore(){if(location.protocol==='file:')return false;if(authBusy)return false;authBusy=true;const g=epoch;try{const data=await api('profile','GET',undefined,false);if(g!==epoch)return false;setIdentity(data);return true}catch{return false}finally{authBusy=false}},async logout(){if(authBusy)throw Error('Eine Anmeldung läuft bereits.');authBusy=true;const g=epoch;try{if(testBackup)this.exitTest();if(identity){const saved=await flush();if(g!==epoch)return;if(!saved&&!window.confirm('Fortschritt konnte nicht gespeichert werden. Trotzdem abmelden?'))throw Error(failure||'Fortschritt konnte nicht gespeichert werden.');try{await api('logout','POST',{});}catch(e){if(e.status!==401)throw e;return;}if(g!==epoch)return;setIdentity(null);announce();}else setIdentity(null);}finally{authBusy=false;}},flush,retry,status,draft,get conflict(){return !!conflict}};window.addEventListener('online',()=>{if(identity&&dirty&&!pending&&!testBackup)flush();});window.addEventListener('beforeunload',e=>{if(identity&&(dirty||pending||operation)){e.preventDefault();e.returnValue='';}});})();
 
 
 

@@ -390,3 +390,29 @@ test('profile save receipt permits exact replay but rejects competing or altered
   assert.equal((await save(winner)).status,409);
   const reset=await x.call('profile',player);assert.equal(reset.data.revision,2);assert.deepEqual(reset.data.values,{});assert.equal(reset.data.lastSaveId,undefined);
 });
+
+test('historical profile receipts acknowledge earlier operations after intervening saves without rewriting values',{timeout:15000},async t=>{
+  const x=setup(t),player=await x.register('HistoryTest');
+  const save=b=>x.call('profile',player,{username:'HistoryTest',...b},'PUT');
+  const first={revision:0,saveId:crypto.randomUUID(),values:{'tcg-v21-profiles':JSON.stringify({HistoryTest:{wins:1}})}};
+  assert.equal((await save(first)).status,200);
+  const second={revision:1,saveId:crypto.randomUUID(),values:{'tcg-v21-profiles':JSON.stringify({HistoryTest:{wins:2}})}};
+  assert.equal((await save(second)).status,200);
+  const replay=await save(first);assert.equal(replay.status,200);assert.equal(replay.data.revision,1);assert.equal(replay.data.currentRevision,2);
+  assert.equal((await save({...first,revision:2})).status,409);
+  assert.equal((await save({...first,values:second.values})).status,409);
+  const current=await x.call('profile',player);assert.equal(current.data.revision,2);assert.deepEqual(current.data.values,second.values);
+  assert.equal(current.data.receipts,undefined);
+});
+
+test('administrative revision barrier persists through later normal writes and old receipts cannot resurrect a reset',{timeout:15000},async t=>{
+  const x=setup(t),player=await x.register('BarrierTest'),admin=await x.register('Ergo',adminInvite);
+  const first={username:'BarrierTest',revision:0,saveId:crypto.randomUUID(),values:{'tcg-v21-profiles':JSON.stringify({BarrierTest:{wins:1}})}};
+  assert.equal((await x.call('profile',player,first,'PUT')).status,200);
+  assert.equal((await x.call('admin/change',admin,{username:'BarrierTest',revision:1,action:'reset',confirm:'BarrierTest'})).status,200);
+  const reset=await x.call('profile',player);assert.equal(reset.data.adminRevision,2);assert.deepEqual(reset.data.values,{});
+  const next=await x.call('profile',player,{username:'BarrierTest',revision:2,saveId:crypto.randomUUID(),values:{'mesWarn:v21:BarrierTest:notice':'true'}},'PUT');
+  assert.equal(next.status,200);assert.equal(next.data.adminRevision,2);
+  assert.equal((await x.call('profile',player,first,'PUT')).status,409);
+  const after=await x.call('profile',player);assert.equal(after.data.adminRevision,2);assert.equal(after.data.revision,3);assert.deepEqual(after.data.values,{'mesWarn:v21:BarrierTest:notice':'true'});
+});

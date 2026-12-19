@@ -14,10 +14,40 @@ const storedMode=mode=>mode==='tcg'?'mes':mode;
 const needsDeck=mode=>mode==='tcg'||mode==='mes';
 const response=(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}});
 const cookie=(token,age=SESSION_MS/1000)=>`party_session=${encodeURIComponent(token)}; Path=/api; HttpOnly; Secure; SameSite=Strict; Max-Age=${age}`;
-import {identity,authenticate,session,revoke,SESSION_MS} from '../../lib/party-auth.js';
+import {identity,authenticate,session,revoke,SESSION_MS,digest} from '../../lib/party-auth.js';
 import {cookieToken as tokenFrom,parseObject,readJsonObject,RequestInputError} from '../../lib/request-input.js';
-function profilePayload(raw){const values=JSON.parse(raw||'{}');const lastSaveId=values.__partySaveId;delete values.__partySaveId;return {values,lastSaveId};}
-async function load(env,p){const row=await env.TCG_DB.prepare('SELECT revision, payload FROM tcg_profiles WHERE account_key = ?').bind(p.key).first();return {identity:{username:p.username,role:p.role},revision:row?.revision??0,...profilePayload(row?.payload)};}
+// Internal metadata is stored with the snapshot, never exposed as profile values.
+const PROFILE_RECEIPT_LIMIT=32;
+function profilePayload(raw){
+  const values=JSON.parse(raw||'{}');
+  const lastSaveId=values.__partySaveId;
+  const receipts=Array.isArray(values.__partySaveReceipts)?values.__partySaveReceipts:[];
+  const adminRevision=Number.isSafeInteger(values.__partyAdminRevision)?values.__partyAdminRevision:0;
+  delete values.__partySaveId;delete values.__partySaveReceipts;delete values.__partyAdminRevision;
+  return {values,lastSaveId,receipts,adminRevision};
+}
+async function profileRow(env,p){
+  const row=await env.TCG_DB.prepare('SELECT revision, payload FROM tcg_profiles WHERE account_key = ?').bind(p.key).first();
+  return {revision:row?.revision??0,...profilePayload(row?.payload)};
+}
+async function load(env,p){
+  const {revision,values,lastSaveId,adminRevision}=await profileRow(env,p);
+  return {identity:{username:p.username,role:p.role},revision,values,lastSaveId,adminRevision};
+}
+const profileDigest=values=>digest(JSON.stringify(Object.entries(values).sort(([a],[b])=>a<b?-1:a>b?1:0)));
+function profileReplay(current,b,hash){
+  if(!b.saveId)return null;
+  const receipt=current.receipts.find(x=>x.id===b.saveId);
+  if(receipt)return receipt.revision===b.revision+1&&receipt.hash===hash?receipt.revision:null;
+  // Compatibility with the former single-receipt format.
+  if(current.lastSaveId===b.saveId&&current.revision===b.revision+1&&Object.keys(current.values).length===Object.keys(b.values).length&&Object.entries(b.values).every(([k,v])=>current.values[k]===v))return current.revision;
+  return null;
+}
+function profilePayloadForSave(current,b,hash){
+  return {...b.values,__partyAdminRevision:current.adminRevision,
+    __partySaveReceipts:(b.saveId?[...current.receipts,{id:b.saveId,revision:b.revision+1,hash}]:current.receipts).slice(-PROFILE_RECEIPT_LIMIT),
+    ...(b.saveId?{__partySaveId:b.saveId}:{})};
+}
 function resultStatement(db,row,s,now,revision,tournament=false){const source=tournament?'tcg_tournament_pairings':'tcg_matches';const q=engineFor(s).points;const winner=s.winner==='draw'?null:s.winner;return db.prepare('INSERT OR IGNORE INTO tcg_match_results(game_id,mode,variant,player0_key,player1_key,player0_name,player1_name,winner,score0,score1,end_reason,ended_at,duration_ms,replay) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,? FROM '+source+' WHERE game_id=? AND revision=? AND state=?').bind(s.id,s.mode||'catch',s.variant,row.host_key,row.guest_key,row.host_name,row.guest_name,winner,q(s,0),q(s,1),s.endReason||'goal',Date.now(),(s.completedDurationMs??0)+Math.max(0,Math.min(now,s.endAt??now)-(s.startAt??now)),s.replay&&(s.mode!=='tcg'||s.coin||s.replay.rounds?.length)?JSON.stringify({...s.replay,unstarted:s.mode==='tcg'&&!s.startAt,end:{winner:s.winner,reason:s.endReason||'goal',score:[q(s,0),q(s,1)]},names:[row.host_name,row.guest_name]}):null,s.id,revision,JSON.stringify(s));}
 // Preserve the only durable copy of a completed result before a lobby cascade.
 async function repairLobbyResult(db,row,now){try{const state=JSON.parse(row.state);if(state.phase==='finished'&&state.id===row.game_id)await resultStatement(db,row,state,now,row.match_revision).run();}catch(e){console.warn('Completed lobby result could not be recovered');}}
@@ -122,9 +152,18 @@ const rows=(await env.TCG_DB.prepare("SELECT u.id AS account_key,u.username,p.re
 const accounts=rows.map(row=>({username:row.username,key:row.account_key,revision:row.revision??0,updatedAt:row.updated_at??null,values:profilePayload(row.payload).values,ambiguous:false}));
 if(route==='admin/accounts'&&method==='GET')return response({accounts});
 if(route==='admin/change'&&method==='POST'){const b=await readJsonObject(r);const target=accounts.find(x=>x.username===b.username);if(!target||target.ambiguous||target.key===null)return response({error:'Kein eindeutig gespeichertes Profil vorhanden.'},409);if(b.revision!==target.revision)return response({error:'Profil wurde geändert. Bitte aktualisieren.'},409);let values=target.values;const ak='tcg-access:v21:'+target.username;const allowed=['tera','151','grass','fire','water','lightning','coin-grass','coin-fire','coin-water','coin-lightning'];if(b.action==='reset'){if(b.confirm!==target.username)return response({error:'Bestätigung fehlt.'},400);values={};}else if(b.action==='accessory'&&allowed.includes(b.id)&&typeof b.enabled==='boolean'){let acc=JSON.parse(values[ak]||'{}');let ids=new Set(Array.isArray(acc.unlocked)?acc.unlocked:[]);if(b.enabled)ids.add(b.id);else{ids.delete(b.id);if(acc.sleeve===b.id)delete acc.sleeve;if(acc.coin===b.id)delete acc.coin;}acc.unlocked=[...ids];values[ak]=JSON.stringify(acc);}else return response({error:'Ungültige Aktion.'},400);
-const changed=await env.TCG_DB.prepare("INSERT INTO tcg_profiles(account_key,revision,payload) SELECT ?,1,? WHERE (?=0 OR EXISTS(SELECT 1 FROM tcg_profiles WHERE account_key=?)) AND EXISTS(SELECT 1 FROM party_users WHERE id=? AND role='player') ON CONFLICT(account_key) DO UPDATE SET payload=excluded.payload,revision=tcg_profiles.revision+1,updated_at=CURRENT_TIMESTAMP WHERE tcg_profiles.revision=?").bind(target.key,JSON.stringify(values),target.revision,target.key,target.key,target.revision).run();if(changed.meta.changes!==1)return response({error:'Profil wurde geändert. Bitte aktualisieren.'},409);return response({ok:true});}return response({error:'Nicht gefunden.'},404);}
+const changed=await env.TCG_DB.prepare("INSERT INTO tcg_profiles(account_key,revision,payload) SELECT ?,1,? WHERE (?=0 OR EXISTS(SELECT 1 FROM tcg_profiles WHERE account_key=?)) AND EXISTS(SELECT 1 FROM party_users WHERE id=? AND role='player') ON CONFLICT(account_key) DO UPDATE SET payload=excluded.payload,revision=tcg_profiles.revision+1,updated_at=CURRENT_TIMESTAMP WHERE tcg_profiles.revision=?").bind(target.key,JSON.stringify({...values,__partyAdminRevision:target.revision+1}),target.revision,target.key,target.key,target.revision).run();if(changed.meta.changes!==1)return response({error:'Profil wurde geändert. Bitte aktualisieren.'},409);return response({ok:true});}return response({error:'Nicht gefunden.'},404);}
 if(route==='profile'&&method==='GET')return response(await load(env,p));if(route==='profile'&&method==='PUT'){const b=await readJsonObject(r,250000,'Zu viele Daten.');if(b.username!==p.username)return response({error:"Konto gewechselt. Bitte erneut anmelden."},409);if(!Number.isSafeInteger(b.revision)||b.revision<0||!b.values||Array.isArray(b.values)||typeof b.values!=='object')return response({error:'Ungültige Daten.'},400);if(b.saveId!==undefined&&(typeof b.saveId!=='string'||!/^[a-f0-9-]{36}$/.test(b.saveId)))return response({error:'Ungültige Speicherkennung.'},400);for(const [k,v] of Object.entries(b.values)){if(typeof v!=='string'||!(k==='tcg-v21-profiles'||k==='tcg-access:v21:'+p.username||k.startsWith('mesWarn:v21:'+p.username+':')))return response({error:'Ungültige Profildaten.'},400);if(k==='tcg-v21-profiles'){const obj=parseObject(v);if(!obj)return response({error:'Ungültige Profildaten.'},400);if(Object.keys(obj).some(x=>x!==p.username))return response({error:'Fremdes Konto.'},403);}}
-const result=await env.TCG_DB.prepare('INSERT INTO tcg_profiles (account_key, revision, payload) SELECT ?, 1, ? WHERE ? = 0 OR EXISTS (SELECT 1 FROM tcg_profiles WHERE account_key = ?) ON CONFLICT(account_key) DO UPDATE SET revision=tcg_profiles.revision+1,payload=excluded.payload,updated_at=CURRENT_TIMESTAMP WHERE tcg_profiles.revision=?').bind(p.key,JSON.stringify(b.saveId?{...b.values,__partySaveId:b.saveId}:b.values),b.revision,p.key,b.revision).run();if(result.meta.changes!==1){const current=await load(env,p);if(b.saveId&&current.lastSaveId===b.saveId&&current.revision===b.revision+1&&Object.keys(current.values).length===Object.keys(b.values).length&&Object.entries(b.values).every(([k,v])=>current.values[k]===v))return response({revision:current.revision});return response({error:'Konto wurde auf einem anderen Gerät geändert. Bitte Profilkonflikt prüfen.'},409);}return response({revision:b.revision+1});}return response({error:'Nicht gefunden.'},404);}catch(e){if(e instanceof RequestInputError)return response({error:e.message},e.status);const diagnostic='';console.warn('TCG request failed at '+stage+diagnostic);return response({error:'Server momentan nicht erreichbar ('+stage+diagnostic+').'},503);}}
+const hash=b.saveId?await profileDigest(b.values):null;
+let current=await profileRow(env,p);
+const replay=profileReplay(current,b,hash);
+if(replay!==null)return response({revision:replay,currentRevision:current.revision,adminRevision:current.adminRevision});
+const rejected=()=>response({error:'Konto wurde auf einem anderen Gerät geändert. Bitte Profilkonflikt prüfen.'},409);
+if(current.revision!==b.revision||b.saveId&&(current.lastSaveId===b.saveId||current.receipts.some(x=>x.id===b.saveId)))return rejected();
+if(current.lastSaveId&&!current.receipts.some(x=>x.id===current.lastSaveId))current.receipts.push({id:current.lastSaveId,revision:current.revision,hash:await profileDigest(current.values)});
+const result=await env.TCG_DB.prepare('INSERT INTO tcg_profiles (account_key, revision, payload) SELECT ?, 1, ? WHERE ? = 0 OR EXISTS (SELECT 1 FROM tcg_profiles WHERE account_key = ?) ON CONFLICT(account_key) DO UPDATE SET revision=tcg_profiles.revision+1,payload=excluded.payload,updated_at=CURRENT_TIMESTAMP WHERE tcg_profiles.revision=?').bind(p.key,JSON.stringify(profilePayloadForSave(current,b,hash)),b.revision,p.key,b.revision).run();
+if(result.meta.changes!==1){current=await profileRow(env,p);const retry=profileReplay(current,b,hash);return retry!==null?response({revision:retry,currentRevision:current.revision,adminRevision:current.adminRevision}):rejected();}
+return response({revision:b.revision+1,adminRevision:current.adminRevision});}return response({error:'Nicht gefunden.'},404);}catch(e){if(e instanceof RequestInputError)return response({error:e.message},e.status);const diagnostic='';console.warn('TCG request failed at '+stage+diagnostic);return response({error:'Server momentan nicht erreichbar ('+stage+diagnostic+').'},503);}}
 // Deployment retry: login diagnostics.
 
 
