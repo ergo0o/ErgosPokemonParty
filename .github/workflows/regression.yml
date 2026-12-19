@@ -14,7 +14,8 @@ jobs:
       - run: node --check 'functions/api/[[route]].js'
       - run: npm test
   profile-browser:
-    runs-on: ubuntu-latest
+    # Pin the supported runner OS; ubuntu-latest moved to Ubuntu 26.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
