@@ -1,19 +1,58 @@
 /* Authenticated profiles never fall back to browser guest/test data. */
-(()=>{let testBackup=null, identity=null, values={}, revision=0, dirty=false, pending=null, timer=null, failure='', epoch=0, authBusy=false, invalidated=false, operation=null, conflict=false, base={}, adminRevision=0, conflictPaths=[];const native=window.localStorage,sessionSignal='party-session-change:v1';const announce=()=>{try{native.setItem(sessionSignal,String(Date.now())+':'+Math.random());}catch{}};const status=()=>{const e=document.getElementById('syncStatus');if(e)e.textContent=identity?(testBackup?'Testmodus · nichts wird gespeichert':conflict?'Profilkonflikt – Änderungen prüfen':failure?'Speichern fehlgeschlagen – erneut versuchen':dirty||pending?'Wird gespeichert …':'Gespeichert'):''};
+(()=>{let testBackup=null, identity=null, values={}, revision=0, dirty=false, pending=null, timer=null, failure='', epoch=0, authBusy=false, invalidated=false, operation=null, conflict=false, base={}, adminRevision=0, conflictPaths=[], snapshotId=null, storageId=null, priorSlot=null, strictRecovery=false, storageWarning=false, retryTimer=null, retryDelay=2000;const native=window.localStorage,sessionSignal='party-session-change:v1';const announce=()=>{try{native.setItem(sessionSignal,String(Date.now())+':'+Math.random());}catch{}};const status=()=>{const e=document.getElementById('syncStatus');if(e)e.textContent=identity?(testBackup?'Testmodus · nichts wird gespeichert':conflict?'Profilkonflikt – Änderungen prüfen':failure?(storageWarning?'Speichern fehlgeschlagen – Entwurf herunterladen':window.navigator?.onLine===false?'Offline · Entwurf lokal gespeichert':'Speichern fehlgeschlagen – erneut versuchen'):dirty||pending?(storageWarning?'Lokal nur vorübergehend gesichert – erneut versuchen':'Wird gespeichert …'):'Gespeichert'):''};
 async function api(route,method='GET',body,checkAccount=true){return window.TCGTransport.request(route,{method,body,account:checkAccount?identity?.username:undefined});}
-async function auth(route,body){if(authBusy)throw Error('Eine Anmeldung läuft bereits.');authBusy=true;try{setIdentity(await api(route,'POST',body,false));announce();}finally{authBusy=false;}}
+async function auth(route,body){if(authBusy)throw Error('Eine Anmeldung läuft bereits.');authBusy=true;const g=epoch;try{const j=await api(route,'POST',body,false);if(g!==epoch)throw Error('Sitzung wurde während der Anmeldung gewechselt. Bitte erneut anmelden.');setIdentity(j);announce();}finally{authBusy=false;}}
 const copy=x=>JSON.parse(JSON.stringify(x));
 const journalKey=name=>'party-profile-draft:v1:'+name;
-function journal(){if(!identity||testBackup)return;try{const storage=window.sessionStorage;if(!storage)return;const key=journalKey(identity.username);if(dirty||operation)storage.setItem(key,JSON.stringify({revision,base,values,operation,adminRevision,conflict,conflictPaths}));else storage.removeItem(key);}catch{}}
-function readDraft(name){try{const d=JSON.parse(window.sessionStorage?.getItem(journalKey(name))||'null');if(d&&Number.isSafeInteger(d.revision)&&d.revision>=0&&d.values&&d.base&&typeof d.values==='object'&&typeof d.base==='object'&&(!d.operation||typeof d.operation.id==='string'))return d;}catch{}return null;}
+const recoveryPrefix=name=>'party-profile-recovery:v2:'+name+':';
+const recoveryNamespace='party-profile-recovery:v2:';
+const newId=()=>window.crypto?.randomUUID?.()||null;
+const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(x);
+function snapshot(){return {version:2,account:identity.username,revision,adminRevision,base,values,operation,conflict,conflictPaths,snapshotId,storageId,strictRecovery};}
+function journal(){
+ if(!identity||testBackup)return;
+ const key=journalKey(identity.username),slot=storageId?recoveryPrefix(identity.username)+storageId:null;
+ try{const storage=window.sessionStorage;if(storage){if(dirty||operation)storage.setItem(key,JSON.stringify(snapshot()));else storage.removeItem(key);}}catch{}
+ try{
+  if(slot){
+   if(dirty||operation)native.setItem(slot,JSON.stringify({...snapshot(),updated:Date.now()}));
+   else native.removeItem?.(slot);
+   storageWarning=false;
+  }else if(dirty||operation)storageWarning=true;
+ }catch{storageWarning=true;}
+ // Only remove the prior page's exact saved copy, never a concurrently updated tab.
+ if(!(dirty||operation)&&priorSlot){
+  try{if(native.getItem(priorSlot.key)===priorSlot.raw)native.removeItem?.(priorSlot.key);}catch{}
+  priorSlot=null;
+ }
+}
+function readDraft(name){try{const d=JSON.parse(window.sessionStorage?.getItem(journalKey(name))||'null');if(d){return validateDraft(JSON.stringify(d.account===undefined?{...d,account:name}:d));}}catch{}return null;}
+function recoveryList(){
+ if(!identity||testBackup)return [];
+ const prefix=recoveryPrefix(identity.username),out=[];
+ try{for(let i=0;i<native.length;i++){
+  const key=native.key(i);if(!key?.startsWith(prefix)||key===prefix+storageId)continue;
+  const raw=native.getItem(key);try{const d=validateDraft(raw);out.push({id:key.slice(prefix.length),revision:d.revision,updated:Number.isFinite(d.updated)?d.updated:0,snapshotId:d.snapshotId??null});}catch{/* Malformed local entries never enter recovery. */}
+ }}catch{}
+ return out.sort((a,b)=>b.updated-a.updated||a.id.localeCompare(b.id));
+}
+function stopRetry(){clearTimeout(retryTimer);retryTimer=null;retryDelay=2000;}
+function retryLater(error,g){
+ if(g!==epoch||!identity||testBackup||conflict||![0,429,502,503,504].includes(error?.status))return;
+ clearTimeout(retryTimer);const delay=retryDelay;retryDelay=Math.min(retryDelay*2,60000);
+ retryTimer=setTimeout(()=>{retryTimer=null;if(g===epoch&&identity&&dirty&&!conflict&&!testBackup&&window.navigator?.onLine!==false)flush();},delay);
+}
 function setIdentity(j){
- clearTimeout(timer);epoch++;pending=null;testBackup=null;identity=j?.identity||null;invalidated=false;
+ clearTimeout(timer);stopRetry();epoch++;pending=null;testBackup=null;identity=j?.identity||null;invalidated=false;
  values=j?.values||{};base=copy(values);revision=j?.revision||0;adminRevision=j?.adminRevision??0;
- dirty=false;failure='';operation=null;conflict=false;conflictPaths=[];
+ dirty=false;failure='';operation=null;conflict=false;conflictPaths=[];snapshotId=null;storageId=newId();priorSlot=null;strictRecovery=false;storageWarning=false;
  if(identity){
   const d=readDraft(identity.username);
   if(d){values=d.values;base=d.base;revision=d.revision;adminRevision=d.adminRevision??0;
    operation=d.operation?{...d.operation,uncertain:!d.operation.rejected}:null;dirty=true;
+   snapshotId=uuid(d.snapshotId)?d.snapshotId:(operation&&same(operation.values,values)?operation.id:newId());
+   strictRecovery=true; // A restored draft may be a duplicated tab; replay only exact receipts/revisions.
+   if(uuid(d.storageId)){const key=recoveryPrefix(identity.username)+d.storageId;try{const raw=native.getItem(key);if(raw){const stored=JSON.parse(raw);if(stored.snapshotId===d.snapshotId&&stored.revision===d.revision&&same(stored.values,d.values)&&same(stored.base,d.base)&&same(stored.operation,d.operation))priorSlot={key,raw};}}catch{}}
    conflict=d.conflict||false;conflictPaths=Array.isArray(d.conflictPaths)?d.conflictPaths:[];
    journal();if(dirty&&!conflict)timer=setTimeout(flush,300);
   }
@@ -95,7 +134,7 @@ function mergeField(old,local,remote,path,conflicts){
  conflicts.push(path.join(' › '));return remote;
 }
 function mergePlan(remote){
- if((remote.adminRevision??0)!==adminRevision||!remote.lastSaveId)return {values:copy(remote.values),conflicts:['Profil wurde administrativ oder ohne Speicherkennung geändert.'],barrier:true};
+ if((remote.adminRevision??0)!==adminRevision||!remote.lastSaveId)return {values:copy(remote.values),conflicts:['Profil wurde administrativ, durch eine Wiederherstellung oder ohne Speicherkennung geändert.'],barrier:true};
  const merged=Object.create(null),conflicts=[];
  for(const key of new Set([...Object.keys(base),...Object.keys(values),...Object.keys(remote.values)])){
   const old=own(base,key),local=own(values,key),server=own(remote.values,key);
@@ -117,28 +156,30 @@ function mergePlan(remote){
 }
 function acceptRemote(remote,merged){
  values=merged;base=copy(remote.values);revision=remote.revision;adminRevision=remote.adminRevision??0;
- operation=null;dirty=!same(values,base);conflict=false;conflictPaths=[];failure='';journal();
+ operation=null;snapshotId=newId();dirty=!same(values,base);conflict=false;conflictPaths=[];failure='';journal();
 }
 async function flush(){
- if(testBackup)return true;const g=epoch;clearTimeout(timer);
+ if(testBackup)return true;const g=epoch;clearTimeout(timer);clearTimeout(retryTimer);retryTimer=null;
  if(pending){await pending;if(g!==epoch)return false;return dirty&&!failure?flush():!failure&&!conflict;}
  if(g!==epoch)return false;if(!identity||(!dirty&&!operation))return !failure;if(conflict)return false;
+ if(window.navigator?.onLine===false){failure='Offline – Entwurf lokal gesichert.';journal();status();return false;}
  pending=(async()=>{try{
   for(let attempts=0;attempts<3;attempts++){
-   if(!operation)operation={id:window.crypto?.randomUUID?.(),values:copy(values),uncertain:false};
+   if(!operation)operation={id:snapshotId||newId(),values:copy(values),uncertain:strictRecovery};
    const current=operation;dirty=false;journal();
    try{
-    const j=await api('profile','PUT',{username:identity.username,revision,values:current.values,...(current.id?{saveId:current.id}:{})});
+    const j=await api('profile','PUT',{username:identity.username,revision,values:current.values,...(current.id?{saveId:current.id}:{}),...(strictRecovery?{recovery:true}:{})});
     if(g!==epoch)return;
     revision=j.revision;adminRevision=j.adminRevision??adminRevision;base=copy(current.values);
-    operation=null;failure='';conflict=false;conflictPaths=[];dirty=!same(values,base);journal();
+    operation=null;failure='';stopRetry();conflict=false;conflictPaths=[];dirty=!same(values,base);journal();
+    if(!dirty){strictRecovery=false;journal();}
     if(!dirty&&j.currentRevision>revision){
      try{const latest=await api('profile');if(g!==epoch)return;if(same(values,base))acceptRemote(latest,copy(latest.values));}catch{/* Historical acknowledgement is still valid; refresh on the next write. */}
     }
     return;
    }catch(e){
     if(g!==epoch)return;dirty=true;
-    if(e.status===409&&!current.uncertain){
+    if(e.status===409&&!current.uncertain&&!strictRecovery){
      current.rejected=true;journal();
      const remote=await api('profile');if(g!==epoch)return;
      const plan=mergePlan(remote);
@@ -146,14 +187,14 @@ async function flush(){
      conflict=plan.barrier?'barrier':'fields';conflictPaths=plan.conflicts;
     }else if(e.status===409){conflict='uncertain';conflictPaths=['Bestätigung einer früheren Speicherung nicht mehr verfügbar.'];}
     else current.uncertain=true;
-    failure=e.message;journal();return;
+    failure=e.message;journal();retryLater(e,g);return;
    }
   }
   conflict='fields';conflictPaths=['Profil wurde wiederholt geändert.'];failure='Profil wurde wiederholt geändert.';journal();
- }catch(e){if(g!==epoch)return;dirty=true;if(operation&&!operation.rejected)operation.uncertain=true;failure=e.message;journal();}
+ }catch(e){if(g!==epoch)return;dirty=true;if(operation&&!operation.rejected)operation.uncertain=true;failure=e.message;journal();retryLater(e,g);}
  finally{if(g===epoch){pending=null;status();}}})();status();await pending;if(g!==epoch)return false;if(dirty&&!failure)return flush();return !failure&&!conflict;
 }
-function schedule(){if(testBackup)return;dirty=true;journal();status();clearTimeout(timer);timer=setTimeout(flush,300);}
+function schedule(){if(testBackup)return;dirty=true;snapshotId=newId();journal();status();clearTimeout(timer);timer=setTimeout(flush,300);}
 async function retry(){
  if(!conflict)return flush();
  const g=epoch;
@@ -165,13 +206,99 @@ async function retry(){
   const message=plan.barrier?'Der lokale Entwurf kann nicht sicher zusammengeführt werden. Serverstand laden und lokalen Entwurf verwerfen?':
    'Konfliktfelder vom Server übernehmen und alle sicher zusammenführbaren lokalen Änderungen behalten?';
   if(!window.confirm?.(message+'\n\n'+labels+count+'\n\nAbbrechen behält den lokalen Entwurf.'))return false;
-  acceptRemote(remote,plan.values);status();return dirty?flush():true;
+  strictRecovery=false;acceptRemote(remote,plan.values);status();return dirty?flush():true;
  }catch(e){if(g===epoch){failure=e.message;status();}return false;}
 }
-function draft(){return identity&&!testBackup&&(dirty||operation)?JSON.stringify({account:identity.username,revision,adminRevision,values,base,operation,conflicts:conflictPaths},null,2):null;}
-function allowed(k){return k==='tcg-v21-profiles'||k==='tcg-access:v21:'+identity?.username||k.startsWith('mesWarn:v21:'+identity?.username+':');}
-window.TCGStore={getItem(k){if(!identity)return invalidated?null:native.getItem(k);if(!allowed(k))return null;return Object.hasOwn(values,k)?values[k]:null;},setItem(k,v){if(!identity){if(!invalidated)native.setItem(k,v);return;}if(!allowed(k))return;v=String(v);if(values[k]!==v){values[k]=v;schedule();}}};
-window.TCGAccount={get name(){return identity?.username||'Gast'},get generation(){return epoch},invalidateSession,get online(){return !!identity},get admin(){return identity?.role==='admin'},get testing(){return !!testBackup},async enterTest(){if(identity?.role!=='admin'||testBackup)return;if(!await flush())throw Error('Speichern fehlgeschlagen.');testBackup={values,revision};values={};dirty=false;status();},exitTest(){if(!testBackup)return;values=testBackup.values;revision=testBackup.revision;testBackup=null;dirty=false;status();},async adminList(){if(identity?.role!=='admin')throw Error('Kein Adminzugriff.');return api('admin/accounts');},async adminChange(body){if(identity?.role!=='admin')throw Error('Kein Adminzugriff.');return api('admin/change','POST',body);},async login(username,password){if(location.protocol==='file:')throw Error('Spieler-Login ist erst auf der Webseite verfügbar.');await auth('login',{username,password});},async register(username,password,invite){await auth('register',{username,password,invite});},async restore(){if(location.protocol==='file:')return false;if(authBusy)return false;authBusy=true;const g=epoch;try{const data=await api('profile','GET',undefined,false);if(g!==epoch)return false;setIdentity(data);return true}catch{return false}finally{authBusy=false}},async logout(){if(authBusy)throw Error('Eine Anmeldung läuft bereits.');authBusy=true;const g=epoch;try{if(testBackup)this.exitTest();if(identity){const saved=await flush();if(g!==epoch)return;if(!saved&&!window.confirm('Fortschritt konnte nicht gespeichert werden. Trotzdem abmelden?'))throw Error(failure||'Fortschritt konnte nicht gespeichert werden.');try{await api('logout','POST',{});}catch(e){if(e.status!==401)throw e;return;}if(g!==epoch)return;setIdentity(null);announce();}else setIdentity(null);}finally{authBusy=false;}},flush,retry,status,draft,get conflict(){return !!conflict}};window.addEventListener('online',()=>{if(identity&&dirty&&!pending&&!testBackup)flush();});window.addEventListener('beforeunload',e=>{if(identity&&(dirty||pending||operation)){e.preventDefault();e.returnValue='';}});})();
+function draft(){return identity&&!testBackup&&(dirty||operation)?JSON.stringify({...snapshot(),updated:Date.now()},null,2):null;}
+function allowedFor(k,name){return k==='tcg-v21-profiles'||k==='tcg-access:v21:'+name||k.startsWith('mesWarn:v21:'+name+':');}
+function allowed(k){return allowedFor(k,identity?.username);}
+const reserved=k=>typeof k==='string'&&(k.startsWith(recoveryNamespace)||k.startsWith('party-profile-draft:v1:'));
+function validateDraft(raw){
+ if(!identity||testBackup)throw Error('Bitte mit dem passenden Spielerkonto anmelden.');
+ if(typeof raw!=='string'||raw.length>1000000)throw Error('Entwurf ist zu gross oder ungültig.');
+ let d;try{d=JSON.parse(raw);}catch{throw Error('Ungültige JSON-Entwurfsdatei.');}
+ if(!isObject(d)||d.account!==identity.username)throw Error('Entwurf gehört nicht zu diesem Spielerkonto.');
+ if(d.version!==undefined&&d.version!==2)throw Error('Unbekanntes Entwurfsformat.');
+ if(!nonnegative(d.revision)||!nonnegative(d.adminRevision??0)||(d.adminRevision??0)>d.revision)throw Error('Ungültige Profilrevision.');
+ const safeTree=(root,depth=0)=>{
+  if(depth>32)return false;
+  if(root===null||typeof root==='boolean'||typeof root==='string')return true;
+  if(typeof root==='number')return Number.isFinite(root);
+  if(Array.isArray(root))return root.every(x=>safeTree(x,depth+1));
+  return isObject(root)&&Object.keys(root).every(k=>!['__proto__','prototype','constructor'].includes(k)&&safeTree(root[k],depth+1));
+ };
+ const validateValues=v=>{
+  if(!isObject(v)||JSON.stringify(v).length>230000)throw Error('Ungültige oder zu grosse Profildaten.');
+  for(const [k,x] of Object.entries(v)){
+   if(typeof x!=='string'||!allowedFor(k,identity.username))throw Error('Fremder oder ungültiger Profilbereich.');
+   if(k==='tcg-v21-profiles'||k==='tcg-access:v21:'+identity.username){
+    let p;try{p=JSON.parse(x);}catch{throw Error('Ungültige Profildaten.');}
+    if(!isObject(p)||!safeTree(p)||k==='tcg-v21-profiles'&&Object.keys(p).some(n=>n!==identity.username))throw Error('Ungültige oder fremde Profildaten.');
+    if(k==='tcg-v21-profiles'){
+     if(Object.hasOwn(p,identity.username)&&!isObject(p[identity.username]))throw Error('Ungültiges Spielerprofil.');
+     const check=(v,path)=>{
+      if(counter(path)&&!nonnegative(v))throw Error('Ungültiger Statistikzähler.');
+      if(isObject(v))for(const [n,x] of Object.entries(v))check(x,[...path,n]);
+     };check(p,[k]);
+     const profile=p[identity.username]||{};
+     if(profile.fangs!==undefined||profile.fangSequence!==undefined){
+      const f=profile.fangs??{},seq=profile.fangSequence??0,seen=new Set();
+      if(!isObject(f)||!nonnegative(seq))throw Error('Ungültige Fangstatistik.');
+      for(const entry of Object.values(f)){if(!isObject(entry)||!nonnegative(entry.count)||entry.count<1||!nonnegative(entry.first)||entry.first<1||entry.first>seq||seen.has(entry.first))throw Error('Ungültige Fangstatistik.');seen.add(entry.first);}
+     }
+     for(const n of ['tutorial','mesTutorial','standardTutorial','standardDeckTutorial'])if(profile[n]!==undefined&&(!Array.isArray(profile[n])||!profile[n].every(x=>typeof x==='string'||nonnegative(x))))throw Error('Ungültiger Tutorialfortschritt.');
+    }
+   }
+  }
+ };
+ validateValues(d.base);validateValues(d.values);
+ if(d.operation!=null){if(!isObject(d.operation)||!uuid(d.operation.id))throw Error('Ungültige Speicherkennung.');validateValues(d.operation.values);}
+ if(d.snapshotId!=null&&!uuid(d.snapshotId))throw Error('Ungültige Entwurfskennung.');
+ return d;
+}
+let importing=false;
+async function importDraft(raw,sourceId){
+ if(!identity||testBackup||authBusy||importing)throw Error('Import momentan nicht möglich.');
+ if(dirty||operation||pending)throw Error('Bitte zuerst den aktuellen lokalen Entwurf sichern oder auflösen.');
+ const d=validateDraft(raw),g=epoch;
+ importing=true;try{
+  let remote=await api('profile');
+  if(g!==epoch)throw Error('Konto gewechselt. Import abgebrochen.');
+  if(dirty||operation||pending)throw Error('Während des Imports wurden lokale Änderungen vorgenommen.');
+  if((remote.adminRevision??0)!==(d.adminRevision??0)&&remote.revision<=d.revision)throw Error('Profil wurde administrativ geändert. Entwurf kann nicht sicher übernommen werden.');
+  // With a newer server revision, strict replay may only acknowledge a known receipt.
+  // A reset clears receipts and therefore cannot resurrect the old snapshot.
+  if(remote.revision<d.revision||remote.revision===d.revision&&!same(remote.values,d.base))throw Error('Der gespeicherte Ausgangsstand stimmt nicht überein.');
+  if(!d.operation&&!uuid(d.snapshotId)&&remote.revision!==d.revision)throw Error('Älterer Entwurf ohne Speicherkennung: bereits gespeicherte Änderungen sind nicht unterscheidbar.');
+  if(d.operation&&!same(d.operation.values,d.values)&&!uuid(d.snapshotId))throw Error('Älterer Entwurf enthält mehrere Änderungen ohne eindeutige Speicherkennung.');
+  if(!window.confirm?.('Entwurf für '+identity.username+' prüfen und sicher wiederherstellen? Bereits gespeicherte oder widersprüchliche Änderungen werden nicht erneut gezählt.'))return false;
+  if(g!==epoch||dirty||operation||pending)throw Error('Konto oder lokale Änderungen wurden gewechselt.');
+  if(sourceId&&uuid(sourceId)){const key=recoveryPrefix(identity.username)+sourceId;try{const stored=native.getItem(key);if(stored===raw)priorSlot={key,raw:stored};}catch{}}
+  values=copy(d.values);base=copy(d.base);revision=d.revision;adminRevision=d.adminRevision??0;
+  snapshotId=d.snapshotId||d.operation?.id||newId();
+  operation=d.operation?{id:d.operation.id,values:copy(d.operation.values),uncertain:true}:null;
+  strictRecovery=true;dirty=true;failure='';conflict=false;conflictPaths=[];journal();status();
+  // A stale import without a receipt can never be automatically rebased.
+  return await flush();
+ }finally{importing=false;}
+}
+function discardRecovery(id,expected){
+ if(!identity||testBackup||!uuid(id)||id===storageId)return false;
+ const key=recoveryPrefix(identity.username)+id;
+ const raw=native.getItem(key);if(!raw)return false;
+ const d=validateDraft(raw);
+ if(expected&&(d.updated!==expected.updated||d.snapshotId!==expected.snapshotId))throw Error('Entwurf wurde in einem anderen Tab aktualisiert. Bitte Liste neu öffnen.');
+ if(!window.confirm?.('Diesen gespeicherten lokalen Entwurf endgültig entfernen?'))return false;
+ if(native.getItem(key)!==raw)throw Error('Entwurf wurde inzwischen aktualisiert.');
+ native.removeItem(key);return true;
+}
+async function recoverLocal(id){
+ if(!identity||!uuid(id))throw Error('Ungültiger Entwurf.');
+ const raw=native.getItem(recoveryPrefix(identity.username)+id);if(!raw)throw Error('Entwurf nicht mehr vorhanden.');
+ return importDraft(raw,id);
+}
+window.TCGStore={getItem(k){if(reserved(k))return null;if(!identity)return invalidated?null:native.getItem(k);if(!allowed(k))return null;return Object.hasOwn(values,k)?values[k]:null;},setItem(k,v){if(reserved(k))return;if(!identity){if(!invalidated)native.setItem(k,v);return;}if(!allowed(k))return;v=String(v);if(values[k]!==v){values[k]=v;schedule();}}};
+window.TCGAccount={get name(){return identity?.username||'Gast'},get generation(){return epoch},invalidateSession,get online(){return !!identity},get admin(){return identity?.role==='admin'},get testing(){return !!testBackup},async enterTest(){if(identity?.role!=='admin'||testBackup)return;if(!await flush())throw Error('Speichern fehlgeschlagen.');testBackup={values,revision};values={};dirty=false;status();},exitTest(){if(!testBackup)return;values=testBackup.values;revision=testBackup.revision;testBackup=null;dirty=false;status();},async adminList(){if(identity?.role!=='admin')throw Error('Kein Adminzugriff.');return api('admin/accounts');},async adminChange(body){if(identity?.role!=='admin')throw Error('Kein Adminzugriff.');return api('admin/change','POST',body);},async login(username,password){if(location.protocol==='file:')throw Error('Spieler-Login ist erst auf der Webseite verfügbar.');await auth('login',{username,password});},async register(username,password,invite){await auth('register',{username,password,invite});},async restore(){if(location.protocol==='file:')return false;if(authBusy)return false;authBusy=true;const g=epoch;try{const data=await api('profile','GET',undefined,false);if(g!==epoch)return false;setIdentity(data);return true}catch{return false}finally{authBusy=false}},async logout(){if(authBusy)throw Error('Eine Anmeldung läuft bereits.');authBusy=true;const g=epoch;try{if(testBackup)this.exitTest();if(identity){const saved=await flush();if(g!==epoch)return;if(!saved&&!window.confirm('Fortschritt konnte nicht gespeichert werden. Trotzdem abmelden?'))throw Error(failure||'Fortschritt konnte nicht gespeichert werden.');try{await api('logout','POST',{});}catch(e){if(e.status!==401)throw e;return;}if(g!==epoch)return;setIdentity(null);announce();}else setIdentity(null);}finally{authBusy=false;}},flush,retry,status,draft,importDraft,recoveryList,recoverLocal,discardRecovery,get storageWarning(){return storageWarning},get conflict(){return !!conflict}};window.addEventListener('online',()=>{if(identity&&dirty&&!pending&&!testBackup&&!conflict){stopRetry();flush();}});window.addEventListener('pagehide',()=>{if(identity&&!testBackup&&(dirty||operation))journal();});window.addEventListener('beforeunload',e=>{if(identity&&(dirty||pending||operation)){e.preventDefault();e.returnValue='';}});})();
 
 
 
