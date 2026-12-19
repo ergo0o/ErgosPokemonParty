@@ -416,3 +416,32 @@ test('administrative revision barrier persists through later normal writes and o
   assert.equal((await x.call('profile',player,first,'PUT')).status,409);
   const after=await x.call('profile',player);assert.equal(after.data.adminRevision,2);assert.equal(after.data.revision,3);assert.deepEqual(after.data.values,{'mesWarn:v21:BarrierTest:notice':'true'});
 });
+
+test('recovery writes form a persistent barrier and historical receipts retain their original barrier',{timeout:15000},async t=>{
+ const x=setup(t),player=await x.register('RecoverTest');
+ const save=b=>x.call('profile',player,{username:'RecoverTest',...b},'PUT');
+ const a={revision:0,saveId:crypto.randomUUID(),values:{'tcg-v21-profiles':JSON.stringify({RecoverTest:{wins:1}})}};
+ assert.equal((await save(a)).status,200);
+ const b={revision:1,saveId:crypto.randomUUID(),recovery:true,values:{'tcg-v21-profiles':JSON.stringify({RecoverTest:{wins:2}})}};
+ const recovered=await save(b);assert.equal(recovered.status,200);assert.equal(recovered.data.adminRevision,2);
+ const replay=await save(a);assert.equal(replay.status,200);assert.equal(replay.data.adminRevision,0);assert.equal(replay.data.currentRevision,2);
+ const current=await x.call('profile',player);assert.equal(current.data.adminRevision,2);assert.deepEqual(current.data.values,b.values);
+ assert.equal((await save({...b,recovery:true})).data.revision,2);
+ assert.equal((await save({revision:2,recovery:true,values:{}})).status,400);
+ assert.equal((await save({revision:2,recovery:false,saveId:crypto.randomUUID(),values:{}})).status,400);
+});
+
+test('evicted receipts cannot replay an older recovery after 32 newer saves',{timeout:15000},async t=>{
+ const x=setup(t),player=await x.register('ReceiptTest');
+ const save=b=>x.call('profile',player,{username:'ReceiptTest',...b},'PUT');
+ const first={revision:0,saveId:crypto.randomUUID(),values:{'tcg-v21-profiles':JSON.stringify({ReceiptTest:{wins:1}})}};
+ assert.equal((await save(first)).status,200);
+ let last;
+ for(let revision=1;revision<=32;revision++){
+  last={revision,saveId:crypto.randomUUID(),values:{'tcg-v21-profiles':JSON.stringify({ReceiptTest:{wins:revision+1}})}};
+  assert.equal((await save(last)).status,200);
+ }
+ assert.equal((await save({...first,recovery:true})).status,409);
+ assert.equal((await save(last)).data.revision,33);
+ const current=await x.call('profile',player);assert.equal(current.data.revision,33);assert.deepEqual(current.data.values,last.values);
+});
