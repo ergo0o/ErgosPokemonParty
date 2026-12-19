@@ -172,7 +172,7 @@ test('a concurrent spectator acceptance prevents creation of another lobby',{tim
   const code=await x.create(a);await x.request(b,code);
   const id=await x.requestId(a,code,'GuestTest');
   const g=gate();let once=false;
-  x.setBefore(async(sql)=>{if(!once&&sql==='DELETE FROM tcg_lobbies WHERE expires_at<=?'){once=true;g.enter();await g.releasePromise;}});
+  x.setBefore(async(sql)=>{if(!once&&sql.startsWith('DELETE FROM tcg_lobbies WHERE expires_at<=?')){once=true;g.enter();await g.releasePromise;}});
   const create=x.call('lobby/create',b,{mode:'catch',variant:'short'});
   await g.entered;
   try{assert.equal((await x.call('lobby/decide',a,{code,id,decision:'spectator'})).status,200);}
@@ -310,4 +310,39 @@ test('parallel administrative finishes and result backfill write one immutable r
   assert.ok(repair.every(r=>r.status===200));
   assert.equal(x.sqlite.prepare('SELECT COUNT(*) n FROM tcg_match_results').get().n,1);
   const stats=await x.call('results/mine',a);assert.equal(stats.data.opponents[0].games,1);assert.equal(stats.data.opponents[0].draws,1);
+});
+
+
+test('malformed stored replay is not advertised or returned, including after account switch',async t=>{
+ const x=setup(t),alice=await x.register('AliceTest'),bob=await x.register('BobTest'),outsider=await x.register('OtherTest');
+ const key=name=>x.sqlite.prepare('SELECT id FROM party_users WHERE username=?').get(name).id;
+ const stmt=x.sqlite.prepare('INSERT INTO tcg_match_results VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+ for(const [id,replay] of [['bad','{'],['array','[]'],['valid','{"mode":"catch"}']])stmt.run(id,'catch','short',key('AliceTest'),key('BobTest'),'AliceTest','BobTest',null,0,0,'admin',1000,10,replay);
+ const rows=(await x.call('results/recent',alice)).data.results;
+ assert.deepEqual(Object.fromEntries(rows.map(r=>[r.game_id,r.has_replay])),{valid:1,bad:0,array:0});
+ for(const id of ['bad','array'])assert.equal((await x.call('results/replay?id='+id,bob)).status,404);
+ assert.equal((await x.call('results/replay?id=valid',bob)).status,200);
+ assert.equal((await x.call('results/replay?id=valid',outsider)).status,404);
+ assert.equal((await x.call('results/replay?id=valid',bob,undefined,'GET','AliceTest')).status,401);
+});
+
+test('expired and acknowledged completed lobbies preserve missing results before cascade',async t=>{
+ const x=setup(t),a=await x.register('AliceTest'),b=await x.register('BobTest'),c=await x.register('OtherTest');
+ const key=name=>x.sqlite.prepare('SELECT id FROM party_users WHERE username=?').get(name).id;
+ const lobby=x.sqlite.prepare('INSERT INTO tcg_lobbies(code,host_key,host_name,guest_key,guest_name,host_ready,guest_ready,variant,expires_at) VALUES(?,?,?,?,?,1,1,?,?)');
+ const add=(code,expiry)=>{
+  lobby.run(code,key('AliceTest'),'AliceTest',key('BobTest'),'BobTest','short',expiry);
+  const state={id:code+'-game',mode:'catch',variant:'short',phase:'finished',winner:'draw',endReason:'admin',players:[{caught:[],hand:[]},{caught:[],hand:[]}],startAt:Date.now()-1000,endAt:Date.now()};
+  x.sqlite.prepare('INSERT INTO tcg_matches(code,game_id,state) VALUES(?,?,?)').run(code,state.id,JSON.stringify(state));
+ };
+ add('expired',Date.now()-1);add('ack',Date.now()+60000);
+ assert.equal((await x.call('lobby/leave',a,{code:'ack'})).status,200);
+ assert.equal((await x.call('lobby/leave',b,{code:'ack'})).status,200);
+ assert.equal(x.sqlite.prepare("SELECT count(*) n FROM tcg_lobbies WHERE code='ack'").get().n,0);
+ assert.ok(x.sqlite.prepare("SELECT game_id FROM tcg_match_results WHERE game_id='ack-game'").get());
+ await x.create(c);
+ assert.equal(x.sqlite.prepare("SELECT count(*) n FROM tcg_lobbies WHERE code='expired'").get().n,0);
+ const results=x.sqlite.prepare('SELECT game_id FROM tcg_match_results ORDER BY game_id').all();
+ assert.deepEqual(results.map(r=>r.game_id),['ack-game','expired-game']);
+ assert.equal(x.sqlite.prepare('SELECT count(*) n FROM tcg_matches').get().n,0);
 });

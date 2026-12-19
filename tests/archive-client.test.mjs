@@ -29,3 +29,35 @@ test('archive retry preserves prior results and does not duplicate entries',asyn
   assert.equal(more.hidden,true);
   assert.deepEqual(calls,['results/recent','results/recent?before=1000&beforeId=first','results/recent?before=1000&beforeId=first']);
 });
+
+
+test('account switch invalidates loaded archive, pending page and delayed file import',async()=>{
+  const nodes=Object.fromEntries(['matchArchiveList','moreMatches','matchArchiveStatus','replayImport','replayImportStatus'].map(id=>['#'+id,{isConnected:true,querySelectorAll:()=>[]}]));
+  const account={admin:true,name:'admin',generation:1},listeners={},opened=[];
+  const row={game_id:'secret',player0_name:'Privater Name',player1_name:'Other',winner:null,ended_at:1000,score0:0,score1:0,mode:'catch',end_reason:'admin',duration_ms:1000};
+  let resolvePage,resolveFile,calls=0;
+  const ctx=vm.createContext({MESEngine:{deckNames:{}},TCGAccount:account,TCGReplay:{open:log=>opened.push(log)},info:()=>({querySelector:id=>nodes[id]}),window:{addEventListener:(event,fn)=>listeners[event]=fn,TCGTransport:{request:async()=>++calls===1?{results:[row],nextCursor:{endedAt:1000,id:'secret'}}:new Promise(resolve=>resolvePage=resolve)}}});
+  vm.runInContext(script+'\nopenMatchArchive();',ctx);
+  await new Promise(resolve=>setImmediate(resolve));
+  const list=nodes['#matchArchiveList'],more=nodes['#moreMatches'],upload=nodes['#replayImport'];
+  assert.match(list.innerHTML,/Privater Name/);
+  const pending=more.onclick();
+  const importing=upload.onchange({target:{files:[{size:10,text:()=>new Promise(resolve=>resolveFile=resolve)}]}});
+  account.name='player';account.admin=false;account.generation++;listeners['party-account-changed']?.();
+  assert.equal(list.innerHTML,'');assert.equal(more.hidden,true);
+  resolvePage({results:[row],nextCursor:null});resolveFile('{"mode":"catch"}');
+  await Promise.all([pending,importing]);
+  assert.equal(list.innerHTML,'');assert.equal(opened.length,0);assert.equal(upload.disabled,true);
+  account.name='admin';account.generation++;
+  await more.onclick();assert.equal(calls,2);
+});
+
+test('late replay file errors allow selecting the same file again',async()=>{
+ const nodes=Object.fromEntries(['matchArchiveList','moreMatches','matchArchiveStatus','replayImport','replayImportStatus'].map(id=>['#'+id,{isConnected:true,querySelectorAll:()=>[]}]));
+ const opened=[],ctx=vm.createContext({MESEngine:{deckNames:{}},TCGAccount:{name:'player',generation:1},TCGReplay:{open:x=>opened.push(x)},info:()=>({querySelector:id=>nodes[id]}),window:{TCGTransport:{request:async()=>({results:[],nextCursor:null})}}});
+ vm.runInContext(script+'\nopenMatchArchive();',ctx);
+ await new Promise(resolve=>setImmediate(resolve));
+ const upload=nodes['#replayImport'];upload.value='broken.json';
+ await upload.onchange({target:{files:[{size:5,text:async()=>'null'}]}});
+ assert.match(nodes['#replayImportStatus'].textContent,/Ungültiges Replay/);assert.equal(upload.value,'');assert.equal(opened.length,0);
+});
