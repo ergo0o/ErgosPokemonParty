@@ -28,6 +28,11 @@ const prompts = {
   tachyon: 'Tachyon Bits: Wähle ein gegnerisches Pokémon für zwei Schadensmarken oder verzichte.',
   moveCountersFrom: 'Wähle ein Pokémon, von dem du Schadensmarken verschieben möchtest.',
   moveCountersTo: 'Wähle ein anderes Pokémon für die Schadensmarken.',
+  foeHand: 'Wähle eine Karte aus der aufgedeckten gegnerischen Hand.',
+  erikaTarget: 'Wähle ein gegnerisches Basis-Pokémon.',
+  millItems: 'Wähle Items für den gegnerischen Ablagestapel.',
+  peoniaPrize: 'Wähle bis zu drei verdeckte Preiskarten.',
+  peoniaReturn: 'Lege eine Handkarte verdeckt zu den Preiskarten.',
   thortonTarget: 'Wähle das Basis-Pokémon, das du durch die Karte aus dem Ablagestapel ersetzen möchtest.',
   transferSource: 'Wähle ein Bank-Pokémon, von dem du Feuer-Energie verschieben möchtest.',
   selfDamage: 'Wähle eines deiner Pokémon für den Rückstoßschaden.',
@@ -447,6 +452,7 @@ function actionName(a, prompt) {
   const title = a.card && cards[a.card]?.name;
   const target = a.target && cardOf(a.target).name;
   switch (a.kind) {
+    case 'prize': return 'Preiskarte '+(a.index+1);
     case 'attack':
     case 'attackChoice': return a.attack.name;
     case 'ability': return cards[a.card].ability;
@@ -797,9 +803,9 @@ function mulliganDialog(decision) {
 function publicRevealDialog(decision) {
   const { revealed, destinations, label, shownBy, source } = decision;
   const headings = {
-    opponentHand: 'Gegnerische Handkarten für Poltergeist',
+    opponentHand: 'Gegnerische Handkarten für Poltergeist', inspect: 'Aufgedeckte Handkarten',
     top: 'Die obersten Karten werden aufgedeckt', bottom: 'Die untersten Karten werden aufgedeckt',
-    mill: 'Die oberste Karte kommt auf den Ablagestapel', recover: 'Karten aus dem Ablagestapel', search: 'Diese Karten wurden im Deck gefunden',
+    mill: 'Karten kommen auf den Ablagestapel', recover: 'Karten aus dem Ablagestapel', search: 'Diese Karten wurden im Deck gefunden',
   };
   const destinationNames = { discard: 'Ablagestapel', deck: 'Zurück ins Deck', hand: 'Auf die Hand' };
   const slots = revealed.map((id, index) => '<button type="button" data-mini-revealed="' + index + '" aria-label="' +

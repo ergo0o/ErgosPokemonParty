@@ -62,7 +62,7 @@ export function missingEnergy(unit, cost, state, toolAttack=false) {
   return missing + Math.max(0, count([...cost], x => x === 'C') - symbols.length);
 }
 
-export const maxHp = (state, unit) => cardOf(unit).hp + (['TEF/140','PAR/159'].includes(unit.tool)&&cardOf(unit).ancient&&state.stadium?.id!=='TWM/153'?60:0) - (state.stadium?.id === 'SSP/177' && cardOf(unit).stage === 2 ? 30 : 0);
+export const maxHp = (state, unit) => cardOf(unit).hp + (unit.tool==='PAL/173'&&cardOf(unit).stage===0&&state.stadium?.id!=='TWM/153'?50:0) + (['TEF/140','PAR/159'].includes(unit.tool)&&cardOf(unit).ancient&&state.stadium?.id!=='TWM/153'?60:0) - (state.stadium?.id === 'SSP/177' && cardOf(unit).stage === 2 ? 30 : 0);
 export const remainingHp = (state, unit) => maxHp(state, unit) - unit.damage;
 export const active = (state, unit) => state.players[unit.owner].active === unit;
 
@@ -76,11 +76,13 @@ export function blocksAttackEffect(state, target, attackerOwner = state.current)
 export function attackDamage(state, attacker, target, base, { ignoreWeakness = false, ignoreResistance = false, ignoreTargetEffects = false } = {}) {
   const result = { base, bonus: 0, weakness: 1, resistance: 0, after: 0, total: base };
   if (!base) return result;
+  if(!ignoreTargetEffects&&attacker.owner!==target.owner&&target.stack.at(-1)==='PAL/97'&&!historicalAbilityDisabled(state,target)&&(pokemonV(attacker)||cardOf(attacker).name.endsWith(' ex'))){result.total=0;return result;}
+  const vest=(!ignoreTargetEffects&&attacker.owner!==target.owner&&target.tool==='PAR/162'&&state.stadium?.id!=='TWM/153'&&state.players[target.owner].prizes.length>state.players[attacker.owner].prizes.length)?40:0;
   if (!ignoreTargetEffects && attacker.owner !== target.owner && hasMiniTurnEffect(target, 'attackProtection', state.turn)) { result.total = 0; return result; }
   if (!active(state, target)) {
     // Double Turbo Energy reduces damage to benched Pokémon as well.
     result.bonus=-20*attacker.energy.filter(id=>id==='BRS/151').length;
-    result.total=Math.max(0,base+result.bonus-(!ignoreTargetEffects&&attacker.owner!==target.owner&&pokemonV(attacker)&&target.energy.includes('SIT/169')?30:0));
+    result.total=Math.max(0,base+result.bonus-vest-(!ignoreTargetEffects&&attacker.owner!==target.owner&&pokemonV(attacker)&&target.energy.includes('SIT/169')?30:0));
     if (cardOf(target).tera || (!ignoreTargetEffects && attacker.owner!==target.owner && field(state.players[target.owner]).some(u=>u.stack.at(-1)==='BRS/41'&&!historicalAbilityDisabled(state,u))) || (!ignoreTargetEffects && target.stack.at(-1)==='CRZ/111' && !historicalAbilityDisabled(state,target)) || (!ignoreTargetEffects && attacker.owner !== target.owner && !cardOf(target).ruleBox && [state.players[target.owner]?.active,...(state.players[target.owner]?.bench??[])].some(u => u?.stack.at(-1) === 'DRI/10'))) result.total = 0;
     return result;
   }
@@ -94,6 +96,7 @@ export function attackDamage(state, attacker, target, base, { ignoreWeakness = f
   if(attacker.tool==='TEF/149'&&from.future&&state.stadium?.id!=='TWM/153')result.bonus+=20;
   if(attacker.tool==='SVI/197'&&state.stadium?.id!=='TWM/153')result.bonus+=10;
   if(attacker.tool==='CRE/143'&&to.type==='Darkness'&&state.stadium?.id!=='TWM/153')result.bonus+=30;
+  if(attacker.tool==='SVI/169'&&attacker.owner!==target.owner&&state.stadium?.id!=='TWM/153'&&state.players[attacker.owner].prizes.length>state.players[target.owner].prizes.length)result.bonus+=30;
   if(attacker.tool==='PAL/176'&&pokemonV(target))result.bonus+=30;
   if (from.fusionStrike) result.bonus += miniTurnEffectAmount(state.players[attacker.owner], 'powerTablet', state.turn);
   result.bonus -= 20 * attacker.energy.filter(id=>id==='BRS/151').length;
@@ -103,7 +106,7 @@ export function attackDamage(state, attacker, target, base, { ignoreWeakness = f
   if (state.players[attacker.owner].blackBeltTurn === state.turn && to.ruleBox && to.prizeValue >= 2) result.bonus += 40;
   if (!ignoreWeakness && (from.type === to.weakness || clefairyWeakness)) result.weakness = attacker.tool==='ASR/152'&&state.stadium?.id!=='TWM/153'?3:2;
   if (!ignoreResistance && from.type === to.resistance) result.resistance = 30;
-  result.after = ignoreTargetEffects ? 0 : miniTurnEffectAmount(target, 'attackDamageTaken', state.turn) - (attacker.owner!==target.owner&&pokemonV(attacker)&&target.energy.includes('SIT/169')?30:0);
+  result.after = ignoreTargetEffects ? 0 : -vest + miniTurnEffectAmount(target, 'attackDamageTaken', state.turn) - (attacker.owner!==target.owner&&pokemonV(attacker)&&target.energy.includes('SIT/169')?30:0);
   result.total = Math.max(0, (base + result.bonus) * result.weakness - result.resistance + result.after);
   return result;
 }
@@ -237,6 +240,8 @@ export function miniHandRestriction(state, player, id) {
 }
 
 export function miniRetreatLocked(state, unit) {
+  const blocker=state.players[1-unit.owner]?.active;
+  if(active(state,unit)&&blocker?.stack.at(-1)==='PGO/55'&&!historicalAbilityDisabled(state,blocker))return true;
   return [unit, state.players[unit.owner]].some(subject => hasMiniTurnEffect(subject, 'retreatLock', state.turn));
 }
 

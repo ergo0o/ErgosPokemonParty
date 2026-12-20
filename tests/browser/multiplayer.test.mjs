@@ -143,7 +143,7 @@ if(!process.env.PARTY_MODE||process.env.PARTY_MODE==='catch')test('historical lo
  await page.locator('#partyFormat').selectOption('BST-PAF');
  await page.locator('[data-nav=historicalSetup]').click();
  const form=page.locator('.miniPlaySetup');await form.waitFor();
- assert.deepEqual(await form.locator('[name=own] option').evaluateAll(o=>o.map(x=>x.value)),['random','mew-fusion-strike','roaring-moon','miraidon-flaaffy','gardevoir','giratina-lost-zone','charizard-pidgeot','iron-valiant-entei','zoroark-toolbox','chien-pao-baxcalibur','rapid-strike-urshifu-inteleon','lost-box-roaring-moon-kyogre','lost-box-heavy-kyogre','lost-box-sablezard','lost-box-paradox','gholdengo','palkia-ice-rider','lugia-colorless','klawf-electrode','arceus-armarouge','regigigas','mew-dte','banette']);
+ assert.deepEqual(await form.locator('[name=own] option').evaluateAll(o=>o.map(x=>x.value)),['random','mew-fusion-strike','roaring-moon','miraidon-flaaffy','gardevoir','giratina-lost-zone','charizard-pidgeot','iron-valiant-entei','zoroark-toolbox','chien-pao-baxcalibur','rapid-strike-urshifu-inteleon','lost-box-roaring-moon-kyogre','lost-box-heavy-kyogre','lost-box-sablezard','lost-box-paradox','gholdengo','palkia-ice-rider','lugia-colorless','klawf-electrode','arceus-armarouge','pidgeot-control','regigigas','mew-dte','banette']);
  await form.locator('[name=own]').selectOption('giratina-lost-zone');
  await form.locator('[name=opponent]').selectOption('mew-fusion-strike');
  await form.locator('[name=difficulty]').selectOption('pro');

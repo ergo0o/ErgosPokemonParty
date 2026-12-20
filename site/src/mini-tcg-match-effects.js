@@ -81,7 +81,40 @@ const ancientCapsule=u=>['PAR/159','TEF/140'].includes(u.tool);
 const regiGate=function* (r){yield* searchBench(r,r.basic,1);};
 const regis=['Regirock','Regice','Registeel','Regieleki','Regidrago'];
 const vPokemon=u=>/ V(?:MAX|STAR)?$/.test(u);
+function* revealHandChoice(r,filter,max,optional=false){
+  yield* r.reveal(r.q,r.q.hand.slice(),{zone:'hand',label:'inspect'});
+  for(let i=0;i<max;i++){
+    const pick=yield* r.choose(r.p,'foeHand',r.q.hand.flatMap((card,index)=>filter(card)?[{kind:'card',card,index,zone:'hand'}]:[]),{optional});
+    if(!pick)break;r.q.discard.push(r.remove(r.q.hand,pick.index));
+  }
+}
 export const trainers = {
+  Penny:effect(r=>r.field(r.p).length>1&&r.field(r.p).some(u=>r.cardOf(u).stage===0),function* (r){
+    const {target}=yield* r.pickUnits(r.p,'returnUnit',r.field(r.p).filter(u=>r.cardOf(u).stage===0));r.returnUnit(r.p,target,'hand');
+  }),
+  "Erika's Invitation":effect(r=>r.space(r.q)>0&&r.q.hand.length>0,function* (r){
+    yield* r.reveal(r.q,r.q.hand.slice(),{zone:'hand',label:'inspect'});
+    const pick=yield* r.choose(r.p,'erikaTarget',r.q.hand.flatMap((card,index)=>r.basic(card)?[{kind:'card',card,index,zone:'hand'}]:[]));
+    if(pick){const target=r.bench(r.q,r.remove(r.q.hand,pick.index));r.switch(r.q,target);}
+  }),
+  'Miss Fortune Sisters':effect(r=>r.q.deck.length>0,function* (r){
+    const pool=r.takeDeckCards(r.q,5);const discarded=[];
+    while(pool.some(id=>r.cards[id].kind==='Item')){const pick=yield* r.pickLookedAtCards(r.p,'millItems',pool,id=>r.cards[id].kind==='Item',{optional:true});if(!pick)break;discarded.push(r.remove(pool,pick.index));}
+    yield* r.reveal(r.q,discarded,{label:'mill',destinations:discarded.map(()=> 'discard')});r.q.discard.push(...discarded);r.q.deck.push(...pool);r.shuffle(r.q.deck);
+  }),
+  Cyllene:effect(r=>r.p.discard.length>0,function* (r){let n=0;for(let i=0;i<2;i++)if(r.coin('trainer'))n++;const selected=[];
+    yield* take(r,'discard','recover',any,n,id=>selected.push(id),{optional:true});
+    r.p.deck.unshift(...selected);(r.p.knownTop??=[]).unshift(...selected);
+  }),
+  Sidney:effect(r=>r.q.hand.length>0,function* (r){yield* revealHandChoice(r,id=>['Tool','Special Energy','Stadium'].includes(r.cards[id].kind),2,true);}),
+  Giacomo:effect(r=>r.field(r.q).some(u=>u.energy.some(id=>r.cards[id].kind==='Special Energy')),function* (r){
+    for(const u of r.field(r.q)){const pick=yield* r.choose(r.p,'discardAttached',u.energy.flatMap((card,index)=>r.cards[card].kind==='Special Energy'?[{kind:'card',card,index,zone:'attached',target:u}]:[]));if(pick)r.discardAttached(u,[r.remove(u.energy,pick.index)]);}
+  }),
+  Cheryl:effect(r=>r.field(r.p).some(u=>r.cardOf(u).stage>0&&u.damage>0),function* (r){for(const u of r.field(r.p))if(r.cardOf(u).stage>0&&u.damage>0){u.damage=0;r.discardAttached(u,u.energy.splice(0));}}),
+  Peonia:effect(r=>r.p.prizes.length>0,function* (r){
+    let n=0;for(;n<3&&r.p.prizes.length;n++){const pick=yield* r.choose(r.p,'peoniaPrize',r.p.prizes.map((_,index)=>({kind:'prize',index})),{optional:true});if(!pick)break;r.p.hand.push(r.remove(r.p.prizes,pick.index));}
+    for(let i=0;i<n;i++){const pick=yield* r.pickCards(r.p,'peoniaReturn','hand',any);r.p.prizes.push(r.remove(r.p.hand,pick.index));}
+  }),
   Arezu:effect(deckHasCards,function* (r){yield* searchHand(r,id=>r.pokemon(id)&&r.cards[id].stage>0&&!r.cards[id].ruleBox,3);}),
   Thorton:effect(r=>r.p.discard.some(r.basic)&&r.field(r.p).some(u=>r.cardOf(u).stage===0),function* (r){
     const pick=yield* r.pickCards(r.p,'recover','discard',r.basic);const {target}=yield* r.pickUnits(r.p,'thortonTarget',r.field(r.p).filter(u=>r.cardOf(u).stage===0));
@@ -492,6 +525,7 @@ export const trainers = {
 };
 
 export const stadiums = {
+  'EVS/161':effect(r=>r.space(r.p)>0&&deckHasCards(r),function* (r){yield* searchBench(r,id=>r.basic(id)&&['Lightning','Dragon'].includes(r.cards[id].type),1);}),
   'SVI/178':effect(deckHasCards,function* (r){if(r.coin('stadium'))yield* searchHand(r,r.pokemon);}),
   'PAL/171': effect(r=>r.space(r.p)>0&&deckHasCards(r),function* (r){yield* searchBench(r,id=>r.basic(id)&&!r.cards[id].ruleBox,1);}),
 
@@ -813,6 +847,10 @@ function* trinityCharge(r){
 }
 function* dive(r,a,t,n){r.deal(a,t,n);if(r.state.stadium){const pick=yield* r.choose(r.p,'entryAbility',[{kind:'confirm'}],{optional:true});if(pick){const s=r.state.stadium;r.state.players[s.owner].discard.push(s.id);r.state.stadium=null;}}}
 export const attacks = {
+  'PGO/55':[function* (r,a,t,n){r.deal(a,t,n);r.inflict(a,'asleep');}],
+  'ASR/50':[function* (r,a,t,n){r.deal(a,t,n);yield* revealHandChoice(r,id=>['Item','Tool','Supporter','Stadium'].includes(r.cards[id].kind),1);},function* (r,a,t,n){r.deal(a,t,n);for(let i=0;i<2&&a.energy.length;i++){const pick=yield* r.choose(r.p,'discardAttached',a.energy.map((card,index)=>({kind:'card',card,index,zone:'attached'})));r.discardAttached(a,[r.remove(a.energy,pick.index)]);}r.inflict(t,'paralyzed');}],
+  'PAL/40':[function* (r){const milled=r.takeDeckCards(r.q,2);yield* r.reveal(r.q,milled,{label:'mill',destinations:milled.map(()=> 'discard')});r.q.discard.push(...milled);},function* (r,a,t,n){r.deal(a,t,n);let targets=r.benched(r.p);for(let i=0;i<3&&targets.length;i++){const pick=yield* r.pickUnits(r.p,'accelerate',targets,true);if(!pick)break;targets=targets.filter(u=>u!==pick.target);const e=yield* r.pickCards(r.p,'searchEnergyAttach','deck',id=>r.basicEnergy(id)&&r.cards[id].type==='Fire',true);if(e)r.attach(pick.target,r.takeDeckCard(r.p,e.index),'deck');}r.shuffle(r.p.deck);}],
+  'PAL/97':[function* (r,a,t){r.placeCounters(t,70);}],
   'ASR/62':[function* (r,a,t,n){r.deal(a,t,n);if(r.benched(r.p).length&&a.energy.length){const {target}=yield* r.pickUnits(r.p,'accelerate',r.benched(r.p));const pick=yield* r.choose(r.p,'transferAttached',a.energy.map((card,index)=>({kind:'card',card,index,zone:'attached'})));r.attach(target,r.remove(a.energy,pick.index),'field');}}],
   'PAF/12':[function* (r,a,t){r.inflict(t,'burn');},function* (r,a,t,n){const pick=yield* r.choose(r.p,'discardAttached',a.energy.flatMap((card,index)=>r.providesEnergy(a,card,'F')?[{kind:'card',card,index,zone:'attached'}]:[]),{optional:true});if(pick){r.discardAttached(a,[r.remove(a.energy,pick.index)]);n+=120;}r.deal(a,t,n);}],
   'EVS/120':[function* (r,a,t){r.deal(a,t,50*r.field(r.q).filter(u=>r.cardOf(u).ability).length);},function* (r,a,t,n){r.deal(a,t,n+(vPokemon(r.cardOf(t).name)?80:0));}],
