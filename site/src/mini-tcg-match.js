@@ -18,6 +18,7 @@ export const fullName = id => cards[id]?.rule ?? cards[id]?.species;
 export const cardOf = unit => cards[unit.stack.at(-1)];
 const pokemonV=unit=>/ V(?:MAX|STAR)?$/.test(cardOf(unit).name);
 export function historicalAbilityDisabled(state,unit) {
+  if(unit.cologneTurn===state.turn)return true;
   if(state.stadium?.id==='CRE/148'&&cardOf(unit).ruleBox)return true;
   if(cardOf(unit).stage===0&&cardOf(unit).prizeValue===2&&cardOf(unit).name.endsWith(' V')){
     return state.players.some(p=>field(p).some(u=>u.stack.at(-1)==='PAL/89'&&(p.index===unit.owner||!unit.energy.includes('FST/244'))));
@@ -74,7 +75,7 @@ export function attackDamage(state, attacker, target, base, { ignoreWeakness = f
     // Double Turbo Energy reduces damage to benched Pokémon as well.
     result.bonus=-20*attacker.energy.filter(id=>id==='BRS/151').length;
     result.total=Math.max(0,base+result.bonus);
-    if (cardOf(target).tera || (!ignoreTargetEffects && attacker.owner !== target.owner && !cardOf(target).ruleBox && [state.players[target.owner]?.active,...(state.players[target.owner]?.bench??[])].some(u => u?.stack.at(-1) === 'DRI/10'))) result.total = 0;
+    if (cardOf(target).tera || (!ignoreTargetEffects && target.stack.at(-1)==='CRZ/111' && !historicalAbilityDisabled(state,target)) || (!ignoreTargetEffects && attacker.owner !== target.owner && !cardOf(target).ruleBox && [state.players[target.owner]?.active,...(state.players[target.owner]?.bench??[])].some(u => u?.stack.at(-1) === 'DRI/10'))) result.total = 0;
     return result;
   }
 
@@ -203,7 +204,7 @@ function canNormallyEvolve(state, player, unit, id) {
 }
 
 function canUseCandy(state, player, unit, id) {
-  return basic(unit.stack.at(-1)) && MINI_STAGE_TWO_BASICS.get(cards[id].species) === cardOf(unit).species && oldEnough(state, player, unit);
+  return basic(unit.stack.at(-1)) && (id==='PAL/60'?'Frigibax':MINI_STAGE_TWO_BASICS.get(cards[id].species)) === cardOf(unit).species && oldEnough(state, player, unit);
 }
 
 function evolutionLocked(state, player, unit) {
@@ -502,7 +503,7 @@ function legalActions(r) {
     const id = target.stack.at(-1);
     const ability = abilities[id];
     if(target.tool==='SIT/156'&&pokemonV(target)&&!p.vstarUsed&&p.deck.length)actions.push({kind:'ability',card:'SIT/156',target});
-    if (!(state.stadium?.id === 'DRI/180' && cardOf(target).type === 'Colorless') && !historicalAbilityDisabled(state,target) && ability && !ability.onPlay && target.usedTurn !== state.turn && ability.legal(r, target)) actions.push({ kind: 'ability', card: id, target });
+    if (!(state.stadium?.id === 'DRI/180' && cardOf(target).type === 'Colorless') && !historicalAbilityDisabled(state,target) && ability && !ability.onPlay && (ability.repeatable || target.usedTurn !== state.turn) && ability.legal(r, target)) actions.push({ kind: 'ability', card: id, target });
   }
   const stadium = stadiums[state.stadium?.id];
   if (stadium && !state.usedStadium.has(state.stadium.id) && stadium.legal(r)) actions.push({ kind: 'useStadium', card: state.stadium.id });
@@ -596,7 +597,7 @@ function* apply(r, action) {
       if(!r.skipTrainerDiscard)p.discard.push(card);
       break;
     case 'ability':
-      if(card!=='SIT/156')target.usedTurn = state.turn;
+      if(card!=='SIT/156'&&!abilities[card].repeatable)target.usedTurn = state.turn;
       yield* abilities[card].run(r, target);
       break;
     case 'useStadium':

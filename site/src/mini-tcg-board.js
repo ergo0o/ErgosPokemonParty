@@ -504,7 +504,7 @@ function inspectStadium(id, choices) {
   const area = miniStadiumEffectArea(id);
   const controls = area && choices.length ? cardHit(area, 'Stadioneffekt einsetzen',
     'data-mini-choice="' + choices[0][1] + '"', 'stadium') : '';
-  const fallback = area && id!=='OBF/196' ? '' : choices.map(([a,i])=>button(i,'Stadioneffekt einsetzen')).join('');
+  const fallback = area && !['OBF/196','PGO/68'].includes(id) ? '' : choices.map(([a,i])=>button(i,'Stadioneffekt einsetzen')).join('');
   const dialog = showCardDetails('<div class="miniPreviewImage miniStadiumInspect">' + image(id, 'miniInspectCard') + controls + '</div>', fallback);
   dialog.querySelector('.miniCardHit')?.focus();
 }

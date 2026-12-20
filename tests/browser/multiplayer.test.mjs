@@ -143,7 +143,7 @@ if(!process.env.PARTY_MODE||process.env.PARTY_MODE==='catch')test('historical lo
  await page.locator('#partyFormat').selectOption('BST-PAF');
  await page.locator('[data-nav=historicalSetup]').click();
  const form=page.locator('.miniPlaySetup');await form.waitFor();
- assert.deepEqual(await form.locator('[name=own] option').evaluateAll(o=>o.map(x=>x.value)),['random','mew-fusion-strike','giratina-lost-zone','mew-dte']);
+ assert.deepEqual(await form.locator('[name=own] option').evaluateAll(o=>o.map(x=>x.value)),['random','mew-fusion-strike','giratina-lost-zone','chien-pao-baxcalibur','mew-dte']);
  await form.locator('[name=own]').selectOption('giratina-lost-zone');
  await form.locator('[name=opponent]').selectOption('mew-fusion-strike');
  await form.locator('[name=difficulty]').selectOption('pro');

@@ -34,9 +34,9 @@ test('Giratina training AI completes 40 full seeded games with conserved cards a
  }
  assert.ok(tally.knockout>=10);
 });
-function prepared({active='LOR/130',hand=[],bench=['LOR/79'],energy=[],lost=0,stadium=null}={}){
+function prepared({active='LOR/130',hand=[],bench=['LOR/79'],energy=[],lost=0,stadium=null,discard=[]}={}){
  const scenario={turn:4,stadium:stadium?{id:stadium,owner:1}:null,players:[
- {active:{stack:[active],energy},bench:bench.map(c=>({stack:[c]})),hand,deck:['SVE/1','SVE/5','SVE/3','LOR/79','LOR/131','SVI/194','PAL/172','LOR/155'],prizes:Array(6).fill('SVE/1'),lostZone:Array(lost).fill('SVE/3')},
+ {active:{stack:[active],energy},bench:bench.map(c=>({stack:[c]})),hand,discard,deck:['SVE/1','SVE/5','SVE/3','LOR/79','LOR/131','SVI/194','PAL/172','LOR/155'],prizes:Array(6).fill('SVE/1'),lostZone:Array(lost).fill('SVE/3')},
  {active:{stack:['LOR/130']},bench:[{stack:['LOR/79']}],hand:[],deck:Array(8).fill('SVE/5'),prizes:Array(6).fill('SVE/5')}]};
  return createMiniTcgMatch(['dragapult-hammers','dragapult-hammers'],{format:'standard',tutorialScenario:scenario,random:seeded(2)});
 }
@@ -139,4 +139,50 @@ test('Box of Disaster retaliates only when a full-HP Pokémon V is knocked out b
  while(m.decision&&m.decision.prompt==='discardAttached')m.dispatch(0);
  drain(m);
  assert.equal(p.active.damage,80);
+});
+
+test('Chien-Pao: 80 complete games across the four released decks conserve all cards',()=>{
+ const id='chien-pao-baxcalibur',list=HISTORICAL_TRAINING_DECKS.find(d=>d.id===id);
+ assert.deepEqual(list.cards,Object.fromEntries(HISTORICAL_LISTS.find(d=>d.id===id).cards.map(c=>[c.cardId,c.count])));
+ let knockouts=0,energyAttacks=0;
+ for(const foe of HISTORICAL_TRAINING_DECKS)for(let i=0;i<20;i++){
+  const m=createMiniTcgMatch([id,foe.id],{format:'standard',historical:true,random:seeded(i+1),first:i%2});let n=0;
+  while(m.decision&&n++<1500){const d=m.decision,j=chooseMiniTcgAction(m.state,d,'pro');if(d.options[j]?.card==='PAL/61'&&d.options[j]?.kind==='attack')energyAttacks++;m.dispatch(j);}
+  assert.ok(m.state.result,'unfinished '+foe.id+' '+i);
+  knockouts+=Number(m.state.result.reason==='knockout');
+  for(const p of m.state.players)assert.deepEqual(counts(owned(m.state,p)),HISTORICAL_TRAINING_DECKS.find(d=>d.id===p.deckId).cards);
+ }
+ assert.ok(knockouts>=20);assert.ok(energyAttacks>=40);
+});
+test('Super Cold repeatedly attaches Water without consuming the manual attachment',()=>{
+ const m=prepared({active:'PAL/61',bench:['PAL/60'],hand:['SVE/3','SVE/3','SVE/5']});const p=m.state.players[0];
+ for(let i=0;i<2;i++){select(m,a=>a.kind==='ability'&&a.card==='PAL/60');if(m.decision.prompt==='searchEnergyAttach')select(m,a=>a.card==='SVE/3');select(m,a=>a.target===p.active);}
+ assert.deepEqual(p.active.energy,['SVE/3','SVE/3']);assert.equal(m.state.attached,false);
+ assert.ok(!m.decision.options.some(a=>a.kind==='ability'&&a.card==='PAL/60'));
+ select(m,a=>a.kind==='attach'&&a.card==='SVE/5'&&a.target===p.active);assert.equal(m.state.attached,true);
+});
+test('Hail Blade can discard Water from multiple Pokémon for 60 damage each',()=>{
+ const m=prepared({active:'PAL/61',energy:['SVE/3','SVE/3'],bench:['PAL/60']});const [p,q]=m.state.players;p.bench[0].energy.push('SVE/3');
+ select(m,a=>a.kind==='attack');select(m,a=>a.target===p.bench[0]);select(m,a=>a.target===p.active);
+ if(m.decision.prompt==='discardAttached')m.dispatch(0);
+ select(m,a=>a.kind==='pass');assert.equal(q.active.damage,120);assert.equal(p.discard.filter(x=>x==='SVE/3').length,2);
+});
+test('Superior Energy Retrieval cannot recover energy discarded to pay its own cost',()=>{
+ const m=prepared({hand:['PAL/189','SVE/3','SVE/5'],discard:['SVE/1','SVE/1']});const p=m.state.players[0],prior=p.hand.filter(x=>x==='SVE/1').length;
+ select(m,a=>a.kind==='play'&&a.card==='PAL/189');
+ while(m.decision?.prompt==='discard')m.dispatch(0);
+ while(m.decision?.prompt==='recover'){assert.ok(m.decision.options.every(a=>a.kind==='pass'||a.card==='SVE/1'));m.dispatch(0);}
+ assert.equal(p.hand.filter(x=>x==='SVE/1').length,prior+2);assert.ok(p.discard.includes('SVE/3'));assert.ok(p.discard.includes('SVE/5'));
+});
+test('Cross Switcher consumes exactly two copies and switches both active Pokémon',()=>{
+ const m=prepared({hand:['FST/230','FST/230']});const [p,q]=m.state.players,old=p.active,op=q.active;
+ select(m,a=>a.kind==='play'&&a.card==='FST/230');
+ drain(m);assert.notEqual(p.active,old);assert.notEqual(q.active,op);assert.equal(p.discard.filter(x=>x==='FST/230').length,2);
+ const n=prepared({hand:['FST/230']});assert.ok(!n.decision.options.some(a=>a.kind==='play'&&a.card==='FST/230'));
+});
+test('PokéStop moves only items to hand and discards all other revealed cards',()=>{
+ const m=prepared({stadium:'PGO/68'});const p=m.state.players[0];p.deck.splice(0,3,'SVI/191','SVE/3','PAL/61');
+ select(m,a=>a.kind==='useStadium');drain(m);
+ assert.ok(p.hand.includes('SVI/191'));assert.ok(p.discard.includes('SVE/3'));assert.ok(p.discard.includes('PAL/61'));
+ assert.ok(!m.decision.options.some(a=>a.kind==='useStadium'));
 });

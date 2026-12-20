@@ -3,9 +3,9 @@ import { HISTORICAL_LISTS, validateHistoricalList } from './bst-par-decks.js';
 import { HISTORICAL_ENGINE_CARDS } from './bst-paf-engine-cards.js';
 import { MINI_DECK_CARDS } from './mini-tcg-catalog.js';
 const cards={...MINI_DECK_CARDS,...HISTORICAL_ENGINE_CARDS};
-const released=new Set(['giratina-lost-zone','mew-dte','mew-fusion-strike']);
+const released=new Set(['giratina-lost-zone','mew-dte','mew-fusion-strike','chien-pao-baxcalibur']);
 export const HISTORICAL_TRAINING_DECKS=Object.freeze(HISTORICAL_LISTS.filter(d=>released.has(d.id)).map(d=>{
   if(!validateHistoricalList(d)||d.cards.some(c=>!cards[c.cardId]))throw Error('Incomplete historical deck: '+d.id);
-  return Object.freeze({id:d.id,name:d.name,preview:d.cards.find(c=>['LOR/131','FST/114'].includes(c.cardId))?.cardId??d.cards[0].cardId,cards:Object.freeze(Object.fromEntries(d.cards.map(c=>[c.cardId,c.count])))});
+  return Object.freeze({id:d.id,name:d.name,preview:d.cards.find(c=>['LOR/131','FST/114','PAL/61'].includes(c.cardId))?.cardId??d.cards[0].cardId,cards:Object.freeze(Object.fromEntries(d.cards.map(c=>[c.cardId,c.count])))});
 }));
 export const historicalTrainingAvailable=id=>HISTORICAL_TRAINING_DECKS.some(d=>d.id===id);

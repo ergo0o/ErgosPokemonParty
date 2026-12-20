@@ -77,6 +77,35 @@ const candyPairs = r => r.p.hand.flatMap((id, index) => r.cards[id].stage === 2
   : []);
 
 export const trainers = {
+  Irida: effect(deckHasCards,function* (r){
+    const found=[];
+    for(const filter of [id=>r.pokemon(id)&&r.cards[id].type==='Water',id=>r.cards[id].kind==='Item'])
+      yield* take(r,'deck','searchHand',filter,1,id=>found.push(id),{optional:true});
+    yield* finishSearch(r,found);
+  }),
+  'Earthen Vessel': effect(r=>r.p.hand.length>=2&&deckHasCards(r),function* (r){
+    yield* take(r,'hand','discard',any,1,id=>r.p.discard.push(id));
+    yield* searchHand(r,r.basicEnergy,2);
+  }),
+  'Superior Energy Retrieval': effect(r=>r.p.hand.length>=3&&r.p.discard.some(r.basicEnergy),function* (r){
+    const prior=r.p.discard.length;
+    yield* take(r,'hand','discard',any,2,id=>r.p.discard.push(id));
+    const found=[];
+    for(let i=0;i<4;i++){
+      const pick=yield* r.pickCards(r.p,'recover','discard',(id,index)=>index<prior-found.length&&r.basicEnergy(id),i>0&&!r.p.discard.slice(0,prior-found.length).some(r.basicEnergy));
+      if(!pick)break;
+      found.push(r.remove(r.p.discard,pick.index));
+    }
+    yield* r.reveal(r.p,found,{zone:'discard',destinations:found.map(()=> 'hand'),label:'recover'});
+    r.p.hand.push(...found);
+  }),
+  'Cross Switcher': effect(r=>r.p.hand.filter(id=>id==='FST/230').length>=2&&r.benched(r.q).length>0,function* (r){
+    r.p.discard.push(r.remove(r.p.hand,r.p.hand.indexOf('FST/230')));
+    const {target}=yield* r.pickUnits(r.p,'gust',r.benched(r.q));r.switch(r.q,target);
+    if(r.benched(r.p).length){const pick=yield* r.pickUnits(r.p,'switch',r.benched(r.p));r.switch(r.p,pick.target);}
+  }),
+  'Canceling Cologne': effect(r=>!!r.q.active,function* (r){r.q.active.cologneTurn=r.state.turn;}),
+
   'Hisuian Heavy Ball': effect(r=>r.p.prizes.length>0,function* (r){
     const pick=yield* r.pickLookedAtCards(r.p,'heavyBall',r.p.prizes,r.basic,{optional:true,showEmpty:true});
     if(pick){const id=r.p.prizes[pick.index];yield* r.reveal(r.p,[id],{zone:'prizes',destinations:['hand']});r.p.prizes[pick.index]='ASR/146';r.p.hand.push(id);r.skipTrainerDiscard=true;}
@@ -368,6 +397,12 @@ export const trainers = {
 };
 
 export const stadiums = {
+  'PGO/68': effect(deckHasCards,function* (r){
+    const shown=r.takeDeckCards(r.p,3);
+    yield* r.reveal(r.p,shown,{destinations:shown.map(id=>r.cards[id].kind==='Item'?'hand':'discard')});
+    for(const id of shown)r.p[r.cards[id].kind==='Item'?'hand':'discard'].push(id);
+  }),
+
   'OBF/196': search((r,id)=>r.cards[id].kind==='Tool'),
 
   'SFA/54': effect(r => r.p.hand.length > 0, function* (r) {
@@ -382,6 +417,13 @@ export const stadiums = {
 };
 
 export const abilities = {
+  'PAL/61': effect((r,u)=>r.p.active===u&&deckHasCards(r),function* (r){yield* searchHand(r,id=>r.basicEnergy(id)&&r.cards[id].type==='Water',2);}),
+  'PAL/60': {...effect(r=>r.p.hand.some(id=>r.basicEnergy(id)&&r.cards[id].type==='Water'),function* (r){
+    const pick=yield* r.pickCards(r.p,'searchEnergyAttach','hand',id=>r.basicEnergy(id)&&r.cards[id].type==='Water');
+    const {target}=yield* r.pickUnits(r.p,'accelerate',r.field(r.p),false,{energy:pick.card});
+    r.attach(target,r.remove(r.p.hand,pick.index),'hand');
+  }),repeatable:true},
+
   'SIT/156': effect(r=>!r.p.vstarUsed&&deckHasCards(r),function* (r){r.p.vstarUsed=true;yield* searchHand(r,any);}),
 
   'ASR/46': effect(r=>r.p.hand.some(r.energy)&&deckHasCards(r),function* (r){
@@ -560,6 +602,18 @@ const bugOut = function* (r, attacker, target) {
 };
 
 export const attacks = {
+  'CRZ/111':[coinDamage],
+  'PAL/61':[function* (r,a,t){
+    let count=0;
+    while(r.field(r.p).some(u=>u.energy.some(id=>r.providesEnergy(u,id,'W')))){
+      const from=yield* r.choose(r.p,'discardEnergyTarget',r.field(r.p).filter(u=>u.energy.some(id=>r.providesEnergy(u,id,'W'))).map(target=>({kind:'target',target})),{optional:true,context:{hail:true,count,attacker:a,target:t}});
+      if(!from)break;
+      const pick=yield* r.choose(r.p,'discardAttached',from.target.energy.flatMap((card,index)=>r.providesEnergy(from.target,card,'W')?[{kind:'card',card,index,zone:'attached'}]:[]),{context:{hail:true,from:from.target,count}});
+      r.discardAttached(from.target,[r.remove(from.target.energy,pick.index)]);count++;
+    }
+    r.deal(a,t,count*60);
+  }],
+
   'BRS/44':[function* (r,a){
     const {target}=yield* r.pickUnits(r.p,'snipe',r.field(r.q),false,{copyDamage:40*r.field(r.p).reduce((n,u)=>n+u.energy.filter(id=>id==='FST/244').length,0),attacker:a});
     r.deal(a,target,40*r.field(r.p).reduce((n,u)=>n+u.energy.filter(id=>id==='FST/244').length,0));

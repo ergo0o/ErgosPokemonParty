@@ -39,6 +39,7 @@ export function historicalDecisionScore(state,decision,a){
  const p=state.players[decision.player],q=state.players[1-decision.player],id=a.card,u=a.target,cid=top(u),prompt=decision.prompt;
  if(!state.historical)return null;
  if(['mew-dte','mew-fusion-strike'].includes(p.deckId))return mewScore(state,decision,a,p,q);
+ if(p.deckId==='chien-pao-baxcalibur')return waterScore(state,decision,a,p,q);
  if(p.deckId!=='giratina-lost-zone')return null;
  const act=best(state,p,q,p.active);
  if(prompt==='starter')return id==='LOR/79'?500:id==='LOR/130'?200:id==='LOR/50'?120:70;
@@ -181,5 +182,72 @@ function mewScore(state,d,a,p,q){
  if(prompt==='lostVacuum')return a.zone==='stadium'&&state.stadium?.id==='CRE/148'?500:a.target?.owner===q.index?300:0;
  if(prompt==='discard'||prompt==='lostZoneHand')return -priority(id);
  if(['searchHand','searchBench','recycle','recover','searchEnergyAttach','heavyBall'].includes(prompt))return kind==='pass'?-10:priority(id);
+ return null;
+}
+
+function waterScore(state,d,a,p,q){
+ const id=a.card,u=a.target,cid=top(u),k=a.kind,pr=d.prompt;
+ const fry=v=>['PAL/57','PAL/58'].includes(top(v)), bax=v=>top(v)==='PAL/60';
+ const water=id=>id==='SVE/3';
+ const f=field(p),fr=f.filter(fry).length,hasBax=f.some(bax),hasPao=f.some(v=>top(v)==='PAL/61');
+ const pool=f.reduce((n,v)=>n+v.energy.filter(water).length,0);
+ const priority=id=>id==='PAL/61'?(hasPao?65:190):['PAL/57','PAL/58'].includes(id)?(fr+Number(hasBax)<2?180:20):id==='PAL/60'?(fr&&!hasBax&&!p.hand.includes(id)?210:70):id==='CRZ/111'?(f.some(v=>['CRZ/111','BRS/121'].includes(top(v)))?25:130):id==='BRS/121'?120:id==='SVI/191'?(fr&&!hasBax?205:45):id==='SVI/196'?(fr&&!hasBax?160:55):water(id)?(p.hand.filter(water).length<3?150:60):id==='ASR/46'?100:id==='FST/225'?(p.turns===1?180:5):id==='PAL/189'?(p.discard.filter(water).length>=2?130:50):id==='ASR/147'?155:40;
+ const cost=v=>top(v)==='PAL/61'?'WW':top(v)==='PAL/60'||top(v)==='ASR/46'?'WWC':cardOf(v).attacks[0]?.cost??'C';
+ const dmg=v=>{
+  if(!v||!q.active||v.asleep||v.paralyzed||gap(state,v,cost(v)))return 0;
+  const raw=top(v)==='PAL/61'?pool*60:cardOf(v).attacks[0].damage|| (top(v)==='ASR/46'?90:0);
+  return damageAmount(state,v,q.active,raw);
+ };
+ const cur=dmg(p.active),hp=q.active?remainingHp(state,q.active):0;
+ if(pr==='starter')return id==='PAL/61'?300:id==='ASR/46'?120:60;
+ if(pr==='openingBench')return k==='pass'?45:priority(id);
+ if(pr==='action'){
+  if(k==='end')return 0;
+  if(k==='ability'){
+   if(id==='PAL/61')return p.hand.filter(water).length<6?1400:-20;
+   if(id==='PAL/60')return 1100;
+   if(id==='ASR/46')return p.deck.length>3&&p.hand.filter(water).length>1?900:-20;
+   if(id==='BRS/121')return p.deck.length>4?1250:-20;
+  }
+  if(k==='bench')return priority(id)>=100?1100+priority(id):-10;
+  if(k==='evolve')return 1700;
+  if(k==='attach'){
+   const gain=gap(state,u,cost(u))-gap(state,{...u,energy:[...u.energy,id]},cost(u));
+   return gain>0?800+(cid==='PAL/61'?150:0)+(u===p.active?100:0):-10;
+  }
+  if(k==='attack'){
+   const value=dmg(p.active);
+   return value>=hp?10000:200+value;
+  }
+  if(k==='retreat')return dmg(u)>cur+50?600+dmg(u):cid==='PAL/61'&&p.active!==u&&!hasBax?100:-20;
+  if(k==='stadium')return 200;
+  if(k==='useStadium')return p.deck.length>7&&p.hand.length<7?700:-20;
+  if(k==='play'){
+   if(id==='SVI/191')return 1800;
+   if(id==='FST/225'||id==='SVI/181')return fr+Number(hasBax)<2||!hasPao?1500:-10;
+   if(id==='ASR/147')return !hasBax||!hasPao?1350:850;
+   if(id==='SVI/196')return !hasBax&&fr&&!p.hand.includes('PAL/60')||!hasPao?1450:450;
+   if(id==='PAR/163')return p.hand.filter(water).length<2?950:-20;
+   if(id==='PAL/189')return p.discard.filter(water).length>=3?1250:p.discard.filter(water).length&&p.hand.filter(water).length===0?850:-20;
+   if(id==='PAL/188')return p.deck.length<10||p.discard.filter(water).length>=4?1000:-20;
+   if(id==='PAL/185')return p.hand.length<4&&p.deck.length>5?950:-20;
+   if(id==='FST/230')return cur>=120&&benched(q).some(v=>remainingHp(state,v)<=cur&&(cardOf(v).prizeValue??1)>1)&&cur<hp?850:-20;
+   if(id==='ASR/146')return !hasBax||!hasPao?1000:-10;
+   if(id==='ASR/136')return -10;
+  }
+ }
+ if(pr==='discardEnergyTarget'&&d.context?.hail){
+  const {count,attacker,target}=d.context;
+  const enough=damageAmount(state,attacker,target,count*60)>=remainingHp(state,target);
+  return k==='pass'?(enough?2000:-20):enough?-10:100+(u===p.active?-20:0);
+ }
+ if(pr==='accelerate'){
+  const gain=gap(state,u,cost(u))-gap(state,{...u,energy:[...u.energy,'SVE/3']},cost(u));
+  return 20+gain*250+(cid==='PAL/61'?80:0)+(u===p.active?60:0)-u.energy.length;
+ }
+ if(['switch','promote','forcedSwitch'].includes(pr))return dmg(u)+(cid==='PAL/61'?120:0);
+ if(pr==='discard')return -priority(id);
+ if(pr==='gust')return 300-remainingHp(state,u)+(cardOf(u).prizeValue??1)*80;
+ if(['searchHand','searchBench','recycle','recover','heavyBall','searchEnergyAttach'].includes(pr))return k==='pass'?0:priority(id);
  return null;
 }
