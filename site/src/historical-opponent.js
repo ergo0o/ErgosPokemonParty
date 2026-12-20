@@ -39,6 +39,7 @@ export function historicalDecisionScore(state,decision,a){
  const p=state.players[decision.player],q=state.players[1-decision.player],id=a.card,u=a.target,cid=top(u),prompt=decision.prompt;
  if(!state.historical)return null;
  if(['mew-dte','mew-fusion-strike'].includes(p.deckId))return mewScore(state,decision,a,p,q);
+ if(p.deckId==='gardevoir')return psychicScore(state,decision,a,p,q);
  if(p.deckId==='roaring-moon')return darkScore(state,decision,a,p,q);
  if(p.deckId==='miraidon-flaaffy')return lightningScore(state,decision,a,p,q);
  if(p.deckId==='charizard-pidgeot')return fireScore(state,decision,a,p,q);
@@ -432,5 +433,63 @@ function darkScore(state,d,a,p,q){
  if(pr==='gust')return 400-remainingHp(state,u)+(cardOf(u).prizeValue??1)*70;
  if(pr==='discard')return dark(id)&&p.discard.filter(dark).length<2?160:-priority(id);
  if(['searchHand','searchBench','recover','recycle','searchEnergyAttach','recoverEnergy'].includes(pr))return k==='pass'?0:priority(id);
+ return null;
+}
+
+function psychicScore(state,d,a,p,q){
+ const id=a.card,u=a.target,cid=top(u),k=a.kind,pr=d.prompt,f=field(p),psy=x=>x==='SVE/5';
+ const ralts=f.filter(v=>top(v)==='ASR/60').length,kirlia=f.filter(v=>['SIT/68','CRE/60'].includes(top(v))).length,hasEx=f.some(v=>top(v)==='SVI/86'),hasG=f.some(v=>top(v)==='CRE/61');
+ const prio=id=>id==='ASR/60'?(ralts+kirlia<3?190:35):id==='SIT/68'?(ralts?200:50):id==='CRE/60'?(ralts&&kirlia<2?170:45):id==='SVI/86'?(kirlia&&!hasEx?220:60):id==='CRE/61'?(kirlia&&!hasG?190:55):id==='CEL/16'?(f.some(v=>top(v)===id)?30:130):id==='PAR/86'?(hasEx?145:45):id==='ASR/46'?(f.some(v=>top(v)===id)?20:140):id==='SVI/191'?(ralts&&!hasEx?195:50):id==='SVI/196'||id==='BST/129'||id==='CRE/140'?145:id==='SVE/5'?(p.hand.filter(psy).length<2?130:60):id==='PAL/192'?120:45;
+ const cost=v=>['SVI/86','LOR/74'].includes(top(v))?'PPC':['CRE/61','CEL/16'].includes(top(v))?'CCC':top(v)==='PAR/86'?'PC':cardOf(v).attacks[0]?.cost??'C';
+ const raw=(v,at)=>['CRE/61','CEL/16'].includes(top(v))?60+30*v.energy.reduce((n,e)=>n+(e==='PAL/192'&&p.prizes.length>q.prizes.length?3:Number(psy(e))),0):at.name==='Roaring Scream'?v.damage*2:at.name==='Moonglow Reverse'?f.reduce((n,x)=>n+Math.min(20,x.damage),0):at.damage;
+ const dmg=v=>!v||!q.active||v.asleep||v.paralyzed?0:Math.max(0,...cardOf(v).attacks.map((at,i)=>gap(state,v,at.cost)||miniAttackLocked(v,i,state.turn)?0:damageAmount(state,v,q.active,raw(v,at))));
+ const cur=dmg(p.active),hp=q.active?remainingHp(state,q.active):0;
+ const benefit=v=>{
+  if(!v||cardOf(v).type!=='Psychic'||remainingHp(state,v)<=20)return -100;
+  const before=gap(state,v,cost(v)),after=gap(state,{...v,energy:[...v.energy,'SVE/5']},cost(v));
+  if(['SVI/86','CRE/61','CEL/16','PAR/86','LOR/74'].includes(top(v))){
+   if(before>after)return 250+(v===p.active?120:0);
+   if(['CRE/61','CEL/16','PAR/86'].includes(top(v))&&v===p.active&&cur<hp)return 180;
+  }
+  return -20;
+ };
+ if(pr==='starter')return id==='ASR/60'?240:id==='CEL/16'?220:id==='LOR/74'?110:60;
+ if(pr==='openingBench')return k==='pass'?60:prio(id);
+ if(pr==='action'){
+  if(k==='end')return 0;
+  if(k==='ability'){
+   if(id==='SIT/68'||id==='CRE/61')return p.deck.length>3?1700:-20;
+   if(id==='SVI/86')return f.some(v=>benefit(v)>0)?1500:-20;
+   if(id==='ASR/46')return p.deck.length>3&&p.hand.some(psy)?1350:-20;
+   if(id==='CEL/16')return p.deck.length>4&&cur<60&&!hasEx?100:-20;
+  }
+  if(k==='evolve')return id==='SVI/86'?2100:id==='CRE/61'?1900:1800;
+  if(k==='bench')return prio(id)>100?1100+prio(id):-20;
+  if(k==='attach'){const gain=gap(state,u,cost(u))-gap(state,{...u,energy:[...u.energy,id]},cost(u));return gain>0?750+100*gain+(u===p.active?90:0)+(cid==='CRE/61'||cid==='CEL/16'?50:0):-20;}
+  if(k==='attack'){
+   if(a.attack.name==='Mirage Step'&&kirlia<3)return 650;
+   const damage=damageAmount(state,p.active,q.active,raw(p.active,a.attack));
+   return damage>=hp?10000:damage>0?200+damage:20;
+  }
+  if(k==='retreat')return dmg(u)>cur+40?650+dmg(u):-20;
+  if(k==='stadium')return state.stadium?.id==='CRE/148'||id==='PAL/171'&&ralts+kirlia<3?1000:150;
+  if(k==='useStadium')return ralts+kirlia<3?1200:-20;
+  if(k==='play'){
+   if(id==='SVI/191')return 2000;
+   if(['SVI/181','BST/129','CRE/140'].includes(id))return ralts+kirlia<3?1500:700;
+   if(id==='SVI/196')return !hasEx||!hasG?1450:450;
+   if(id==='SIT/167'||id==='CRE/130')return p.deck.length>5&&(state.stadium?.id==='CRE/148'||p.hand.length<5||benched(q).length>3)?1050:-20;
+   if(id==='PAL/185')return p.hand.length<4&&p.deck.length>5?1100:-20;
+   if(id==='PAL/188')return p.deck.length<10||p.discard.filter(psy).length>=5&&!hasEx?1000:-20;
+   if(['PAL/172','PAR/160'].includes(id))return cur>=110&&hp>cur&&benched(q).some(v=>remainingHp(state,v)<=cur)?900:-20;
+   if(id==='PAR/171')return f.some(v=>cardOf(v).prizeValue===2&&v.damage>=150&&v!==p.active)?800:-20;
+  }
+ }
+ if(pr==='accelerate')return !u?-10:benefit(u)+(u===p.active?25:0);
+ if(['switch','promote','forcedSwitch'].includes(pr))return dmg(u)+(cid==='CRE/60'&&kirlia<2?90:0);
+ if(pr==='gust'||pr==='snipe'||pr==='spreadCounter')return 500-remainingHp(state,u)+(cardOf(u).prizeValue??1)*80;
+ if(pr==='returnUnit')return k==='pass'?0:u?u.damage:-10;
+ if(pr==='discard')return psy(id)&&p.discard.filter(psy).length<5?160:-prio(id);
+ if(['searchHand','searchBench','recover','recycle','searchEnergyAttach','recoverEnergy'].includes(pr))return k==='pass'?0:prio(id);
  return null;
 }

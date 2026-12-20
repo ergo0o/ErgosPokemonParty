@@ -34,6 +34,7 @@ export function energyUnits(unit, cardId, state) {
       field(state.players[unit.owner]).some(u => u.stack.at(-1) === 'MEG/10')) return 'GG';
   switch (cardId) {
     case 'BRS/151': return 'CC';
+    case 'PAL/192': return state&&cardOf(unit).stage>0&&!cardOf(unit).ruleBox&&state.players[unit.owner].prizes.length>state.players[1-unit.owner].prizes.length?'***':'C';
     case 'FST/244': return cardOf(unit).fusionStrike ? '*' : '';
     case 'WHT/86': return cardOf(unit).stage ? 'CCC' : 'C';
     case 'POR/88': return 'P';
@@ -208,7 +209,7 @@ function canNormallyEvolve(state, player, unit, id) {
 }
 
 function canUseCandy(state, player, unit, id) {
-  return basic(unit.stack.at(-1)) && (id==='OBF/125'?'Charmander':id==='OBF/164'?'Pidgey':id==='PAL/60'?'Frigibax':MINI_STAGE_TWO_BASICS.get(cards[id].species)) === cardOf(unit).species && oldEnough(state, player, unit);
+  return basic(unit.stack.at(-1)) && (['SVI/86','CRE/61'].includes(id)?'Ralts':id==='OBF/125'?'Charmander':id==='OBF/164'?'Pidgey':id==='PAL/60'?'Frigibax':MINI_STAGE_TWO_BASICS.get(cards[id].species)) === cardOf(unit).species && oldEnough(state, player, unit);
 }
 
 function evolutionLocked(state, player, unit) {
@@ -282,7 +283,7 @@ function rulesFor(state) {
   const p = state.players[state.current];
   const q = state.players[1 - state.current];
   const r = {
-    state, p, q, cards, blocked:target=>blocksAttackEffect(state,target,p.index), field, benched, pokemon, basic, energy, basicEnergy, fullName, cardOf, source: null,
+    state, p, q, cards, blocked:target=>blocksAttackEffect(state,target,p.index), field, benched, pokemon, basic, energy, basicEnergy, fullName, cardOf, remainingHp:u=>remainingHp(state,u),clearConditions:clearMiniConditions, source: null,
     space: player => openBenchSlots(player).length, shuffle: items => shuffle(state, items),
     shuffleHand: player => shuffleHandIntoDeck(state, player),
     discardHand(player) {

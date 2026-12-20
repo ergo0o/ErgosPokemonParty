@@ -77,6 +77,16 @@ const candyPairs = r => r.p.hand.flatMap((id, index) => r.cards[id].stage === 2
   : []);
 
 export const trainers = {
+  Worker: effect(r=>deckHasCards(r)||r.state.stadium,function* (r){
+    r.draw(r.p,3);if(r.state.stadium){const s=r.state.stadium;r.state.players[s.owner].discard.push(s.id);r.state.stadium=null;}
+  }),
+  Avery: effect(deckHasCards,function* (r){r.draw(r.p,3);while(r.benched(r.q).length>3){const {target}=yield* r.pickUnits(r.q,'benchReduction',r.benched(r.q));r.returnUnit(r.q,target,'discard');}}),
+  "Professor Turo's Scenario": effect(r=>r.field(r.p).length>1,function* (r){
+    const {target}=yield* r.pickUnits(r.p,'returnUnit',r.field(r.p));
+    r.discardAttached(target,target.energy.splice(0));if(target.tool){r.p.discard.push(target.tool);target.tool=null;}r.returnUnit(r.p,target,'hand');
+  }),
+  'Fog Crystal': search((r,id)=>r.cards[id].type==='Psychic'&&(r.energy(id)||r.basic(id))),
+
   "Professor Sada's Vitality": effect(r=>r.field(r.p).some(u=>r.cardOf(u).ancient)&&r.p.discard.some(r.basicEnergy),function* (r){
     let targets=r.field(r.p).filter(u=>r.cardOf(u).ancient),attached=0;
     for(let i=0;i<2&&targets.length&&r.p.discard.some(r.basicEnergy);i++){
@@ -457,6 +467,27 @@ export const stadiums = {
 };
 
 export const abilities = {
+  'SIT/68': effect(r=>r.p.hand.length>0&&deckHasCards(r),function* (r){yield* take(r,'hand','discard',any,1,id=>r.p.discard.push(id));r.draw(r.p,2);}),
+  'SVI/86': {...effect(r=>r.p.discard.some(id=>r.basicEnergy(id)&&r.cards[id].type==='Psychic')&&r.field(r.p).some(u=>r.cardOf(u).type==='Psychic'&&r.remainingHp(u)>20),function* (r){
+    const {target}=yield* r.pickUnits(r.p,'accelerate',r.field(r.p).filter(u=>r.cardOf(u).type==='Psychic'&&r.remainingHp(u)>20),false,{psychicEmbrace:true});
+    const pick=yield* r.pickCards(r.p,'recoverEnergy','discard',id=>r.basicEnergy(id)&&r.cards[id].type==='Psychic');
+    r.attach(target,r.remove(r.p.discard,pick.index),'discard');target.damage+=20;
+  }),repeatable:true},
+  'CRE/61': effect(deckHasCards,function* (r){
+    const shown=r.takeDeckCards(r.p,2);
+    while(shown.some(r.basicEnergy)){
+      const pick=yield* r.pickLookedAtCards(r.p,'searchEnergyAttach',shown,r.basicEnergy,{optional:true});
+      if(!pick)break;
+      const {target}=yield* r.pickUnits(r.p,'accelerate',r.field(r.p),false,{energy:pick.card});
+      r.attach(target,shown.splice(pick.index,1)[0],'deck');
+    }r.p.hand.push(...shown);
+  }),
+  'CEL/16': effect(deckHasCards,function* (r){
+    const pick=yield* r.pickCards(r.p,'searchEnergyAttach','deck',id=>r.energy(id)&&r.cards[id].type==='Psychic',true);
+    if(pick){const {target}=yield* r.pickUnits(r.p,'accelerate',r.field(r.p),false,{energy:pick.card});r.attach(target,r.takeDeckCard(r.p,pick.index),'deck');}
+    r.shuffle(r.p.deck);r.state.abilityEndsTurn=true;
+  }),
+
   'CRE/97': effect((r,u)=>r.p.direflameTurn!==r.state.turn&&r.p.discard.some(id=>r.cards[id].type==='Darkness'&&r.energy(id)),function* (r,u){
     const pick=yield* r.pickCards(r.p,'recoverEnergy','discard',id=>r.cards[id].type==='Darkness'&&r.energy(id));r.attach(u,r.remove(r.p.discard,pick.index),'discard');r.p.direflameTurn=r.state.turn;
   }),
@@ -672,6 +703,14 @@ const bugOut = function* (r, attacker, target) {
 };
 
 export const attacks = {
+  'ASR/60':[function* (r,a,t,n){r.deal(a,t,n);if(r.benched(r.p).length){const {target}=yield* r.pickUnits(r.p,'switch',r.benched(r.p));r.switch(r.p,target);}}],
+  'CRE/60':[function* (r){yield* searchBench(r,id=>r.pokemon(id)&&r.cards[id].species==='Kirlia',3);}],
+  'SVI/86':[function* (r,a,t,n){r.deal(a,t,n);r.clearConditions(a);}],
+  'CRE/61':[function* (r,a,t,n){r.deal(a,t,n+30*r.energyCount(a,'P'));}],
+  'CEL/16':[function* (r,a,t,n){r.deal(a,t,n+30*r.energyCount(a,'P'));}],
+  'PAR/86':[null,function* (r,a){const {target}=yield* r.pickUnits(r.p,'snipe',r.field(r.q),false,{copyDamage:2*a.damage,attacker:a});r.deal(a,target,2*a.damage);}],
+  'LOR/74':[function* (r){const {target}=yield* r.pickUnits(r.p,'spreadCounter',r.field(r.q));const donors=r.field(r.p).filter(u=>u.damage>0);const points=donors.reduce((n,u)=>n+Math.min(u.damage,20),0);if(r.placeCounters(target,points))for(const u of donors)u.damage=Math.max(0,u.damage-20);}],
+
   'PAR/124':[function* (r,a,t){if(r.knockoutByEffect(t))a.damage+=200;},function* (r,a,t,n){
     if(r.state.stadium){const pick=yield* r.choose(r.p,'entryAbility',[{kind:'confirm'}],{optional:true});if(pick){const s=r.state.stadium;r.state.players[s.owner].discard.push(s.id);r.state.stadium=null;n+=120;}}
     r.deal(a,t,n);
