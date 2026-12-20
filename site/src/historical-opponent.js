@@ -1,13 +1,27 @@
-import {miniAttackLocked} from './mini-tcg-turn-effects.js';
-import {cardOf,field,benched,remainingHp,missingEnergy,damageAmount,basicEnergy,energy,historicalAbilityDisabled,retreatCost} from './mini-tcg-match.js';
+import {miniAttackLocked,hasMiniTurnEffect} from './mini-tcg-turn-effects.js';
+import {cardOf,field,benched,remainingHp,missingEnergy,damageAmount,basicEnergy,energy,historicalAbilityDisabled,retreatCost,energyUnits} from './mini-tcg-match.js';
 const top=u=>u?.stack.at(-1);
 const isTina=u=>['LOR/130','LOR/131'].includes(top(u));
 const gap=(state,u,cost)=>missingEnergy(u,cost,state);
 const lz=p=>p.lostZone.length;
 const lostCost=u=>isTina(u)?'GPC':({'LOR/70':'P','ASR/46':'WWC','CEL/3':'WWC','PR-SW/154':'WWL','PAR/124':'DDC','PAR/70':'LCCC','CRE/97':'DDC','EVS/6':'GC','LOR/137':'CCC','LOR/71':'C','CRZ/20':'RCCCC','LOR/118':'CCCC'}[top(u)]??'C');
 const lostAttacker=u=>isTina(u)||['LOR/70','ASR/46','CEL/3','PR-SW/154','PAR/124','PAR/70','CRE/97','EVS/6','CRZ/20','LOR/118'].includes(top(u));
+function gateFinishes(state,p,q,u,e){return u===p.active&&best(state,p,q,u)<10000&&best(state,p,q,{...u,energy:[...u.energy,e]})>=10000;}
+function lostEnergyGain(state,p,q,u,e){
+ if(!u||!lostAttacker(u))return 0;
+ const after={...u,energy:[...u.energy,e]};
+ const costs=[lostCost(u),...(top(u)==='LOR/131'&&lz(p)>=10&&!p.vstarUsed?['GP']:[])];
+ const gain=Math.max(0,...costs.map(c=>gap(state,u,c)-gap(state,after,c)));
+ if(!gain)return 0;
+ const current=best(state,p,q,u),next=best(state,p,q,after);
+ return gain*100+Math.min(600,Math.max(0,next-current))+(u===p.active?40:0);
+}
+function lostCounterProtected(state,q,u){
+ return (top(u)==='PAF/8'&&!historicalAbilityDisabled(state,u))||u.energy.includes('TEF/161')||hasMiniTurnEffect(u,'attackProtection',state.turn)
+   ||(u!==q.active&&field(q).some(v=>top(v)==='PAR/126'&&!historicalAbilityDisabled(state,v)));
+}
 function attackScore(state,p,q,u,attack,index){
- if(!u||!q.active||u.asleep||u.paralyzed)return 0;
+ if(!u||!q.active||u.asleep||u.paralyzed||miniAttackLocked(u,index,state.turn))return 0;
  const id=top(u);
  if(id==='LOR/70'&&lz(p)<10||id==='LOR/131'&&index===1&&(lz(p)<10||p.vstarUsed))return 0;
  if(!(id==='LOR/50'&&lz(p)>=4)&&gap(state,u,attack.cost))return 0;
@@ -19,8 +33,13 @@ function attackScore(state,p,q,u,attack,index){
  if(id==='LOR/137'&&state.stadium?.owner===p.index)damage+=80;
  if(id==='PAR/70'&&index===1&&damageAmount(state,u,q.active,damage)>=hp)return prizes+1>=p.prizes.length?10000:680+prizes*120;
  if(id==='LOR/130'&&index===0)return lz(p)<7&&p.deck.length>5?190:35;
- if(id==='LOR/131'&&index===1)return hp>280?480+prizes*120:hp>160?350+prizes*120:160;
- if(id==='LOR/70')return 230+field(q).filter(v=>remainingHp(state,v)<=120).length*55;
+ if(id==='LOR/131'&&index===1){
+  if(q.active.stack.at(-1)==='PAF/8'&&!historicalAbilityDisabled(state,q.active)||q.active.energy.includes('TEF/161'))return -20;
+  if(prizes>=p.prizes.length)return 10000;
+  const impact=damageAmount(state,u,q.active,280);
+  return impact<hp||gap(state,u,'GPC')?800+prizes*120:150;
+ }
+ if(id==='LOR/70'){const targets=field(q).filter(v=>!lostCounterProtected(state,q,v));return targets.length?230+targets.filter(v=>remainingHp(state,v)<=120).length*55:-20;}
  if(id==='ASR/46')return 150+field(q).filter(v=>remainingHp(state,v)<=90).length*95;
  damage=damageAmount(state,u,q.active,damage,id==='LOR/50'?{ignoreWeakness:true}:id==='LOR/130'?{ignoreTargetEffects:true}:{});
  return damage>=hp?(prizes>=p.prizes.length?10000:400+prizes*120):damage-(id==='LOR/131'?70:0);
@@ -103,7 +122,7 @@ export function historicalDecisionScore(state,decision,a){
    }
    if(id==='CRE/145')return p.discard.some(x=>['CRZ/20','LOR/70','LOR/50'].includes(x))||p.discard.filter(basicEnergy).length>=2?810:-20;
    if(id==='LOR/155')return p.deck.length>6?(lz(p)<10?1100:550):-10;
-   if(id==='LOR/163')return p.deck.some(basicEnergy)&&field(p).some(v=>lostAttacker(v)&&gap(state,v,lostCost(v)))?850:-10;
+   if(id==='LOR/163')return p.deck.filter(basicEnergy).some(e=>field(p).some(v=>lostEnergyGain(state,p,q,v,e)>0&&(p.deck.length>1||gateFinishes(state,p,q,v,e))))?850:-10;
    if(['FST/225','SVI/181'].includes(id))return field(p).length<4?1000:-15;
    if(['SVI/194','ASR/154','BST/125'].includes(id)){
     const flower=benched(p).some(v=>top(v)==='LOR/79'&&v.usedTurn!==state.turn);
@@ -125,21 +144,29 @@ export function historicalDecisionScore(state,decision,a){
   return damage>=hp&&hp>0?1000+(cardOf(u).prizeValue??1)*300:Math.min(damage,hp);
  }
  if(prompt==='spreadCounter'||prompt==='snipe'){
+  if(!u)return -1000;
+  if(prompt==='spreadCounter'&&top(p.active)==='LOR/70'&&lostCounterProtected(state,q,u))return -1000;
   const hp=remainingHp(state,u),damage=prompt==='snipe'?(decision.context?.copyDamage??90):10;return hp<=0?-100:(hp<=damage?600+(cardOf(u).prizeValue??1)*100:200-hp);
  }
  if(prompt==='accelerate'){
-  const cost=lostCost(u);
+  if(!u)return -10;
   const e=decision.context?.energy;
-  if(p.deckId.startsWith('lost-box-')&&!lostAttacker(u))return -100;
-  return (e?gap(state,u,cost)-gap(state,{...u,energy:[...u.energy,e]},cost):Math.min(1,gap(state,u,cost)))*200+(isTina(u)?80:0)+(u===p.active?15:0);
+  return e?lostEnergyGain(state,p,q,u,e):lostAttacker(u)?100*gap(state,u,lostCost(u)):-100;
  }
  if(prompt==='selfDamage')return remainingHp(state,u)>60?300+(u===p.active?-150:0):-500;
- if(prompt==='discardAttached')return a.target&&isTina(a.target)?-100:30;
+ if(prompt==='discardAttached'){
+  if(!u)return 0;
+  const after={...u,energy:u.energy.filter((_,i)=>i!==a.index)};
+  const loss=lostAttacker(u)?gap(state,after,lostCost(u))-gap(state,u,lostCost(u)):0;
+  const star=top(u)==='LOR/131'&&!p.vstarUsed&&lz(p)>=8?gap(state,after,'GP')-gap(state,u,'GP'):0;
+  return 100-loss*100-star*160-(u===p.active?50:0);
+ }
  if(prompt==='discard')return -cardPriority(p,id);
  if(['searchHand','searchBench','recover','recycle','pokegear'].includes(prompt))return a.kind==='pass'?-5:cardPriority(p,id);
  if(prompt==='searchEnergyAttach'){
-  if(a.kind==='pass')return -5;
-  return Math.max(...field(p).map(v=>{const cost=lostCost(v);return (gap(state,v,cost)-gap(state,{...v,energy:[...v.energy,id]},cost))*100+(isTina(v)?30:0);}));
+  if(a.kind==='pass')return 1;
+  if(p.deck.length<=1&&!gateFinishes(state,p,q,p.active,id))return -20;
+  return Math.max(0,...field(p).map(v=>lostEnergyGain(state,p,q,v,id)));
  }
  return null;
 }
@@ -643,6 +670,7 @@ function setupDeckScore(state,d,a,p,q){
   return 100;
  }
  if(pr==='accelerate'){
+  if(k==='pass'||!u)return 0;
   if(d.context?.energy)return gain(u,d.context.energy)*250+potential(u)+(u===p.active?70:0);
   return gap(state,u,cost(u))*200+potential(u)+(u===p.active?150:0);
  }
@@ -964,25 +992,20 @@ function toolboxScore(state,d,a,p,q){
  const costFor=x=>({'EVS/103':'CC','PAF/12':'RRC','EVS/120':'C','ASR/85':'CC','PGO/20':'CC','ASR/96':'CCC','SVI/57':'CCC','SVI/29':'GCC','ASR/62':'PCC'}[x]??'CC');
  function transformValue(x){
   if(!q.active||!p.active)return 0;
-  if(x==='PGO/20')return q.prizes.length===1&&p.prizes.length<=2&&(p.hand.includes('BRS/151')||behind&&p.hand.includes('PAL/192'))?5000:20;
-  if(x==='SVI/57')return q.deck.length<=7&&behind?350:25;
-  if(x==='ASR/96'&&!haveVMAX&&!behind)return 15;
-  if(['PAF/12','SVI/29'].includes(x)&&!behind)return 10;
-  const fake={...p.active,stack:[x],energy:[]};const en=p.hand.filter(energy).find(e=>gap(state,{...fake,energy:[e]},costFor(x))===0);
-  if(!en&&!(x==='ASR/96'&&haveVMAX))return 20;
-  const v={...fake,energy:en?[en]:[]};const n=Math.max(damageAmount(state,v,q.active,raw(x,0)),behind?damageAmount(state,v,q.active,raw(x,1)):0);
-  return n>=hp?1000+n:n;
+  const fake={...p.active,stack:[x],energy:[],tool:null,damage:0,asleep:false,paralyzed:false,confused:false,turnEffects:[]};
+  const variants=[fake,...(!state.attached?p.hand.filter(energy).map(e=>({...fake,energy:[e]})):[])];
+  return Math.max(0,...variants.flatMap(v=>cardOf(v).attacks.map((at,i)=>value(v,i,at))));
  }
  const prio=x=>x==='EVS/102'?zor<3?240:20:x==='EVS/103'?f.some(v=>top(v)==='EVS/102')?260:50:x==='ASR/60'?ralts<2?200:35:x==='SIT/68'?f.some(v=>top(v)==='ASR/60')?245:45:x==='ASR/62'?f.some(v=>top(v)==='SIT/68')?210:55:attackers.includes(x)?p.discard.includes(x)?15:100+Math.min(100,transformValue(x)*.25):energy(x)?160:x==='LOR/153'?180:45;
  function value(v,i,at){
   if(!v||!q.active||v.asleep||v.paralyzed||miniAttackLocked(v,i,state.turn)||gap(state,v,at.cost))return -1;
   const x=top(v);let n=at.damage;
-  if(x==='PGO/20'&&i===1)return q.prizes.length===1?2500:-20;
-  if(x==='SVI/57'&&i===1)return q.deck.length<=9?500:75;
+  if(x==='PGO/20'&&i===1)return q.prizes.length===1?(p.prizes.length<=2?10000:800):-20;
+  if(x==='SVI/57'&&i===1)return q.deck.length<=3?1600:q.deck.length<=6?350:q.deck.length<=9?100:25;
   if(attackers.includes(x)&&!['PGO/20','SVI/57'].includes(x))n=raw(x,i);
-  if(x==='PAF/12'&&i===1&&!v.energy.some(e=>e==='PAL/192'&&behind))n=120;
-  if(x==='SVI/29'&&i===1&&!v.energy.some(e=>e==='PAL/192'&&behind))n=90;
-  const damage=damageAmount(state,v,q.active,n);return damage>=hp?1300:damage;
+  if(x==='PAF/12'&&i===1&&!v.energy.some(e=>/[F*]/.test(energyUnits(v,e,state))))n=120;
+  if(x==='SVI/29'&&i===1&&!v.energy.some(e=>/[R*]/.test(energyUnits(v,e,state))))n=90;
+  const damage=damageAmount(state,v,q.active,n);return damage>=hp?((cardOf(q.active).prizeValue??1)>=p.prizes.length?10000:1300):damage;
  }
  const power=v=>v?Math.max(0,...cardOf(v).attacks.map((at,i)=>value(v,i,at))):0,cur=power(p.active);
  if(pr==='starter')return id==='EVS/102'?400:id==='ASR/60'?260:prio(id);
@@ -1024,10 +1047,22 @@ function toolboxScore(state,d,a,p,q){
 function controlScore(state,d,a,p,q){
  const id=a.card,u=a.target,cid=top(u),k=a.kind,pr=d.prompt,f=field(p),foes=field(q),active=top(p.active),behind=p.prizes.length>q.prizes.length;
  const snorlax=f.find(v=>top(v)==='PGO/55'),pidgeot=f.find(v=>top(v)==='OBF/164'),pidgey=f.find(v=>top(v)==='MEW/16');
- const threat=v=>v?Math.max(0,...cardOf(v).attacks.map(at=>gap(state,v,at.cost)?0:at.damage)):0;
+ const threat=v=>v?Math.max(0,...cardOf(v).attacks.map((at,i)=>{
+  if(v.asleep||v.paralyzed||miniAttackLocked(v,i,state.turn))return 0;
+  const x=top(v);
+  if(x==='LOR/50'&&q.lostZone.length>=4)return 110;
+  if(gap(state,v,at.cost))return 0;
+  if(x==='LOR/70')return q.lostZone.length>=10?120:0;
+  if(x==='LOR/131'&&i===1)return q.lostZone.length>=10&&!q.vstarUsed?280:0;
+  if(x==='PAR/124'&&i===0)return 300;
+  if(x==='PAL/97')return 70;
+  if(x==='PAR/139')return q.hand.length>=2?150:50;
+  return at.damage;
+ })) :0;
  const trap=v=>v?Math.max(0,retreatCost(v,state)*50+(!v.energy.length?150:0)-threat(v)*2):0;
- const wall=v=>v&&top(v)==='PAL/97'&&q.active&&(/ V(?:MAX|STAR)?$| ex$/.test(cardOf(q.active).name))&&!historicalAbilityDisabled(state,v)?240:0;
- const trapped=active==='PGO/55'&&q.active&&threat(q.active)<60;
+ const wall=v=>v&&top(v)==='PAL/97'&&q.active&&(/ V(?:MAX|STAR)?$| ex$/.test(cardOf(q.active).name))&&!historicalAbilityDisabled(state,v)
+  &&!(['LOR/130','LOR/131','PAR/124'].includes(top(q.active))&&threat(q.active)>=70)?240:0;
+ const trapped=active==='PGO/55'&&q.active&&!historicalAbilityDisabled(state,p.active)&&threat(q.active)<60;
  const priority=x=>{
   if(x==='PGO/55')return snorlax?30:300;
   if(x==='MEW/16')return pidgeot?25:pidgey?65:260;
