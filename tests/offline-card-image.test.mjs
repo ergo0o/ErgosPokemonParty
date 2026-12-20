@@ -31,3 +31,8 @@ test('relay rejects corrupt, HTML, over-limit, unavailable and rate-limited medi
  }
  assert.equal((await offlineCardImage(req(first),async()=>new Response('slow down',{status:429}))).status,429);
 });
+test('Cloudflare Pages sends only the image endpoint and existing API routes to Functions',async()=>{
+ const routes=JSON.parse(await readFile(new URL('../site/_routes.json',import.meta.url),'utf8'));
+ assert.deepEqual(routes.include,['/api/*','/offline/card-image']);
+ assert.deepEqual(routes.exclude,[]);
+});

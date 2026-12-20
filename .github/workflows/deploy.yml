@@ -38,3 +38,9 @@ jobs:
           curl --fail --silent --show-error --retry 5 --retry-all-errors https://ergos-pokemon-party-private.pages.dev/api/health | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const j=JSON.parse(s);if(j.database!==true||j.independentAuth!==true||j.invitationManagement!==true||j.pokemonNames!==true||j.accountSecurity!==true||j.passwordRecovery!==true||j.sessionManagement!==true)process.exit(1);console.log("Independent API, database binding invitation schema, Pokémon claims account security, recovery and session management verified")})'
           curl --fail --silent --show-error --retry 5 --retry-all-errors https://ergos-pokemon-party-private.pages.dev/api/access
           curl --fail --silent --show-error --retry 5 --retry-all-errors https://ergos-pokemon-party-private.pages.dev/ -o /dev/null
+      - name: Verify offline image route
+        run: |
+          status=$(curl --silent --show-error --retry 3 -o /dev/null -w '%{http_code}' 'https://ergos-pokemon-party-private.pages.dev/offline/card-image?path=not-a-card')
+          test "$status" = "404"
+          curl --fail --silent --show-error --retry 3 --retry-all-errors 'https://ergos-pokemon-party-private.pages.dev/offline/card-image?path=%2Ftpci%2FFST%2FFST_113_R_EN_LG.png' -o /tmp/offline-card-test.png
+          node -e "const b=require('node:fs').readFileSync('/tmp/offline-card-test.png');if(b.readUInt32BE(0)!==0x89504e47)throw Error('Expected PNG');console.log('Live Limitless PNG received:',b.length,'bytes')"
