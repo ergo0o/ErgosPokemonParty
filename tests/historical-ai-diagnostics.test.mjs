@@ -94,3 +94,53 @@ test('Toolbox considers a secondary attack that can take a knockout',()=>{
  const p=m.state.players[0],d={player:0,prompt:'action'};
  assert.ok(historicalDecisionScore(m.state,d,{kind:'attach',card:'PAL/192',target:p.active})>0);
 });
+
+test('Valiant does not use Jet Energy to abandon Entei without an exit',()=>{
+ const m=fixture('iron-valiant-entei',mon('BRS/22',['SVE/2','SVE/2']),{bench:[mon('PAR/89'),mon('BRS/22')],hand:['PAL/190'],deck:Array(10).fill('SVI/189')},{bench:[mon('LOR/130'),mon('LOR/79')]});
+ if(ai(m).kind==='ability')play(m,a=>a.kind==='ability'&&a.card==='BRS/22');
+ const jet=m.decision.options.find(a=>a.kind==='attach'&&a.target===m.state.players[0].bench[0]);
+ const attack=m.decision.options.find(a=>a.kind==='attack');
+ assert.ok(historicalDecisionScore(m.state,m.decision,attack)>historicalDecisionScore(m.state,m.decision,jet));
+});
+test('Valiant uses Devolution to take the last prize from a damaged evolved Pokémon',()=>{
+ const m=fixture('iron-valiant-entei',mon('BRS/22',['SVE/2']),{hand:['PAR/177'],prizes:['SVE/5']},{active:{stack:['SVI/87','SVI/88'],energy:[],damage:90},bench:[mon('LOR/79')]});
+ assert.equal(ai(m).card,'PAR/177');assert.equal(ai(m).kind,'tool');
+ play(m,a=>a.kind==='tool'&&a.card==='PAR/177');
+ assert.equal(ai(m).card,'PAR/177');assert.equal(ai(m).kind,'attack');
+ play(m,a=>a.kind==='attack'&&a.card==='PAR/177');
+ while(m.decision&&!m.state.result&&m.decision.prompt==='prize')m.dispatch(0);
+ assert.equal(m.state.result?.winner,0);
+});
+test('Toolbox can transform to a modest but useful attack rather than pass',()=>{
+ const m=fixture('zoroark-toolbox',mon('EVS/103'),{discard:['EVS/120'],hand:['PAL/190']},{active:mon('BRS/22')});
+ assert.equal(ai(m).kind,'ability');assert.equal(ai(m).card,'EVS/103');
+ play(m,a=>a.kind==='ability'&&a.card==='EVS/103');
+ while(m.decision?.prompt!=='action')m.dispatch(chooseMiniTcgAction(m.state,m.decision,'pro'));
+ assert.equal(ai(m).kind,'attach');
+});
+test('Toolbox leaves single-copy Phantom Transformation attackers in discard when recycling',()=>{
+ const m=fixture('zoroark-toolbox',mon('EVS/103'),{discard:['EVS/120','EVS/102','EVS/103']});
+ const d={player:0,prompt:'recycle',source:'PAL/188'};
+ const score=card=>historicalDecisionScore(m.state,d,{kind:'card',card});
+ const pass=historicalDecisionScore(m.state,d,{kind:'pass'});
+ assert.ok(score('EVS/102')>pass);assert.ok(pass>score('EVS/120'));
+});
+test('Regigigas restores missing species and leaves basic Energy available for Ancient Wisdom',()=>{
+ const m=fixture('regigigas',mon('ASR/75'),{discard:['ASR/108','SVE/8','SVE/6']});
+ const d={player:0,prompt:'recycle',source:'PAL/188'};
+ const score=card=>historicalDecisionScore(m.state,d,{kind:'card',card});
+ const pass=historicalDecisionScore(m.state,d,{kind:'pass'});
+ assert.ok(score('ASR/108')>pass);assert.ok(pass>score('SVE/8'));
+});
+test('Pidgeot Control prioritizes the Energy that disables an opponent attack',()=>{
+ const m=fixture('pidgeot-control',mon('PGO/55'),{}, {active:mon('BRS/123',['BRS/151','PAL/190','SVE/2'])});
+ const q=m.state.players[1], d={player:0,prompt:'discardAttached',source:'PAL/182'};
+ const score=(card,index)=>historicalDecisionScore(m.state,d,{kind:'card',card,index,target:q.active});
+ assert.ok(score('BRS/151',0)>score('PAL/190',1));
+});
+test('Pidgeot Control wins rather than spends a turn searching when Chi-Yu can mill the last cards',()=>{
+ const m=fixture('pidgeot-control',mon('PAL/40',['SVE/2']),{bench:[mon('OBF/164')]},{deck:['SVE/5','SVE/5']});
+ assert.equal(ai(m).kind,'attack');assert.equal(ai(m).card,'PAL/40');
+ play(m,a=>a.kind==='attack'&&a.card==='PAL/40');
+ assert.equal(m.state.result?.winner,0);assert.equal(m.state.result?.reason,'deck');
+});
