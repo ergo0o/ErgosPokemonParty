@@ -26,6 +26,8 @@ const image = (id, cls = '', decorative = false) => '<img class="' + cls + '" dr
 const prompts = {
   summon: 'Wähle bis zu zwei farblose Pokémon aus deinem Ablagestapel.',
   tachyon: 'Tachyon Bits: Wähle ein gegnerisches Pokémon für zwei Schadensmarken oder verzichte.',
+  moveCountersFrom: 'Wähle ein Pokémon, von dem du Schadensmarken verschieben möchtest.',
+  moveCountersTo: 'Wähle ein anderes Pokémon für die Schadensmarken.',
   transferSource: 'Wähle ein Bank-Pokémon, von dem du Feuer-Energie verschieben möchtest.',
   selfDamage: 'Wähle eines deiner Pokémon für den Rückstoßschaden.',
   starter: 'Wähle dein aktives Basis-Pokémon.',
@@ -793,6 +795,7 @@ function mulliganDialog(decision) {
 function publicRevealDialog(decision) {
   const { revealed, destinations, label, shownBy, source } = decision;
   const headings = {
+    opponentHand: 'Gegnerische Handkarten für Poltergeist',
     top: 'Die obersten Karten werden aufgedeckt', bottom: 'Die untersten Karten werden aufgedeckt',
     mill: 'Die oberste Karte kommt auf den Ablagestapel', recover: 'Karten aus dem Ablagestapel', search: 'Diese Karten wurden im Deck gefunden',
   };

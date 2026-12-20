@@ -493,6 +493,17 @@ export const stadiums = {
 };
 
 export const abilities = {
+  'LOR/73':effect((r,u)=>r.field(r.p).length>1&&r.p.discard.some(id=>r.cards[id].kind==='Supporter'),function* (r,u){
+    yield* recycle(r,id=>r.cards[id].kind==='Supporter',1,'hand');
+    r.discardAttached(u,u.energy.splice(0));if(u.tool){r.p.discard.push(u.tool);u.tool=null;}r.returnUnit(r.p,u,'lostZone');
+  }),
+  'SIT/59':effect(r=>r.field(r.q).length>1&&r.field(r.q).some(u=>u.damage>=10),function* (r){
+    const from=yield* r.pickUnits(r.p,'moveCountersFrom',r.field(r.q).filter(u=>u.damage>=10));
+    const to=yield* r.pickUnits(r.p,'moveCountersTo',r.field(r.q).filter(u=>u!==from.target),false,{painfulSpoons:true,from:from.target,available:Math.min(20,from.target.damage)});
+    const max=Math.min(2,Math.floor(from.target.damage/10));
+    const pick=yield* r.choose(r.p,'moveCounterCount',Array.from({length:max},(_,i)=>({kind:'counterCount',number:i+1})),{force:true,context:{painfulSpoons:true,from:from.target,to:to.target}});
+    if(r.placeCounters(to.target,pick.number*10))from.target.damage-=pick.number*10;
+  }),
   'PAR/139':effect(deckHasCards,function* (r,u){r.draw(r.p,u===r.p.active?2:1);}),
   'EVS/31':effect((r,u)=>u===r.p.active&&deckHasCards(r),draw(1)),
   'ASR/40':effect(r=>!r.p.vstarUsed&&r.p.discard.includes('SVE/3')&&r.field(r.p).some(u=>r.cardOf(u).type==='Water'),function* (r){
@@ -764,6 +775,12 @@ function* trinityCharge(r){
 }
 function* dive(r,a,t,n){r.deal(a,t,n);if(r.state.stadium){const pick=yield* r.choose(r.p,'entryAbility',[{kind:'confirm'}],{optional:true});if(pick){const s=r.state.stadium;r.state.players[s.owner].discard.push(s.id);r.state.stadium=null;}}}
 export const attacks = {
+  'SVI/87':[function* (r,a,t,n){r.deal(a,t,n);if(r.coin('attack',a))r.affect(r.q,'itemLock');}],
+  'SVI/88':[function* (r,a,t,n){r.deal(a,t,n);r.affect(r.q,'itemLock');},function* (r,a,t){
+    yield* r.reveal(r.q,r.q.hand,{zone:'hand',label:'opponentHand'});r.deal(a,t,60*r.q.hand.filter(id=>['Item','Tool','Stadium','Supporter'].includes(r.cards[id].kind)).length);
+  }],
+  'SIT/59':[function* (r,a,t){r.deal(a,t,20*r.q.hand.length);}],
+  'FST/128':[function* (r,a,t,n){r.deal(a,t,n);r.affect(t,'retreatLock');}],
   'PAR/88':[function* (r,a,t,n){let count=0;while(r.coin('attack',a))count++;r.deal(a,t,n*count);}],
   'PAR/87':[function* (r){yield* searchBench(r,r.basic,1);}],
   'PAR/139':[function* (r,a,t){

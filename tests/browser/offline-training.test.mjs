@@ -58,7 +58,7 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  await page.locator('.miniPlaySetup').waitFor();
  await page.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith('/offline/sw.js'),{timeout:35000});
  await page.locator('#packState').filter({hasText:/Kartenbilder gespeichert/}).waitFor();
- assert.equal(await page.locator('[name=own] option').count(),18);
+ assert.equal(await page.locator('[name=own] option').count(),19);
  assert.equal(await page.evaluate(()=>typeof window.TCGAccount),'undefined');
  assert.equal(await page.evaluate(async()=> (await navigator.serviceWorker.getRegistration()).scope),origin+'/offline/');
  // A malformed packet must be refused before the worker makes any request.
@@ -70,24 +70,24 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  try{await page.locator('#packState').filter({hasText:'Offline-Paket gespeichert. Du kannst die App jetzt ohne Internet öffnen.'}).waitFor({timeout:45000});}
  catch(err){throw new Error('Offline pack status: '+await page.locator('#packState').innerText()+'; CDN requests: '+cdnRequests.length,{cause:err});}
  const saved=await page.evaluate(async()=>{const media=await caches.open('ergo-offline-media-v3');return (await media.keys()).length;});
- assert.equal(saved,362);
- assert.equal(new Set(relayRequests).size,362);
- assert.match(await page.locator('#allPackState').innerText(),/362 \/ 362/);
- assert.equal(await page.evaluate(async()=>{const c=await caches.open('ergo-offline-media-v3');const keys=await c.keys();let n=0;for(const k of keys){const r=await c.match(k);if(r.type!=='opaque'&&(await r.blob()).size>0)n++;}return n;}),362);
+ assert.equal(saved,369);
+ assert.equal(new Set(relayRequests).size,369);
+ assert.match(await page.locator('#allPackState').innerText(),/369 \/ 369/);
+ assert.equal(await page.evaluate(async()=>{const c=await caches.open('ergo-offline-media-v3');const keys=await c.keys();let n=0;for(const k of keys){const r=await c.match(k);if(r.type!=='opaque'&&(await r.blob()).size>0)n++;}return n;}),369);
  assert.ok(!served.some(path=>path.startsWith('/api/')));
- assert.ok(cdnRequests.length>=362,'must exercise real service-worker image downloads');
+ assert.ok(cdnRequests.length>=369,'must exercise real service-worker image downloads');
  // Repeat the download: already stored images must not cause another relay call.
  await page.locator('#download').click();
  await page.locator('#packState').filter({hasText:'Offline-Paket gespeichert. Du kannst die App jetzt ohne Internet öffnen.'}).waitFor();
- assert.equal(relayRequests.length,362);
+ assert.equal(relayRequests.length,369);
  // Disable the connection. Fresh navigation and image rendering must use the SW.
  await context.setOffline(true);const requestsBefore=served.length,cdnBefore=cdnRequests.length;
  await page.reload({waitUntil:'domcontentloaded'});
  await page.locator('#connection').filter({hasText:'Offline'}).waitFor();
  await page.locator('#packState').filter({hasText:'Paket auf diesem Gerät gespeichert.'}).waitFor();
- assert.equal(await page.locator('[name=own] option').count(),18);
+ assert.equal(await page.locator('[name=own] option').count(),19);
  const form=page.locator('.miniPlaySetup');
- for(const id of ['gholdengo','palkia-ice-rider']){
+ for(const id of ['gholdengo','palkia-ice-rider','banette']){
   await form.locator('[name=own]').selectOption(id);
   assert.ok(await page.locator('[data-deck-preview=own] img').evaluate(img=>img.decode().then(()=>img.naturalWidth>0)));
  }

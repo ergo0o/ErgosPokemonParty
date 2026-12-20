@@ -270,7 +270,7 @@ export function retreatCost(unit, state) {
   if (state?.stadium?.id === 'JTG/152' && cardOf(unit).species.startsWith("N's ")) return 0;
   if (state && cardOf(unit).stage === 0 && field(state.players[unit.owner]).some(u => u.stack.at(-1) === 'SSP/76')) return 0;
   const increase = state ? miniTurnEffectAmount(unit, 'retreatCostIncrease', state.turn) : 0;
-  return Math.max(0, cardOf(unit).retreat + increase - (state?.stadium?.id==='SVI/167'&&cardOf(unit).stage===0?1:0) - (state?.stadium?.id !== 'TWM/153' && ['BLK/79','ASC/181'].includes(unit.tool) ? 2 : 0));
+  return Math.max(0, cardOf(unit).retreat + increase + (state?.stadium?.id==='PAL/175'&&cardOf(unit).stage===0&&cardOf(unit).type!=='Fighting'?1:0) - (state?.stadium?.id==='SVI/167'&&cardOf(unit).stage===0?1:0) - (state?.stadium?.id !== 'TWM/153' && ['BLK/79','ASC/181'].includes(unit.tool) ? 2 : 0));
 }
 
 export function retreatPayments(unit, state) {

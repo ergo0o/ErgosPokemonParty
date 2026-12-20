@@ -52,6 +52,7 @@ export function historicalDecisionScore(state,decision,a){
  if(['mew-dte','mew-fusion-strike'].includes(p.deckId))return mewScore(state,decision,a,p,q);
  if(['lugia-colorless','arceus-armarouge','iron-valiant-entei'].includes(p.deckId))return setupDeckScore(state,decision,a,p,q);
  if(['gholdengo','palkia-ice-rider'].includes(p.deckId))return waterMetalScore(state,decision,a,p,q);
+ if(p.deckId==='banette')return banetteScore(state,decision,a,p,q);
  if(p.deckId==='gardevoir')return psychicScore(state,decision,a,p,q);
  if(p.deckId==='roaring-moon')return darkScore(state,decision,a,p,q);
  if(p.deckId==='miraidon-flaaffy')return lightningScore(state,decision,a,p,q);
@@ -742,5 +743,57 @@ function waterMetalScore(state,d,a,p,q){
  if(['switch','promote','forcedSwitch'].includes(pr))return power(u)+priority(cid);
  if(pr==='discard')return -priority(id);
  if(['searchHand','searchBench','recover','searchEnergyAttach','recycle','recoverEnergy'].includes(pr))return k==='pass'?0:priority(id);
+ return null;
+}
+
+function banetteScore(state,d,a,p,q){
+ const id=a.card,u=a.target,cid=top(u),k=a.kind,pr=d.prompt,f=field(p);
+ const sh=f.filter(v=>['SVI/87','SVI/88','LOR/73'].includes(top(v))).length,ralts=f.filter(v=>['SIT/67','SIT/68','SVI/86'].includes(top(v))).length;
+ const prio=x=>x==='SVI/87'?sh<3?230:30:x==='SVI/88'?f.some(v=>top(v)==='SVI/87')?250:45:x==='LOR/73'?sh>=2?130:25:x==='SIT/67'?ralts<2?200:25:x==='SIT/68'?f.some(v=>top(v)==='SIT/67')?225:55:x==='SVI/86'?f.some(v=>top(v)==='SIT/68')?210:65:x==='SIT/59'?f.some(v=>top(v)===x)?10:140:x==='SVE/5'?p.hand.includes(x)?60:180:x==='FST/225'?p.turns<=1?190:0:x==='PAL/185'?130:45;
+ const cost=v=>({'SVI/87':'P','SVI/88':q.hand.length>=4?'PC':'P','LOR/73':'PP','SIT/67':'P','SIT/59':'PC','SVI/86':'PPC','FST/128':'P'}[top(v)]??'CCC');
+ const hp=q.active?remainingHp(state,q.active):0;
+ function value(v,i,atk){
+  if(!v||!q.active||v.asleep||v.paralyzed||gap(state,v,atk.cost)||miniAttackLocked(v,i,state.turn))return -1;
+  const x=top(v);let damage=atk.damage,lock=0;
+  if(x==='SVI/88'){if(i===0)lock=100+Math.min(70,q.hand.length*10);else damage=60*Math.floor(q.hand.length*.5);}
+  if(x==='SVI/87'||x==='SIT/67'||x==='FST/128')lock=45;
+  if(x==='SIT/59')damage=20*q.hand.length;
+  const n=damageAmount(state,v,q.active,damage);
+  return n>=hp?(x==='SVI/88'&&i===1?900:1500):n+lock;
+ }
+ const power=v=>v?Math.max(0,...cardOf(v).attacks.map((atk,i)=>value(v,i,atk))):0;
+ const current=power(p.active);
+ const gain=v=>!v?0:gap(state,v,cost(v))-gap(state,{...v,energy:[...v.energy,'SVE/5']},cost(v));
+ if(pr==='starter')return id==='SVI/87'?500:id==='SIT/67'?250:prio(id);
+ if(pr==='openingBench')return k==='pass'?55:prio(id);
+ if(pr==='action'){
+  if(k==='end')return 0;
+  if(k==='ability'){
+   if(id==='SIT/68')return p.deck.length>3?1800:-20;
+   if(id==='SVI/86')return f.some(v=>remainingHp(state,v)>20&&gain(v)>0&&['SVI/87','SVI/88','SVI/86','SIT/59','SIT/67'].includes(top(v)))?1600:-20;
+   if(id==='LOR/73')return !state.supporter&&u!==p.active&&f.some(v=>top(v)==='SVI/88')?1300:-20;
+   if(id==='SIT/59')return field(q).some(v=>v.damage>=10&&field(q).some(w=>w!==v&&remainingHp(state,w)<=Math.min(20,v.damage)))?1700:-20;
+  }
+  if(k==='evolve')return id==='LOR/73'&&sh<2? -20:2000+(id==='SVI/88'?100:0);
+  if(k==='bench')return prio(id)>100?1100+prio(id):-20;
+  if(k==='attach')return gap(state,u,cost(u))>gap(state,{...u,energy:[...u.energy,id]},cost(u))?850+(u===p.active?200:0)+(cid==='SVI/88'||cid==='SVI/87'?350:0):cid==='SVI/88'&&u===p.active&&u.energy.length===1?1200:-20;
+  if(k==='attack')return 100+value(p.active,a.attackIndex,a.attack);
+  if(k==='retreat')return power(u)>current+50?600+Math.min(700,power(u)):-20;
+  if(k==='stadium')return 400;
+  if(k==='play'){
+   if(['FST/225','CRE/140','BST/129'].includes(id))return sh<2||ralts<2?1500:400;
+   if(id==='SVI/196')return f.some(v=>top(v)==='SVI/87'||top(v)==='SIT/68'||top(v)==='SIT/67')?1450:500;
+   if(id==='PAL/185'||id==='SVI/189')return p.deck.length>5&&p.hand.length<5?1300:-20;
+   if(id==='PAR/171')return f.some(v=>v!==p.active&&v.damage>=100)?1100:-20;
+   if(id==='PAL/188')return p.deck.length<12||p.discard.filter(basicEnergy).length>=4?900:-20;
+  }
+ }
+ if(pr==='accelerate')return !u?-20:gain(u)*200+(u===p.active?75:0);
+ if(pr==='moveCountersFrom')return field(q).some(v=>v!==u&&remainingHp(state,v)<=Math.min(20,u.damage))?300+u.damage: u.damage;
+ if(pr==='moveCountersTo')return remainingHp(state,u)<=d.context.available?2000+(cardOf(u).prizeValue??1)*100:100-remainingHp(state,u);
+ if(pr==='moveCounterCount')return a.number;
+ if(['switch','promote','forcedSwitch'].includes(pr))return power(u)+prio(cid);
+ if(pr==='discard')return basicEnergy(id)&&p.discard.filter(basicEnergy).length<2?90:-prio(id);
+ if(['searchHand','searchBench','recover','recoverEnergy','recycle'].includes(pr))return k==='pass'?0:prio(id);
  return null;
 }
