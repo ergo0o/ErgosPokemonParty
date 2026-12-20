@@ -131,7 +131,7 @@ if(!process.env.PARTY_MODE||process.env.PARTY_MODE==='catch')test('real Area Zer
  await login(c,'Pikachu',next);assert.equal(await c.evaluate(()=>TCGAccount.name),'Pikachu');assert.equal(await a.evaluate(()=>TCGAccount.admin),true);
 });
 
-if(!process.env.PARTY_MODE||process.env.PARTY_MODE==='catch')test('historical local training can be selected and started from the actual menu',{timeout:150000},async t=>{
+if(!process.env.PARTY_MODE||process.env.PARTY_MODE==='catch')test('historical local training can be selected and started from the actual menu',{timeout:210000},async t=>{
  const x=setup(t),origin=await localSite(t,x),browser=await chromium.launch({headless:true,args:['--no-sandbox'],...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{})});t.after(()=>browser.close());
  const page=await browserPage(browser,t,origin);
  await page.route('https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/**',route=>route.fulfill({status:200,contentType:'image/png',body:png}));
@@ -141,9 +141,9 @@ if(!process.env.PARTY_MODE||process.env.PARTY_MODE==='catch')test('historical lo
  await page.locator('#partyFormat').selectOption('BST-PAF');
  await page.locator('[data-nav=historicalSetup]').click();
  const form=page.locator('.miniPlaySetup');await form.waitFor();
- assert.deepEqual(await form.locator('[name=own] option').evaluateAll(o=>o.map(x=>x.value)),['random','giratina-lost-zone']);
+ assert.deepEqual(await form.locator('[name=own] option').evaluateAll(o=>o.map(x=>x.value)),['random','mew-fusion-strike','giratina-lost-zone','mew-dte']);
  await form.locator('[name=own]').selectOption('giratina-lost-zone');
- await form.locator('[name=opponent]').selectOption('giratina-lost-zone');
+ await form.locator('[name=opponent]').selectOption('mew-fusion-strike');
  await form.locator('[name=difficulty]').selectOption('pro');
  await form.locator('button[type=submit]').click();
  await page.locator('[data-side=heads]').click();
@@ -176,6 +176,15 @@ if(!process.env.PARTY_MODE||process.env.PARTY_MODE==='catch')test('historical lo
    else await page.waitForTimeout(750);
  }
  await page.locator('.miniNotice').filter({hasText:'Du bist am Zug.'}).waitFor({timeout:30000});
+ await page.getByRole('button',{name:'Zug beenden',exact:true}).click();
+ await page.locator('.miniNotice').filter({hasText:'Der Computer ist am Zug.'}).waitFor({timeout:20000});
+ // Wait until the computer's visible actions are complete (or the game ends).
+ for(let i=0;i<65;i++){
+   if(await page.locator('.miniNotice').filter({hasText:/Du bist am Zug|gewinnt|gewonnen/}).isVisible())break;
+   const dialog=page.locator('.miniEffectDialog[open] [data-mini-choice]').first();
+   if(await dialog.isVisible())await dialog.click();else await page.waitForTimeout(600);
+ }
+ await page.locator('.miniNotice').filter({hasText:/Du bist am Zug|gewinnt|gewonnen/}).waitFor({timeout:20000});
  await page.locator('[data-mini-leave]').click();
  await page.locator('#partyFormat').waitFor();
  assert.equal(await page.locator('#partyFormat').inputValue(),'TEF-DLR');

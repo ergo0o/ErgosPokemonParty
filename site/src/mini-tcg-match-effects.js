@@ -77,6 +77,35 @@ const candyPairs = r => r.p.hand.flatMap((id, index) => r.cards[id].stage === 2
   : []);
 
 export const trainers = {
+  'Hisuian Heavy Ball': effect(r=>r.p.prizes.length>0,function* (r){
+    const pick=yield* r.pickLookedAtCards(r.p,'heavyBall',r.p.prizes,r.basic,{optional:true,showEmpty:true});
+    if(pick){const id=r.p.prizes[pick.index];yield* r.reveal(r.p,[id],{zone:'prizes',destinations:['hand']});r.p.prizes[pick.index]='ASR/146';r.p.hand.push(id);r.skipTrainerDiscard=true;}
+    r.shuffle(r.p.prizes);
+  }),
+
+  Iono: effect(any,function* (r){
+    for(const p of [r.p,r.q]){const hand=p.hand.splice(0);r.shuffle(hand);for(const id of hand)r.putBottom(p,id);}
+    r.draw(r.p,r.p.prizes.length);r.draw(r.q,r.q.prizes.length);
+  }),
+  'Cram-o-matic': effect(r=>r.p.hand.filter(id=>r.cards[id].kind==='Item').length>=2&&deckHasCards(r),function* (r){
+    yield* take(r,'hand','discard',id=>r.cards[id].kind==='Item',1,id=>r.p.discard.push(id));
+    if(r.coin('trainer'))yield* searchHand(r,any);
+  }),
+  'Escape Rope': effect(r=>r.benched(r.p).length>0||r.benched(r.q).length>0,function* (r){
+    if(r.benched(r.q).length){const {target}=yield* r.pickUnits(r.q,'forcedSwitch',r.benched(r.q));r.switch(r.q,target);}
+    if(r.benched(r.p).length){const {target}=yield* r.pickUnits(r.p,'switch',r.benched(r.p));r.switch(r.p,target);}
+  }),
+  'Feather Ball': search((r,id)=>r.pokemon(id)&&r.cards[id].retreat===0),
+  'Pal Pad': recovery((r,id)=>r.cards[id].kind==='Supporter',2,'deck'),
+  'Lost Vacuum': effect(r=>r.p.hand.length>=2&&(r.state.stadium||[...r.field(r.p),...r.field(r.q)].some(u=>u.tool)),function* (r){
+    yield* take(r,'hand','lostZoneHand',any,1,id=>r.p.lostZone.push(id));
+    const options=[...r.field(r.p),...r.field(r.q)].filter(u=>u.tool).map(target=>({kind:'card',card:target.tool,target,zone:'tool'}));
+    if(r.state.stadium)options.push({kind:'card',card:r.state.stadium.id,zone:'stadium'});
+    const pick=yield* r.choose(r.p,'lostVacuum',options,{force:true});
+    if(pick?.target){const owner=r.state.players[pick.target.owner];owner.lostZone.push(pick.target.tool);pick.target.tool=null;}
+    else if(pick){const stadium=r.state.stadium;r.state.players[stadium.owner].lostZone.push(stadium.id);r.state.stadium=null;}
+  }),
+
   'Battle VIP Pass': effect(r=>r.p.turns===1&&r.space(r.p)>0&&deckHasCards(r),function* (r){yield* searchBench(r,r.basic,2);}),
   'Nest Ball': effect(r=>r.space(r.p)>0&&deckHasCards(r),function* (r){yield* searchBench(r,r.basic,1);}),
   'Super Rod': recovery((r,id)=>r.pokemon(id)||r.basicEnergy(id),3,'deck'),
@@ -339,6 +368,8 @@ export const trainers = {
 };
 
 export const stadiums = {
+  'OBF/196': search((r,id)=>r.cards[id].kind==='Tool'),
+
   'SFA/54': effect(r => r.p.hand.length > 0, function* (r) {
     const pick = yield* r.pickCards(r.p,'topDeck','hand',any);
     if(pick) { const id=r.remove(r.p.hand,pick.index); r.p.deck.unshift(id); (r.p.knownTop??=[]).unshift(id); }
@@ -351,6 +382,8 @@ export const stadiums = {
 };
 
 export const abilities = {
+  'SIT/156': effect(r=>!r.p.vstarUsed&&deckHasCards(r),function* (r){r.p.vstarUsed=true;yield* searchHand(r,any);}),
+
   'ASR/46': effect(r=>r.p.hand.some(r.energy)&&deckHasCards(r),function* (r){
     yield* take(r,'hand','discard',r.energy,1,id=>r.p.discard.push(id));r.draw(r.p,2);
   }),
@@ -527,6 +560,14 @@ const bugOut = function* (r, attacker, target) {
 };
 
 export const attacks = {
+  'BRS/44':[function* (r,a){
+    const {target}=yield* r.pickUnits(r.p,'snipe',r.field(r.q),false,{copyDamage:40*r.field(r.p).reduce((n,u)=>n+u.energy.filter(id=>id==='FST/244').length,0),attacker:a});
+    r.deal(a,target,40*r.field(r.p).reduce((n,u)=>n+u.energy.filter(id=>id==='FST/244').length,0));
+  }],
+  'PAR/177':[function* (r){
+    for(const target of r.field(r.q))if(target.stack.length>1&&!r.blocked(target)){r.q.hand.push(target.stack.pop());}
+  }],
+
   'LOR/130':[function* (r){
     const shown=r.takeDeckCards(r.p,4);
     for(let i=0,n=Math.min(2,shown.length);i<n;i++){const pick=yield* r.pickLookedAtCards(r.p,'searchHand',shown,any);r.p.hand.push(shown.splice(pick.index,1)[0]);}

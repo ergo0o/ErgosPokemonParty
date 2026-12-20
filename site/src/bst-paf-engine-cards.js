@@ -394,5 +394,144 @@ export const HISTORICAL_ENGINE_CARDS = {
     "type": "Colorless",
     "source": "https://limitlesstcg.com/cards/PAL/190",
     "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAL/PAL_190_R_EN_LG.png"
+  },
+  "SVI/176": {
+    "name": "Judge",
+    "rule": "Judge",
+    "kind": "Supporter",
+    "source": "https://limitlesstcg.com/cards/SVI/176",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_176_R_EN_LG.png"
+  },
+  "PAL/185": {
+    "name": "Iono",
+    "rule": "Iono",
+    "kind": "Supporter",
+    "source": "https://limitlesstcg.com/cards/PAL/185",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAL/PAL_185_R_EN_LG.png"
+  },
+  "FST/229": {
+    "name": "Cram-o-matic",
+    "rule": "Cram-o-matic",
+    "kind": "Item",
+    "source": "https://limitlesstcg.com/cards/FST/229",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/FST/FST_229_R_EN_LG.png"
+  },
+  "SVI/196": {
+    "name": "Ultra Ball",
+    "rule": "Ultra Ball",
+    "kind": "Item",
+    "source": "https://limitlesstcg.com/cards/SVI/196",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_196_R_EN_LG.png"
+  },
+  "LOR/162": {
+    "name": "Lost Vacuum",
+    "rule": "Lost Vacuum",
+    "kind": "Item",
+    "source": "https://limitlesstcg.com/cards/LOR/162",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/LOR/LOR_162_R_EN_LG.png"
+  },
+  "BST/125": {
+    "name": "Escape Rope",
+    "rule": "Escape Rope",
+    "kind": "Item",
+    "source": "https://limitlesstcg.com/cards/BST/125",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/BST/BST_125_R_EN_LG.png"
+  },
+  "ASR/141": {
+    "name": "Feather Ball",
+    "rule": "Feather Ball",
+    "kind": "Item",
+    "source": "https://limitlesstcg.com/cards/ASR/141",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/ASR/ASR_141_R_EN_LG.png"
+  },
+  "SVI/182": {
+    "name": "Pal Pad",
+    "rule": "Pal Pad",
+    "kind": "Item",
+    "source": "https://limitlesstcg.com/cards/SVI/182",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_182_R_EN_LG.png"
+  },
+  "SIT/156": {
+    "name": "Forest Seal Stone",
+    "rule": "Forest Seal Stone",
+    "kind": "Tool",
+    "source": "https://limitlesstcg.com/cards/SIT/156",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SIT/SIT_156_R_EN_LG.png",
+    "ability": "Star Alchemy"
+  },
+  "LOR/154": {
+    "name": "Box of Disaster",
+    "rule": "Box of Disaster",
+    "kind": "Tool",
+    "source": "https://limitlesstcg.com/cards/LOR/154",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/LOR/LOR_154_R_EN_LG.png"
+  },
+  "PAL/176": {
+    "name": "Choice Belt",
+    "rule": "Choice Belt",
+    "kind": "Tool",
+    "source": "https://limitlesstcg.com/cards/PAL/176",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAL/PAL_176_R_EN_LG.png"
+  },
+  "LOR/161": {
+    "name": "Lost City",
+    "rule": "Lost City",
+    "kind": "Stadium",
+    "source": "https://limitlesstcg.com/cards/LOR/161",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/LOR/LOR_161_R_EN_LG.png"
+  },
+  "BRS/44": {
+    "name": "Eiscue",
+    "species": "Eiscue",
+    "type": "Water",
+    "hp": 110,
+    "stage": 0,
+    "weakness": "Metal",
+    "resistance": "none",
+    "retreat": 1,
+    "fusionStrike": true,
+    "kind": "pokemon",
+    "attacks": [
+      {
+        "name": "Block Slider",
+        "cost": "WC",
+        "damage": 0
+      },
+      {
+        "name": "Icicle Missile",
+        "cost": "WWC",
+        "damage": 100
+      }
+    ],
+    "source": "https://limitlesstcg.com/cards/BRS/44",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/BRS/BRS_044_R_EN_LG.png"
+  },
+  "ASR/146": {
+    "name": "Hisuian Heavy Ball",
+    "rule": "Hisuian Heavy Ball",
+    "kind": "Item",
+    "source": "https://limitlesstcg.com/cards/ASR/146",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/ASR/ASR_146_R_EN_LG.png"
+  },
+  "PAR/177": {
+    "name": "Technical Machine: Devolution",
+    "rule": "Technical Machine: Devolution",
+    "kind": "Tool",
+    "attacks": [
+      {
+        "name": "Devolution",
+        "cost": "C",
+        "damage": 0
+      }
+    ],
+    "source": "https://limitlesstcg.com/cards/PAR/177",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAR/PAR_177_R_EN_LG.png"
+  },
+  "OBF/196": {
+    "name": "Town Store",
+    "rule": "Town Store",
+    "kind": "Stadium",
+    "source": "https://limitlesstcg.com/cards/OBF/196",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/OBF/OBF_196_R_EN_LG.png"
   }
 };

@@ -1,3 +1,4 @@
+import {miniAttackLocked} from './mini-tcg-turn-effects.js';
 import {cardOf,field,benched,remainingHp,missingEnergy,damageAmount,basicEnergy,energy} from './mini-tcg-match.js';
 const top=u=>u?.stack.at(-1);
 const isTina=u=>['LOR/130','LOR/131'].includes(top(u));
@@ -36,7 +37,9 @@ function cardPriority(p,id){
 // Decision scoring uses legal actions and visible board, not opponent hidden cards.
 export function historicalDecisionScore(state,decision,a){
  const p=state.players[decision.player],q=state.players[1-decision.player],id=a.card,u=a.target,cid=top(u),prompt=decision.prompt;
- if(!state.historical||p.deckId!=='giratina-lost-zone')return null;
+ if(!state.historical)return null;
+ if(['mew-dte','mew-fusion-strike'].includes(p.deckId))return mewScore(state,decision,a,p,q);
+ if(p.deckId!=='giratina-lost-zone')return null;
  const act=best(state,p,q,p.active);
  if(prompt==='starter')return id==='LOR/79'?500:id==='LOR/130'?200:id==='LOR/50'?120:70;
  if(prompt==='openingBench')return a.kind==='pass'?20:cardPriority(p,id);
@@ -94,5 +97,89 @@ export function historicalDecisionScore(state,decision,a){
   if(a.kind==='pass')return -5;
   return Math.max(...field(p).map(v=>{const cost=isTina(v)?'GPC':top(v)==='LOR/70'?'P':top(v)==='ASR/46'?'WWC':'C';return (gap(state,v,cost)-gap(state,{...v,energy:[...v.energy,id]},cost))*100+(isTina(v)?30:0);}));
  }
+ return null;
+}
+
+function mewScore(state,d,a,p,q){
+ const id=a.card,u=a.target,cid=top(u),kind=a.kind,prompt=d.prompt;
+ const mews=field(p).filter(v=>['FST/113','FST/114'].includes(top(v)));
+ const genesects=field(p).filter(v=>top(v)==='FST/185');
+ const ready=u=>['FST/114','FST/113'].includes(top(u))&&!gap(state,u,top(u)==='FST/114'?'CC':'PC');
+ const priority=id=>{
+  if(id==='FST/113')return mews.length<2?180:30;
+  if(id==='FST/185')return genesects.length<3?175:30;
+  if(id==='FST/124')return !field(p).some(v=>top(v)==='FST/124')?135:30;
+  if(id==='BRS/44')return 50;
+  if(id==='FST/114')return mews.some(v=>top(v)==='FST/113')&&!p.hand.includes(id)?190:50;
+  if(['BRS/151','FST/244'].includes(id))return p.hand.filter(energy).length<2?165:55;
+  if(id==='FST/225')return p.turns===1?160:0;
+  if(id==='LOR/162')return state.stadium?.id==='CRE/148'?160:40;
+  if(id==='FST/236')return 110;
+  if(id==='SIT/156')return p.vstarUsed?5:110;
+  return 45;
+ };
+ const copyDamage=(target,base)=>q.active?damageAmount(state,target,q.active,base):0;
+ const damage=u=>{
+  if(!u||!q.active||u.asleep||u.paralyzed)return 0;
+  if(top(u)==='FST/114'&&!gap(state,u,'CC')&&genesects.some(v=>v!==u)&&!miniAttackLocked(u,0,state.turn))return copyDamage(u,210);
+  if(top(u)==='FST/113'&&!gap(state,u,'PC'))return copyDamage(u,70);
+  if(top(u)==='FST/185'&&!gap(state,u,'MMC'))return copyDamage(u,210);
+  return 0;
+ };
+ const currentDamage=damage(p.active);
+ const ko=q.active&&currentDamage>=remainingHp(state,q.active);
+ if(prompt==='starter')return id==='FST/113'?300:100;
+ if(prompt==='openingBench')return kind==='pass'?15:priority(id);
+ if(prompt==='copyAttack'){
+  if(a.attack?.name==='Techno Blast')return 300;
+  if(a.attack?.name==='Melodious Echo')return 70*field(p).reduce((n,v)=>n+v.energy.filter(e=>e==='FST/244').length,0)+100;
+  if(a.attack?.name==='Psychic Leap')return 100;
+  return 0;
+ }
+ if(prompt==='returnUnit')return kind==='pass'?50:mews.length>1&&p.active.damage>=100?200:0;
+ if(prompt==='action'){
+  if(kind==='end')return 0;
+  if(kind==='ability'&&id==='FST/185')return p.deck.length>2?1500:-10;
+  if(kind==='ability'&&id==='SIT/156')return p.hand.some(energy)&&p.hand.includes('FST/114')?400:1250;
+  if(kind==='bench')return priority(id)>60?900+priority(id):-10;
+  if(kind==='evolve')return 1400;
+  if(kind==='attach'){
+   if(!['FST/113','FST/114','FST/124'].includes(cid))return -20;
+   const cost=cid==='FST/114'?'CC':'PC';
+   const before=gap(state,u,cost),after=gap(state,{...u,energy:[...u.energy,id]},cost);
+   // DTE pays Cross Fusion Strike in one attachment; keep FSE for a second attacker.
+   const future=cid==='FST/113'&&id==='BRS/151'&&gap(state,u,'CC')>0;
+   return before>after||future?750+(u===p.active?180:0)+(future?100:0)+(before-after)*80:-15;
+  }
+  if(kind==='attack'){
+   if(id==='PAR/177')return field(q).filter(v=>v.stack.length>1&&v.damage>=cardOf({...v,stack:v.stack.slice(0,-1)}).hp).length?1800:-20;
+   if(a.attack.name==='Melodious Echo')return 250+70*field(p).reduce((n,v)=>n+v.energy.filter(e=>e==='FST/244').length,0);
+   const raw=a.attack.name==='Cross Fusion Strike'?Math.max(currentDamage,70):a.attack.damage;
+   const power=a.attack.name==='Cross Fusion Strike'?raw:copyDamage(p.active,raw);
+   return power>=remainingHp(state,q.active)?10000:250+power+(a.attack.name==='Energy Mix'?90:0);
+  }
+  if(kind==='retreat')return damage(u)>currentDamage+50?600+damage(u):-10;
+  if(kind==='useStadium'&&id==='OBF/196')return p.deck.length>2?400:-20;
+  if(kind==='tool')return id==='PAR/177'&&u===p.active?100:id==='SIT/156'&&!p.vstarUsed?980:id==='PAL/176'&&['FST/113','FST/114'].includes(cid)?700:id==='LOR/154'&&cid==='FST/185'?520:-20;
+  if(kind==='stadium')return id==='CRE/148'?(ko||genesects.every(v=>v.usedTurn===state.turn)?350:-10):state.stadium?.id==='CRE/148'?1300:120;
+  if(kind==='play'){
+   if(['FST/225','SVI/181'].includes(id))return field(p).length<5?1200:-20;
+   if(['SVI/196','ASR/141'].includes(id))return mews.length<2||(!p.hand.includes('FST/114')&&mews.some(v=>top(v)==='FST/113'))?1150:genesects.length<3?500:-20;
+   if(id==='LOR/162')return state.stadium?.id==='CRE/148'?1700:field(q).some(v=>v.tool)?600:-20;
+   if(id==='FST/236')return currentDamage>0&&q.active&&!ko&&currentDamage+30>=remainingHp(state,q.active)?1800:currentDamage>0&&!ko&&q.active&&currentDamage+60>=remainingHp(state,q.active)?850:-20;
+   if(['BST/125','SVI/194','ASR/154'].includes(id))return benched(p).some(v=>damage(v)>currentDamage+50)?800:-20;
+   if(['SVI/176','PAL/185'].includes(id))return p.hand.length<4&&p.deck.length>6?850:-20;
+   if(id==='FST/233')return mews.some(v=>!ready(v))?950:-20;
+   if(id==='FST/229')return p.hand.length>2&&(!p.hand.some(energy)||genesects.length<3)?650:-20;
+   if(id==='ASR/146')return field(p).length<5?850:100;
+   if(id==='SVI/182')return p.discard.some(c=>['PAL/172','PAL/185','SVI/176','FST/233'].includes(c))?280:-20;
+   if(id==='PAL/172')return !ko&&currentDamage>=160&&benched(q).some(v=>remainingHp(state,v)<=currentDamage)?760:-20;
+  }
+ }
+ if(prompt==='accelerate')return ['FST/113','FST/114','FST/124'].includes(cid)?250+(u===p.active?100:0)-u.energy.length*80:0;
+ if(['switch','promote','gust'].includes(prompt))return prompt==='gust'?500-remainingHp(state,u)+(cardOf(u).prizeValue??1)*30:damage(u)+(['FST/113','FST/114'].includes(cid)?80:0);
+ if(prompt==='lostVacuum')return a.zone==='stadium'&&state.stadium?.id==='CRE/148'?500:a.target?.owner===q.index?300:0;
+ if(prompt==='discard'||prompt==='lostZoneHand')return -priority(id);
+ if(['searchHand','searchBench','recycle','recover','searchEnergyAttach','heavyBall'].includes(prompt))return kind==='pass'?-10:priority(id);
  return null;
 }

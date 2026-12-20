@@ -17,7 +17,8 @@ test('historical training uses exact 60-card lists and cannot enter online or mo
  assert.deepEqual(d.cards,Object.fromEntries(list.cards.map(c=>[c.cardId,c.count])));
  assert.throws(()=>createMiniTcgMatch(decks,{format:'standard'}));
  assert.throws(()=>createMiniTcgMatch(decks,{format:'standard',historical:true,online:true}));
- assert.throws(()=>createMiniTcgMatch(['giratina-lost-zone','mew-dte'],{format:'standard',historical:true}));
+ assert.throws(()=>createMiniTcgMatch(['giratina-lost-zone','charizard-pidgeot'],{format:'standard',historical:true}));
+ assert.ok(HISTORICAL_TRAINING_DECKS.some(x=>x.id==='mew-dte'));
  assert.equal(acceptsFormat('tcg','standard','BST-PAF'),false);
 });
 test('Giratina training AI completes 40 full seeded games with conserved cards and real prize counts',()=>{
@@ -28,7 +29,7 @@ test('Giratina training AI completes 40 full seeded games with conserved cards a
   let n=0;
   while(m.decision&&n++<1500){const d=m.decision;m.dispatch(chooseMiniTcgAction(m.state,d,'pro'));}
   assert.ok(m.state.result,'unfinished game '+i);assert.ok(n<1500);
-  for(const p of m.state.players)assert.deepEqual(counts(owned(m.state,p)),HISTORICAL_TRAINING_DECKS[0].cards);
+  for(const p of m.state.players)assert.deepEqual(counts(owned(m.state,p)),HISTORICAL_TRAINING_DECKS.find(d=>d.id===p.deckId).cards);
   tally[m.state.result.reason]=(tally[m.state.result.reason]??0)+1;
  }
  assert.ok(tally.knockout>=10);
@@ -60,4 +61,62 @@ test('Path to the Peak blocks Radiant Greninja but not Comfey',()=>{
 test('Battle VIP Pass is only legal during the first personal turn; Mirage Gate needs seven Lost Zone cards',()=>{
  const m=prepared({hand:['FST/225','LOR/163'],lost:6});assert.ok(!m.decision.options.some(a=>a.kind==='play'&&['FST/225','LOR/163'].includes(a.card)));
  const n=prepared({hand:['LOR/163'],lost:7});assert.ok(n.decision.options.some(a=>a.kind==='play'&&a.card==='LOR/163'));
+});
+
+test('Mew VMAX Double Turbo exact list, 60 full mirror and Giratina matchups',()=>{
+ const mew=HISTORICAL_TRAINING_DECKS.find(d=>d.id==='mew-dte');
+ assert.deepEqual(mew.cards,Object.fromEntries(HISTORICAL_LISTS.find(d=>d.id===mew.id).cards.map(c=>[c.cardId,c.count])));
+ for(const foe of ['mew-dte','giratina-lost-zone'])for(let i=0;i<30;i++){
+  const m=createMiniTcgMatch([mew.id,foe],{format:'standard',historical:true,random:seeded(i+1),first:i%2});
+  let n=0;while(m.decision&&n++<1500)m.dispatch(chooseMiniTcgAction(m.state,m.decision,'pro'));
+  assert.ok(m.state.result,'unfinished match '+foe+' '+i);
+  for(const p of m.state.players)assert.deepEqual(counts(owned(m.state,p)),HISTORICAL_TRAINING_DECKS.find(d=>d.id===p.deckId).cards);
+ }
+});
+test('Forest Seal Stone usable despite Path to the Peak, consumes shared VSTAR Power',()=>{
+ const m=prepared({active:'FST/113',hand:['SIT/156'],stadium:'CRE/148'}), p=m.state.players[0];
+ select(m,a=>a.kind==='tool'&&a.card==='SIT/156'&&a.target===p.active);
+ select(m,a=>a.kind==='ability'&&a.card==='SIT/156');
+ drain(m);assert.equal(p.vstarUsed,true);
+ assert.ok(!m.decision.options.some(a=>a.card==='SIT/156'&&a.kind==='ability'));
+});
+test('Fusion Strike Energy cannot be manually attached to a non-Fusion Pokémon',()=>{
+ const m=prepared({active:'LOR/79',bench:['FST/113'],hand:['FST/244']});
+ assert.ok(m.decision.options.some(a=>a.kind==='attach'&&a.card==='FST/244'&&a.target===m.state.players[0].bench[0]));
+ assert.ok(!m.decision.options.some(a=>a.kind==='attach'&&a.card==='FST/244'&&a.target===m.state.players[0].active));
+});
+test('Choice Belt boosts attacks against Pokémon V and Double Turbo reduces attack damage',()=>{
+ const m=prepared({active:'FST/113',energy:['FST/244','BRS/151'],hand:['PAL/176']});
+ const p=m.state.players[0],q=m.state.players[1];select(m,a=>a.kind==='tool'&&a.card==='PAL/176'&&a.target===p.active);
+ select(m,a=>a.kind==='attack'&&a.attackIndex===1);if(m.decision.prompt==='returnUnit')select(m,a=>a.kind==='pass');
+ assert.equal(q.active.damage,80);
+});
+test('Lost Vacuum puts the payment and targeted stadium in the respective owners Lost Zones',()=>{
+ const m=prepared({active:'FST/113',hand:['LOR/162','SVE/3'],stadium:'CRE/148'});
+ select(m,a=>a.kind==='play'&&a.card==='LOR/162');select(m,a=>a.card==='SVE/3');select(m,a=>a.card==='CRE/148');
+ assert.equal(m.state.stadium,null);assert.ok(m.state.players[0].lostZone.includes('SVE/3'));assert.ok(m.state.players[1].lostZone.includes('CRE/148'));
+});
+
+test('Mew Fusion Strike exact list and 60 full historical matchup games',()=>{
+ const d=HISTORICAL_TRAINING_DECKS.find(d=>d.id==='mew-fusion-strike');
+ assert.deepEqual(d.cards,Object.fromEntries(HISTORICAL_LISTS.find(l=>l.id===d.id).cards.map(c=>[c.cardId,c.count])));
+ for(const foe of ['mew-fusion-strike','giratina-lost-zone','mew-dte'])for(let i=0;i<20;i++){
+  const m=createMiniTcgMatch([d.id,foe],{format:'standard',historical:true,random:seeded(i+1),first:i%2});let n=0;
+  while(m.decision&&n++<1500)m.dispatch(chooseMiniTcgAction(m.state,m.decision,'pro'));
+  assert.ok(m.state.result,'unfinished '+foe+' '+i);
+  for(const p of m.state.players)assert.deepEqual(counts(owned(m.state,p)),HISTORICAL_TRAINING_DECKS.find(d=>d.id===p.deckId).cards);
+ }
+});
+test('Hisuian Heavy Ball swaps a Basic Pokémon prize without changing prize count',()=>{
+ const m=prepared({hand:['ASR/146']});const p=m.state.players[0];p.prizes[2]='FST/113';
+ select(m,a=>a.kind==='play'&&a.card==='ASR/146');
+ select(m,a=>a.card==='FST/113');
+ assert.equal(p.prizes.length,6);assert.ok(p.prizes.includes('ASR/146'));assert.ok(p.hand.includes('FST/113'));assert.ok(!p.discard.includes('ASR/146'));
+});
+test('Technical Machine Devolution returns top evolution and discards tool after the turn',()=>{
+ const m=prepared({active:'FST/113',energy:['FST/244'],hand:['PAR/177']});const p=m.state.players[0],q=m.state.players[1];
+ q.active.stack.push('LOR/131');
+ select(m,a=>a.kind==='tool'&&a.card==='PAR/177'&&a.target===p.active);
+ select(m,a=>a.kind==='attack'&&a.card==='PAR/177');
+ assert.deepEqual(q.active.stack,['LOR/130']);assert.ok(q.hand.includes('LOR/131'));assert.equal(p.active.tool,null);assert.ok(p.discard.includes('PAR/177'));
 });

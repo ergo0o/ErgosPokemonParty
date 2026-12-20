@@ -16,6 +16,7 @@ export const energy = id => ['Basic Energy', 'Special Energy'].includes(cards[id
 export const basicEnergy = id => cards[id]?.kind === 'Basic Energy';
 export const fullName = id => cards[id]?.rule ?? cards[id]?.species;
 export const cardOf = unit => cards[unit.stack.at(-1)];
+const pokemonV=unit=>/ V(?:MAX|STAR)?$/.test(cardOf(unit).name);
 export function historicalAbilityDisabled(state,unit) {
   if(state.stadium?.id==='CRE/148'&&cardOf(unit).ruleBox)return true;
   if(cardOf(unit).stage===0&&cardOf(unit).prizeValue===2&&cardOf(unit).name.endsWith(' V')){
@@ -79,6 +80,7 @@ export function attackDamage(state, attacker, target, base, { ignoreWeakness = f
   if (!ignoreTargetEffects && target.stack.at(-1) === 'TWM/112' && from.ability && !(from.type === 'Colorless' && state.stadium?.id === 'DRI/180') && attacker.owner !== target.owner) { result.total = 0; return result; }
 
   if (from.type === 'Fighting') result.bonus = miniTurnEffectAmount(state.players[attacker.owner], 'fightingDamageBonus', state.turn);
+  if(attacker.tool==='PAL/176'&&pokemonV(target))result.bonus+=30;
   if (from.fusionStrike) result.bonus += miniTurnEffectAmount(state.players[attacker.owner], 'powerTablet', state.turn);
   result.bonus -= 20 * attacker.energy.filter(id=>id==='BRS/151').length;
   const clefairyWeakness = from.type === 'Psychic' && to.type === 'Dragon' &&
@@ -271,7 +273,7 @@ function rulesFor(state) {
   const p = state.players[state.current];
   const q = state.players[1 - state.current];
   const r = {
-    state, p, q, cards, field, benched, pokemon, basic, energy, basicEnergy, fullName, cardOf, source: null,
+    state, p, q, cards, blocked:target=>blocksAttackEffect(state,target,p.index), field, benched, pokemon, basic, energy, basicEnergy, fullName, cardOf, source: null,
     space: player => openBenchSlots(player).length, shuffle: items => shuffle(state, items),
     shuffleHand: player => shuffleHandIntoDeck(state, player),
     discardHand(player) {
@@ -326,7 +328,9 @@ function rulesFor(state) {
     energyCount: (unit, symbol) => unit.energy.reduce((sum, id) => sum + [...energyUnits(unit, id, state)].filter(type => symbol === '*' || type === symbol || type === '*').length, 0),
     deal(attacker, target, base, options) {
       const report = attackDamage(state, attacker, target, base, options);
+      const fullHp=target.damage===0;
       target.damage += report.total;
+      if(state.resolvingAttack&&attacker.owner!==target.owner&&target.tool==='LOR/154'&&pokemonV(target)&&fullHp&&report.total>0&&remainingHp(state,target)<=0)state.boxDisasterTriggers.push(attacker);
       if (state.resolvingAttack && state.handheldFanTriggers && report.total > 0 &&
           attacker.owner !== target.owner && active(state, target) && target.tool === 'TWM/150' &&
           state.stadium?.id !== 'TWM/153') {
@@ -431,7 +435,9 @@ function* settleKnockouts(state) {
     for (const unit of losses[player.index]) {
       if (state.turn > 0 && state.current !== player.index && !state.inCheckup) player.lastOpponentTurnKnockout = state.turn;
       state.motion?.push({ kind: 'knockout', player: player.index, unit: unit.id, card: unit.stack.at(-1) });
-      player.discard.push(...removeFromField(player, unit));
+      const departing=removeFromField(player,unit);
+      if(state.stadium?.id==='LOR/161'){player.lostZone.push(...unit.stack);player.discard.push(...departing.slice(unit.stack.length));}
+      else player.discard.push(...departing);
     }
   }
   yield* reconcileBenches(state);
@@ -477,7 +483,7 @@ function legalActions(r) {
       }
     }
     if (energy(id) && !state.attached && !(card.aceSpec && field(q).some(u => u.stack.at(-1) === 'SFA/40' && u.tool))) {
-      for (const target of field(p)) actions.push({ ...action, kind: 'attach', target });
+      for (const target of field(p).filter(u=>id!=='FST/244'||cardOf(u).fusionStrike)) actions.push({ ...action, kind: 'attach', target });
     }
     const aceLocked = card.aceSpec && field(q).some(u => u.stack.at(-1) === 'SFA/40' && u.tool);
     if (card.kind === 'Tool' && !aceLocked) {
@@ -492,6 +498,7 @@ function legalActions(r) {
   for (const target of field(p)) {
     const id = target.stack.at(-1);
     const ability = abilities[id];
+    if(target.tool==='SIT/156'&&pokemonV(target)&&!p.vstarUsed&&p.deck.length)actions.push({kind:'ability',card:'SIT/156',target});
     if (!(state.stadium?.id === 'DRI/180' && cardOf(target).type === 'Colorless') && !historicalAbilityDisabled(state,target) && ability && !ability.onPlay && target.usedTurn !== state.turn && ability.legal(r, target)) actions.push({ kind: 'ability', card: id, target });
   }
   const stadium = stadiums[state.stadium?.id];
@@ -502,6 +509,8 @@ function legalActions(r) {
     }
   }
   if (state.turn !== 1 && canAttackOrRetreat(p.active)) {
+    if(p.active.tool==='PAR/177'&&!miniAttackLocked(p.active,99,state.turn)&&!missingEnergy(p.active,'C',state))
+      actions.push({kind:'attack',card:'PAR/177',copyCard:'PAR/177',attackIndex:0,attack:cards['PAR/177'].attacks[0],target:q.active});
     const id = p.active.stack.at(-1);
     for (const [attackIndex, attack] of cards[id].attacks.entries()) {
       if (!miniAttackLocked(p.active, attackIndex, state.turn) && (id === 'LOR/50' && p.lostZone.length >= 4 || !missingEnergy(p.active, attack.cost, state)) && (id !== 'FST/114' || attackIndex !== 0 || benched(p).some(u=>cardOf(u).fusionStrike&&cardOf(u).attacks.some(at=>at.name!=='Cross Fusion Strike'))) && (id !== 'LOR/70' || p.lostZone.length >= 10) && (id !== 'LOR/131' || attackIndex !== 1 || (p.lostZone.length >= 10 && !p.vstarUsed))) {
@@ -579,11 +588,12 @@ function* apply(r, action) {
     case 'play':
       remove(p.hand, index);
       if (cards[card].kind === 'Supporter') state.supporter = cards[card].rule;
+      r.skipTrainerDiscard=false;
       yield* trainers[cards[card].rule].run(r);
-      p.discard.push(card);
+      if(!r.skipTrainerDiscard)p.discard.push(card);
       break;
     case 'ability':
-      target.usedTurn = state.turn;
+      if(card!=='SIT/156')target.usedTurn = state.turn;
       yield* abilities[card].run(r, target);
       break;
     case 'useStadium':
@@ -604,10 +614,12 @@ function* apply(r, action) {
         state.attackUser = p.active;
         state.boomerangReturns = [];
         state.handheldFanTriggers = [];
+        state.boxDisasterTriggers = [];
         try {
           if (run) yield* run(r, p.active, target, action.attack.damage);
           else r.deal(p.active, target, action.attack.damage);
           if (action.attack.lockAttack) yield* r.lockAttack(target);
+          for(const attacker of state.boxDisasterTriggers)if(field(p).includes(attacker))attacker.damage+=80;
           for (const {target: unit, id} of state.boomerangReturns) {
             if (!field(p).includes(unit)) continue;
             const index = p.discard.lastIndexOf(id);
@@ -627,6 +639,7 @@ function* apply(r, action) {
           delete state.attackUser;
           delete state.boomerangReturns;
           delete state.handheldFanTriggers;
+          delete state.boxDisasterTriggers;
         }
       }
       break;
@@ -757,6 +770,7 @@ function* playMatch(state, openingHands, prepared = false) {
       r.discardAttached(unit, ignition);
       unit.energy = unit.energy.filter(id => id !== 'WHT/86');
     }
+    for(const u of field(p))if(u.tool==='PAR/177'){p.discard.push(u.tool);u.tool=null;}
     state.inCheckup = true;
     checkMiniConditions(state.players.map(player => player.active).filter(Boolean), state.turn, state.current, r.coin,
       (condition, damage, unit) => state.motion?.push({ kind: 'conditionDamage', condition, damage, unit: unit.id, name: cardOf(unit).name }));
