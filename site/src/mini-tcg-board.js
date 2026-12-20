@@ -28,6 +28,7 @@ const prompts = {
   tachyon: 'Tachyon Bits: Wähle ein gegnerisches Pokémon für zwei Schadensmarken oder verzichte.',
   moveCountersFrom: 'Wähle ein Pokémon, von dem du Schadensmarken verschieben möchtest.',
   moveCountersTo: 'Wähle ein anderes Pokémon für die Schadensmarken.',
+  thortonTarget: 'Wähle das Basis-Pokémon, das du durch die Karte aus dem Ablagestapel ersetzen möchtest.',
   transferSource: 'Wähle ein Bank-Pokémon, von dem du Feuer-Energie verschieben möchtest.',
   selfDamage: 'Wähle eines deiner Pokémon für den Rückstoßschaden.',
   starter: 'Wähle dein aktives Basis-Pokémon.',

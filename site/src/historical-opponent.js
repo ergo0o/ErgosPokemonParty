@@ -54,6 +54,7 @@ export function historicalDecisionScore(state,decision,a){
  if(['gholdengo','palkia-ice-rider'].includes(p.deckId))return waterMetalScore(state,decision,a,p,q);
  if(['klawf-electrode','regigigas'].includes(p.deckId))return regiKlawfScore(state,decision,a,p,q);
  if(p.deckId==='rapid-strike-urshifu-inteleon')return rapidScore(state,decision,a,p,q);
+ if(p.deckId==='zoroark-toolbox')return toolboxScore(state,decision,a,p,q);
  if(p.deckId==='banette')return banetteScore(state,decision,a,p,q);
  if(p.deckId==='gardevoir')return psychicScore(state,decision,a,p,q);
  if(p.deckId==='roaring-moon')return darkScore(state,decision,a,p,q);
@@ -942,5 +943,79 @@ function rapidScore(state,d,a,p,q){
  if(['switch','promote','forcedSwitch'].includes(pr))return power(u)+prio(cid);
  if(pr==='discard')return -prio(id);
  if(['searchHand','searchBench','recover','recoverEnergy','recycle'].includes(pr))return k==='pass'?0:prio(id);
+ return null;
+}
+
+function toolboxScore(state,d,a,p,q){
+ const id=a.card,u=a.target,cid=top(u),k=a.kind,pr=d.prompt,f=field(p),behind=p.prizes.length>q.prizes.length;
+ const attackers=['PAF/12','EVS/120','ASR/85','PGO/20','ASR/96','SVI/57','SVI/29'];
+ const zor=f.filter(v=>['EVS/102','EVS/103'].includes(top(v))).length,ralts=f.filter(v=>['ASR/60','SIT/68','ASR/62'].includes(top(v))).length;
+ const hp=q.active?remainingHp(state,q.active):0;
+ const haveVMAX=field(q).some(v=>cardOf(v).name.endsWith(' VMAX'));
+ function raw(x,i){
+  if(x==='PAF/12')return i===0?0:240;
+  if(x==='EVS/120')return i===0?50*field(q).filter(v=>cardOf(v).ability).length:80+(cardOf(q.active).name.match(/ V(?:STAR|MAX)?$/)?80:0);
+  if(x==='ASR/85')return i===0?10+30*benched(q).length:150;
+  if(x==='ASR/96')return 160;
+  if(x==='SVI/29')return i===0?20:180;
+  return 0;
+ }
+ const costFor=x=>({'EVS/103':'CC','PAF/12':'RRC','EVS/120':'C','ASR/85':'CC','PGO/20':'CC','ASR/96':'CCC','SVI/57':'CCC','SVI/29':'GCC','ASR/62':'PCC'}[x]??'CC');
+ function transformValue(x){
+  if(!q.active||!p.active)return 0;
+  if(x==='PGO/20')return q.prizes.length===1&&p.prizes.length<=2&&(p.hand.includes('BRS/151')||behind&&p.hand.includes('PAL/192'))?5000:20;
+  if(x==='SVI/57')return q.deck.length<=7&&behind?350:25;
+  if(x==='ASR/96'&&!haveVMAX&&!behind)return 15;
+  if(['PAF/12','SVI/29'].includes(x)&&!behind)return 10;
+  const fake={...p.active,stack:[x],energy:[]};const en=p.hand.filter(energy).find(e=>gap(state,{...fake,energy:[e]},costFor(x))===0);
+  if(!en&&!(x==='ASR/96'&&haveVMAX))return 20;
+  const v={...fake,energy:en?[en]:[]};const n=Math.max(damageAmount(state,v,q.active,raw(x,0)),behind?damageAmount(state,v,q.active,raw(x,1)):0);
+  return n>=hp?1000+n:n;
+ }
+ const prio=x=>x==='EVS/102'?zor<3?240:20:x==='EVS/103'?f.some(v=>top(v)==='EVS/102')?260:50:x==='ASR/60'?ralts<2?200:35:x==='SIT/68'?f.some(v=>top(v)==='ASR/60')?245:45:x==='ASR/62'?f.some(v=>top(v)==='SIT/68')?210:55:attackers.includes(x)?p.discard.includes(x)?15:100+Math.min(100,transformValue(x)*.25):energy(x)?160:x==='LOR/153'?180:45;
+ function value(v,i,at){
+  if(!v||!q.active||v.asleep||v.paralyzed||miniAttackLocked(v,i,state.turn)||gap(state,v,at.cost))return -1;
+  const x=top(v);let n=at.damage;
+  if(x==='PGO/20'&&i===1)return q.prizes.length===1?2500:-20;
+  if(x==='SVI/57'&&i===1)return q.deck.length<=9?500:75;
+  if(attackers.includes(x)&&!['PGO/20','SVI/57'].includes(x))n=raw(x,i);
+  if(x==='PAF/12'&&i===1&&!v.energy.some(e=>e==='PAL/192'&&behind))n=120;
+  if(x==='SVI/29'&&i===1&&!v.energy.some(e=>e==='PAL/192'&&behind))n=90;
+  const damage=damageAmount(state,v,q.active,n);return damage>=hp?1300:damage;
+ }
+ const power=v=>v?Math.max(0,...cardOf(v).attacks.map((at,i)=>value(v,i,at))):0,cur=power(p.active);
+ if(pr==='starter')return id==='EVS/102'?400:id==='ASR/60'?260:prio(id);
+ if(pr==='openingBench')return k==='pass'?60:prio(id);
+ if(pr==='action'){
+  if(k==='end')return 0;
+  if(k==='bench')return prio(id)>100?1200+prio(id):-20;
+  if(k==='evolve')return 1950;
+  if(k==='ability'){
+   if(id==='SIT/68')return p.deck.length>3?1700:-10;
+   if(id==='ASR/62')return p.deck.length>3?1600:-10;
+   if(id==='EVS/103'){
+    const best=Math.max(0,...p.discard.filter(c=>attackers.includes(c)).map(transformValue));
+    return u===p.active&&best>Math.max(70,cur)?1800:best>500&&u!==p.active&&f.length>=3&&!f.some(v=>attackers.includes(top(v)))?1000:-20;
+   }
+  }
+  if(k==='attach'){const gain=gap(state,u,costFor(cid))-gap(state,{...u,energy:[...u.energy,id]},costFor(cid));return gain>0?(cid==='EVS/103'&&p.discard.some(c=>attackers.includes(c)&&transformValue(c)>100)&&u===p.active?-20:850+gain*100+(u===p.active?200:0)):-20;}
+  if(k==='retreat')return power(u)>cur+50?600+Math.min(700,power(u)):-20;
+  if(k==='attack')return 100+value(p.active,a.attackIndex,a.attack);
+  if(k==='stadium')return 500;
+  if(k==='useStadium')return f.length<5?1500:-20;
+  if(k==='play'){
+   if(['FST/225','BST/129'].includes(id))return zor<3||ralts<2?1650:-20;
+   if(id==='SVI/196')return zor<2||f.some(v=>top(v)==='EVS/102'||top(v)==='ASR/60')?1500:-20;
+   if(id==='LOR/153')return f.some(v=>top(v)==='EVS/102'||top(v)==='ASR/60')?1800:950;
+   if(['PAL/185','SVI/189','BRS/138','EVS/164'].includes(id))return p.deck.length>4&&p.hand.length<5?1300:-20;
+   if(id==='PAL/188')return p.deck.length<8||p.discard.filter(x=>['EVS/102','EVS/103'].includes(x)).length>=3?1250:-20;
+   if(id==='LOR/167')return p.discard.includes('EVS/102')&&f.some(v=>top(v)==='ASR/60')&&zor<2?1050:-20;
+  }
+ }
+ if(pr==='recover'&&d.source==='EVS/103')return transformValue(id);
+ if(pr==='discard')return attackers.includes(id)?350+transformValue(id)*.05:-prio(id);
+ if(pr==='thortonTarget')return cid==='EVS/102'?-20:100;
+ if(['switch','promote','forcedSwitch'].includes(pr))return power(u)+(cid==='EVS/103'?200:0)+prio(cid);
+ if(['searchHand','searchBench','recover','recycle'].includes(pr))return k==='pass'?0:prio(id);
  return null;
 }

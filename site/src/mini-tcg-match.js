@@ -48,6 +48,7 @@ export const providesMiniEnergy = (unit, id, symbol) => [...energyUnits(unit, id
 
 export function missingEnergy(unit, cost, state, toolAttack=false) {
   if(!toolAttack&&state&&unit.stack.at(-1)==='LOR/118'&&!historicalAbilityDisabled(state,unit))for(const foe of field(state.players[1-unit.owner]))if(cardOf(foe).fusionStrike||cardOf(foe).singleStrike||cardOf(foe).rapidStrike)cost=cost.replace('C','');
+  if(!toolAttack&&state&&unit.stack.at(-1)==='ASR/96'&&!historicalAbilityDisabled(state,unit)&&field(state.players[1-unit.owner]).some(u=>cardOf(u).name.endsWith(' VMAX')))cost=cost.replace(/C/g,'');
   if(!toolAttack&&state&&unit.stack.at(-1)==='CRZ/20'&&!historicalAbilityDisabled(state,unit))for(let i=0;i<6-state.players[1-unit.owner].prizes.length;i++)cost=cost.replace('C','');
   const symbols = unit.energy.flatMap(id => [...energyUnits(unit, id, state)]);
   let missing = 0;
@@ -335,6 +336,15 @@ function rulesFor(state) {
     switch: (player, target) => { if (!blocksAttackEffect(state, player.active, p.index)) switchActive(state, player, target); },
     bench: (player, id) => bench(state, player, id),
     evolve: (target, id, fromHand = false) => evolve(r, target, id, fromHand),
+    transformUnit(player,unit,id){
+      const replacement=newUnit(state,player.index,id);
+      const slot=player.bench.indexOf(unit);
+      if(player.active===unit)player.active=replacement;
+      else if(slot>=0)player.bench[slot]=replacement;
+      else throw Error('Transformation target not in play');
+      player.discard.push(...unit.stack,...unit.energy,...(unit.tool?[unit.tool]:[]));
+      return replacement;
+    },
     returnUnit(player, unit, zone) {
       if (blocksAttackEffect(state, unit, p.index)) return false;
       const departing = removeFromField(player, unit);
@@ -546,7 +556,7 @@ function legalActions(r) {
     const id = p.active.stack.at(-1);
     for (const [attackIndex, attack] of cards[id].attacks.entries()) {
       if(state.turn===1&&!(id==='BRS/45'&&attackIndex===0))continue;
-      if (!(id==='EVS/83'&&attackIndex===0&&p.yogaLoopTurn===p.turns-1) && !miniAttackLocked(p.active, attackIndex, state.turn) && (id === 'LOR/50' && p.lostZone.length >= 4 || !missingEnergy(p.active, attack.cost, state)) && (id !== 'FST/114' || attackIndex !== 0 || benched(p).some(u=>cardOf(u).fusionStrike&&cardOf(u).attacks.some(at=>at.name!=='Cross Fusion Strike'))) && (id !== 'LOR/70' || p.lostZone.length >= 10) && (id !== 'LOR/131' || attackIndex !== 1 || (p.lostZone.length >= 10 && !p.vstarUsed))) {
+      if (!(id==='PGO/20'&&attackIndex===1&&q.prizes.length!==1) && !(id==='EVS/83'&&attackIndex===0&&p.yogaLoopTurn===p.turns-1) && !miniAttackLocked(p.active, attackIndex, state.turn) && (id === 'LOR/50' && p.lostZone.length >= 4 || !missingEnergy(p.active, attack.cost, state)) && (id !== 'FST/114' || attackIndex !== 0 || benched(p).some(u=>cardOf(u).fusionStrike&&cardOf(u).attacks.some(at=>at.name!=='Cross Fusion Strike'))) && (id !== 'LOR/70' || p.lostZone.length >= 10) && (id !== 'LOR/131' || attackIndex !== 1 || (p.lostZone.length >= 10 && !p.vstarUsed))) {
         actions.push({ kind: 'attack', card: id, attackIndex, attack, target: q.active });
       }
       if (id === '30C/66') {
