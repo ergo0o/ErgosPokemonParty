@@ -22,3 +22,4 @@
 .miniVstarMarker small{grid-column:1/-1;font-size:.72em;text-align:center;font-weight:700;color:inherit}
 .miniVstarMarker.miniVstarUsed{background:linear-gradient(155deg,#555961,#22272c);color:#e3e5e8;border-color:#777;box-shadow:none}
 .miniVstarUsed b{text-decoration:line-through}
+.offlineTrainingLink{display:inline-block;margin:8px 0;color:#a4d9ef;text-decoration:underline;text-underline-offset:3px}

@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {resolve,extname,sep} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {createRequire} from 'node:module';
+const {chromium}=createRequire(import.meta.url)('playwright');
+const site=fileURLToPath(new URL('../../site/',import.meta.url));
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp'};
+test('mobile offline PWA caches the independent shell and card pack, reloads and starts a historical match without network',{timeout:210000},async t=>{
+ const png=await readFile(resolve(site,'offline/icon-192.png'));
+ const served=[];
+ const server=createServer(async(req,res)=>{
+  try{
+   const url=new URL(req.url,'http://localhost');served.push(url.pathname);
+   const path=resolve(site,'.'+(url.pathname==='/offline/'?'/offline/index.html':decodeURIComponent(url.pathname)));
+   if(!path.startsWith(resolve(site)+sep)){res.writeHead(403);return res.end();}
+   if(url.pathname.startsWith('/api/')){res.writeHead(500);return res.end('Offline app must not call API');}
+   if(extname(path)==='.png'||extname(path)==='.webp'){res.writeHead(200,{'Content-Type':'image/png'});return res.end(png);}
+   res.writeHead(200,{'Content-Type':types[extname(path)]||'application/octet-stream'});res.end(await readFile(path));
+  }catch{if(!res.headersSent)res.writeHead(404);res.end();}
+ });
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>{server.closeAllConnections();server.close();});
+ const origin='http://127.0.0.1:'+server.address().port;
+ const browser=await chromium.launch({headless:true,args:['--no-sandbox'],...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{})});t.after(()=>browser.close());
+ const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'allow',reducedMotion:'reduce'});t.after(()=>context.close());
+ const pattern='https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/**';
+ await context.route(pattern,route=>route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*','Content-Type':'image/png'},body:png}));
+ const page=await context.newPage(),errors=[];
+ page.on('pageerror',e=>{errors.push(e.message);console.error('Offline page error:',e.message);});
+ page.on('dialog',d=>d.accept());
+ await page.goto(origin+'/offline/',{waitUntil:'domcontentloaded'});
+ await page.locator('.miniPlaySetup').waitFor();
+ await page.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith('/offline/sw.js'),{timeout:35000});
+ await page.locator('#packState').filter({hasText:/Kartenbilder gespeichert/}).waitFor();
+ assert.equal(await page.locator('[name=own] option').count(),16);
+ assert.equal(await page.evaluate(()=>typeof window.TCGAccount),'undefined');
+ assert.equal(await page.evaluate(async()=> (await navigator.serviceWorker.getRegistration()).scope),origin+'/offline/');
+ // A malformed packet must be refused before the worker makes any request.
+ const denied=await page.evaluate(()=>new Promise(resolve=>{
+   const ch=new MessageChannel();ch.port1.onmessage=e=>resolve(e.data);
+   navigator.serviceWorker.controller.postMessage({type:'prepare',urls:[location.origin+'/api/access']},[ch.port2]);
+ }));assert.equal(denied.type,'error');
+ await page.locator('#download').click();
+ await page.locator('#packState').filter({hasText:'Offline-Paket gespeichert. Du kannst die App jetzt ohne Internet öffnen.'}).waitFor({timeout:100000});
+ const saved=await page.evaluate(async()=>{const media=await caches.open('ergo-offline-media-v1');return (await media.keys()).length;});
+ assert.ok(saved>=154);
+ assert.ok(!served.some(path=>path.startsWith('/api/')));
+ // Disable every external route and the connection. Fresh navigation must be served by the SW.
+ await context.unroute(pattern);
+ await context.setOffline(true);const requestsBefore=served.length;
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('#connection').filter({hasText:'Offline'}).waitFor();
+ await page.locator('#packState').filter({hasText:'Paket auf diesem Gerät gespeichert.'}).waitFor();
+ assert.equal(await page.locator('[name=own] option').count(),16);
+ const form=page.locator('.miniPlaySetup');
+ await form.locator('[name=own]').selectOption('giratina-lost-zone');
+ await form.locator('[name=opponent]').selectOption('mew-fusion-strike');
+ await form.locator('[name=difficulty]').selectOption('pro');
+ assert.ok(await page.locator('[data-deck-preview=own] img').evaluate(img=>img.decode().then(()=>img.naturalWidth>0)));
+ await page.evaluate(()=>{let seed=14,first=true;Math.random=()=>{if(first){first=false;return .1;}return ((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/2**32;};});
+ await form.locator('button[type=submit]').click();
+ await page.locator('[data-side=heads]').click();
+ const first=page.locator('[data-first="0"]'),board=page.locator('.standardTcgField');
+ await Promise.race([first.waitFor({timeout:25000}).catch(()=>{}),board.waitFor({timeout:25000}).catch(()=>{})]);
+ if(await first.isVisible())await first.click();
+ await board.waitFor({timeout:25000});
+ assert.match(await page.locator('.miniHeader h1').innerText(),/Historisches TCG/);
+ assert.equal(await page.locator('.miniVstarMarker').count(),2);
+ assert.equal(await page.locator('.miniLostZonePortal').count(),2);
+ assert.equal(served.length,requestsBefore,'offline reload and match must not contact local server');
+ assert.deepEqual(errors,[]);
+});

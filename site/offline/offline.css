@@ -1,0 +1,17 @@
+body:has(.offlineHome){background:#101c29;color:#f3f6fb}
+.offlineHome{width:min(940px,100%);margin:0 auto;padding:clamp(12px,3vw,32px);box-sizing:border-box}
+.offlineHeader{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.offlineHeader a{color:#b4d6ec;font-size:.85rem}
+.offlineIntro{padding:25px 0 14px}
+.offlineIntro h1{font-size:clamp(2rem,7vw,3.2rem);line-height:1.1;margin:0 0 12px}
+.offlineIntro p,.offlineHint{color:#b7c9dc;font-size:.95rem;line-height:1.5}
+.offlineConnect{font-weight:700;color:#8edcc5}
+.offlinePanel{border-radius:16px;border:1px solid #455e77;background:#192a3c;padding:clamp(12px,3vw,24px)}
+.offlinePanel>label{display:block;margin-bottom:6px;font-weight:700}
+.offlinePanel>select{width:100%;max-width:450px}
+.offlineDownload{display:grid;gap:8px;margin:18px 0 8px}
+.offlineDownload progress{width:100%;accent-color:#84d5b5}
+.offlineDownload span{font-size:.88rem;min-height:1.3em}
+.offlineInstall{margin-top:12px}
+.offlineInstall p{font-size:.82rem}
+.offlinePanel .miniPlaySetup{margin-top:20px}
