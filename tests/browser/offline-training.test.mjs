@@ -17,7 +17,7 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  const cdn=createServer((req,res)=>{
   cdnRequests.push(req.url);
   if(!req.url.startsWith('/tpci/')){res.writeHead(404);return res.end();}
-  res.writeHead(200,{'Access-Control-Allow-Origin':'*','Content-Type':'image/png'});res.end(png);
+  res.writeHead(200,{'Access-Control-Allow-Origin':'*','Content-Type':'image/png','Cache-Control':'no-store'});res.end(png);
  });
  await new Promise(r=>cdn.listen(0,'127.0.0.1',r));
  t.after(()=>{cdn.closeAllConnections();cdn.close();});

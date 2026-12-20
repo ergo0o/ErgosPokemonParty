@@ -27,14 +27,32 @@ function textCard(card){
  line('Kartenbild nicht verfügbar',579,20,'#94d5ba');
  const data=canvas.toDataURL('image/png');textImages.set(card.image,data);return data;
 }
-window.addEventListener('error',event=>{
- const img=event.target;
+function showTextCard(img){
  if(!(img instanceof HTMLImageElement)||!img.isConnected||img.dataset.offlineTextCard)return;
- const card=cardsByImage.get(img.currentSrc||img.src);if(!card)return;
+ const card=cardsByImage.get(img.src)||cardsByImage.get(img.currentSrc);if(!card)return;
  const fallback=textCard(card);if(!fallback)return;
  img.dataset.offlineTextCard='true';img.alt=card.name+' (Textkarte)';img.src=fallback;
-},true);
-
+}
+window.addEventListener('error',event=>showTextCard(event.target),true);
+// When offline use CacheStorage as the source of truth rather than waiting
+// for browsers to report broken images (or stale memory-cached artwork).
+async function checkOfflineImages(){
+ if(navigator.onLine)return;
+ try{
+  const cache=await caches.open('ergo-offline-media-v1');
+  for(const img of document.querySelectorAll('img[src]')){
+   const url=img.src;
+   if(cardsByImage.has(url)&&!await cache.match(url,{ignoreVary:true})&&img.src===url)showTextCard(img);
+  }
+ }catch{}
+}
+let imageCheckQueued=false;
+function queueImageCheck(){
+ if(navigator.onLine||imageCheckQueued)return;
+ imageCheckQueued=true;queueMicrotask(()=>{imageCheckQueued=false;checkOfflineImages();});
+}
+new MutationObserver(queueImageCheck).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['src']});
+window.addEventListener('offline',queueImageCheck);
 const $=id=>document.getElementById(id);
 // Minimal board host. No authenticated account module, transport, profile or persistence.
 window.$=$;
