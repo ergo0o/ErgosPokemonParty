@@ -42,5 +42,6 @@ jobs:
         run: |
           status=$(curl --silent --show-error --retry 3 -o /dev/null -w '%{http_code}' 'https://ergos-pokemon-party-private.pages.dev/offline/card-image?path=not-a-card')
           test "$status" = "404"
-          curl --fail --silent --show-error --retry 3 --retry-all-errors 'https://ergos-pokemon-party-private.pages.dev/offline/card-image?path=%2Ftpci%2FFST%2FFST_113_R_EN_LG.png' -o /tmp/offline-card-test.png
+          curl --fail --silent --show-error --max-time 20 'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/FST/FST_113_R_EN.png' -o /tmp/limitless-source.png || echo 'Limitless direct source unavailable from CI'
+          curl --fail-with-body --silent --show-error --max-time 25 'https://ergos-pokemon-party-private.pages.dev/offline/card-image?path=%2Ftpci%2FFST%2FFST_113_R_EN_LG.png' -o /tmp/offline-card-test.png || { cat /tmp/offline-card-test.png; exit 1; }
           node -e "const b=require('node:fs').readFileSync('/tmp/offline-card-test.png');if(b.readUInt32BE(0)!==0x89504e47)throw Error('Expected PNG');console.log('Live Limitless PNG received:',b.length,'bytes')"
