@@ -508,6 +508,11 @@ export const stadiums = {
 };
 
 export const abilities = {
+  'BST/37':effect(r=>r.p.rapidStrikeSearchTurn!==r.state.turn&&deckHasCards(r),function* (r){r.p.rapidStrikeSearchTurn=r.state.turn;yield* searchHand(r,id=>r.cards[id].rapidStrike||id==='BST/128');}),
+  'FST/79':effect(r=>r.p.hand.some(id=>r.energy(id)&&r.cards[id].type==='Water'&&id!=='BST/140')&&r.benched(r.q).length>0,function* (r){
+    yield* take(r,'hand','discard',id=>r.energy(id)&&r.cards[id].type==='Water'&&id!=='BST/140',1,id=>r.p.discard.push(id));
+    let targets=r.benched(r.q);for(let i=0;i<2&&targets.length;i++){const {target}=yield* r.pickUnits(r.p,'spreadCounter',targets,false,{counterDamage:20});r.placeCounters(target,20);targets=targets.filter(u=>u!==target);}
+  }),
   'PAR/123':effect((r,u)=>ancientCapsule(u)&&(!r.p.active.poison||!r.q.active.poison),function* (r){r.inflict(r.p.active,'poison');r.inflict(r.q.active,'poison');}),
   'ASR/118':effect((r,u)=>u===r.p.active&&r.p.dragonHoardTurn!==r.state.turn&&r.p.hand.length<4&&deckHasCards(r),function* (r){r.p.dragonHoardTurn=r.state.turn;r.draw(r.p,4-r.p.hand.length);}),
   'ASR/130':effect(r=>regis.every(name=>r.field(r.p).some(u=>r.cardOf(u).species===name))&&r.p.discard.some(r.energy),function* (r){
@@ -796,6 +801,13 @@ function* trinityCharge(r){
 }
 function* dive(r,a,t,n){r.deal(a,t,n);if(r.state.stadium){const pick=yield* r.choose(r.p,'entryAbility',[{kind:'confirm'}],{optional:true});if(pick){const s=r.state.stadium;r.state.players[s.owner].discard.push(s.id);r.state.stadium=null;}}}
 export const attacks = {
+  'FST/78':[null,function* (r,a,t,n){r.deal(a,t,n);if(r.benched(r.q).length){const {target}=yield* r.pickUnits(r.p,'snipe',r.benched(r.q),false,{copyDamage:20});r.deal(a,target,20);}}],
+  'FST/79':[function* (r,a,t,n){const pick=yield* r.choose(r.p,'returnAttached',a.energy.map((card,index)=>({kind:'card',card,index,zone:'attached'})),{optional:true});if(pick){r.p.hand.push(r.remove(a.energy,pick.index));n+=70;}r.deal(a,t,n);}],
+  'BST/87':[function* (r,a,t,n){r.deal(a,t,n);const pick=yield* r.pickUnits(r.p,'switch',r.benched(r.p),true);if(pick)r.switch(r.p,pick.target);}],
+  'BST/88':[function* (r,a,t,n){r.deal(a,t,n+(a.movedTurn===r.state.turn?120:0));},function* (r,a){
+    r.discardAttached(a,a.energy.splice(0));let targets=r.field(r.q);for(let i=0;i<2&&targets.length;i++){const {target}=yield* r.pickUnits(r.p,'snipe',targets,false,{copyDamage:120});r.deal(a,target,120);targets=targets.filter(u=>u!==target);}
+  }],
+  'EVS/83':[function* (r){r.p.yogaLoopTurn=r.p.turns;const {target}=yield* r.pickUnits(r.p,'spreadCounter',r.field(r.q),false,{counterDamage:20,yogaLoop:true});if(r.placeCounters(target,20)&&r.remainingHp(target)<=0)r.state.extraYogaTurn=true;},function* (r,a,t,n){r.deal(a,t,n,{ignoreResistance:true});}],
   'PAR/105':[function* (r,a,t,n){r.deal(a,t,n+(conditions(a)?160:0));},function* (r,a,t,n){r.deal(a,t,n);r.inflict(a,'burn');}],
   'PR-SW/294':[function* (r,a,t){r.deal(a,t,100*conditions(a));},function* (r,a,t,n){r.deal(a,t,n);r.discardAttached(a,a.energy.splice(0));}],
   'PAR/123':[function* (r,a,t,n){r.deal(a,t,n);r.affect(a,'attackLock',{turn:r.state.turn+2});}],

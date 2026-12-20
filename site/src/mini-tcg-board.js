@@ -58,6 +58,7 @@ const prompts = {
   forcedSwitch: 'Wähle das Bank-Pokémon, das du einwechselst.',
   accelerate: 'Wähle ein Pokémon für die Energie.',
   discardAttached: 'Wähle eine angelegte Energie für den Ablagestapel.',
+  returnAttached: 'Wähle eine angelegte Energie für deine Hand oder verzichte.',
   transferAttached: 'Wähle eine angelegte Energie zum Verschieben.',
 };
 
@@ -973,6 +974,7 @@ const energyBadge = {
   L: ['lightning', 'Blitz'], P: ['psychic', 'Psycho'], F: ['fighting', 'Kampf'],
   D: ['darkness', 'Unlicht'], M: ['metal', 'Metall'], C: ['colorless', 'Farblos'],
   '*': ['any', 'beliebiger Typ'],
+  '~': ['any', 'Wasser oder Kampf'],
 };
 
 function stackLayers(unit) {

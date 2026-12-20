@@ -34,6 +34,7 @@ export function energyUnits(unit, cardId, state) {
       field(state.players[unit.owner]).some(u => u.stack.at(-1) === 'MEG/10')) return 'GG';
   switch (cardId) {
     case 'BRS/151': return 'CC';
+    case 'BST/140': return cardOf(unit).rapidStrike?'~~':'';
     case 'PAL/192': return state&&cardOf(unit).stage>0&&!cardOf(unit).ruleBox&&state.players[unit.owner].prizes.length>state.players[1-unit.owner].prizes.length?'***':'C';
     case 'FST/244': return cardOf(unit).fusionStrike ? '*' : '';
     case 'WHT/86': return cardOf(unit).stage ? 'CCC' : 'C';
@@ -43,7 +44,7 @@ export function energyUnits(unit, cardId, state) {
   }
 }
 
-export const providesMiniEnergy = (unit, id, symbol) => [...energyUnits(unit, id)].some(type => type === symbol || type === '*');
+export const providesMiniEnergy = (unit, id, symbol) => [...energyUnits(unit, id)].some(type => type === symbol || type === '*' || (type==='~'&&'WF'.includes(symbol)));
 
 export function missingEnergy(unit, cost, state, toolAttack=false) {
   if(!toolAttack&&state&&unit.stack.at(-1)==='LOR/118'&&!historicalAbilityDisabled(state,unit))for(const foe of field(state.players[1-unit.owner]))if(cardOf(foe).fusionStrike||cardOf(foe).singleStrike||cardOf(foe).rapidStrike)cost=cost.replace('C','');
@@ -52,6 +53,7 @@ export function missingEnergy(unit, cost, state, toolAttack=false) {
   let missing = 0;
   for (const symbol of cost.replace(/C/g, '')) {
     let index = symbols.indexOf(symbol);
+    if (index < 0 && 'WF'.includes(symbol)) index = symbols.indexOf('~');
     if (index < 0) index = symbols.indexOf('*');
     if (index < 0) missing++;
     else symbols.splice(index, 1);
@@ -270,7 +272,7 @@ export function retreatCost(unit, state) {
   if (state?.stadium?.id === 'JTG/152' && cardOf(unit).species.startsWith("N's ")) return 0;
   if (state && cardOf(unit).stage === 0 && field(state.players[unit.owner]).some(u => u.stack.at(-1) === 'SSP/76')) return 0;
   const increase = state ? miniTurnEffectAmount(unit, 'retreatCostIncrease', state.turn) : 0;
-  return Math.max(0, cardOf(unit).retreat + increase + (state?.stadium?.id==='PAL/175'&&cardOf(unit).stage===0&&cardOf(unit).type!=='Fighting'?1:0) - (state?.stadium?.id==='SVI/167'&&cardOf(unit).stage===0?1:0) - (state?.stadium?.id !== 'TWM/153' && ['BLK/79','ASC/181'].includes(unit.tool) ? 2 : 0));
+  return Math.max(0, cardOf(unit).retreat + increase - (state?.stadium?.id==='BST/138'&&cardOf(unit).rapidStrike?2:0) + (state?.stadium?.id==='PAL/175'&&cardOf(unit).stage===0&&cardOf(unit).type!=='Fighting'?1:0) - (state?.stadium?.id==='SVI/167'&&cardOf(unit).stage===0?1:0) - (state?.stadium?.id !== 'TWM/153' && ['BLK/79','ASC/181'].includes(unit.tool) ? 2 : 0));
 }
 
 export function retreatPayments(unit, state) {
@@ -340,8 +342,8 @@ function rulesFor(state) {
       state.motion?.push({ kind: 'returnUnit', player: player.index, unit: unit.id, cards: departing, zone });
       return true;
     },
-    providesEnergy: (unit, id, symbol) => [...energyUnits(unit, id, state)].some(type => type === symbol || type === '*'),
-    energyCount: (unit, symbol) => unit.energy.reduce((sum, id) => sum + [...energyUnits(unit, id, state)].filter(type => symbol === '*' || type === symbol || type === '*').length, 0),
+    providesEnergy: (unit, id, symbol) => [...energyUnits(unit, id, state)].some(type => type === symbol || type === '*' || (type==='~'&&'WF'.includes(symbol))),
+    energyCount: (unit, symbol) => unit.energy.reduce((sum, id) => sum + [...energyUnits(unit, id, state)].filter(type => symbol === '*' || type === symbol || type === '*' || (type==='~'&&'WF'.includes(symbol))).length, 0),
     deal(attacker, target, base, options) {
       const report = attackDamage(state, attacker, target, base, options);
       const fullHp=target.damage===0;
@@ -391,6 +393,7 @@ function rulesFor(state) {
       return true;
     },
     attach(target, id, source) {
+      if(id==='BST/140'&&!cardOf(target).rapidStrike){state.players[target.owner].discard.push(id);return;}
       if (source) state.motion?.push({ kind: 'attach', player: target.owner, unit: target.id, card: id, source });
       target.energy.push(id);
     },
@@ -510,7 +513,7 @@ function legalActions(r) {
       }
     }
     if (energy(id) && !state.attached && !(card.aceSpec && field(q).some(u => u.stack.at(-1) === 'SFA/40' && u.tool))) {
-      for (const target of field(p).filter(u=>id!=='FST/244'||cardOf(u).fusionStrike)) actions.push({ ...action, kind: 'attach', target });
+      for (const target of field(p).filter(u=>(id!=='FST/244'||cardOf(u).fusionStrike)&&(id!=='BST/140'||cardOf(u).rapidStrike))) actions.push({ ...action, kind: 'attach', target });
     }
     const aceLocked = card.aceSpec && field(q).some(u => u.stack.at(-1) === 'SFA/40' && u.tool);
     if (card.kind === 'Tool' && !aceLocked) {
@@ -543,7 +546,7 @@ function legalActions(r) {
     const id = p.active.stack.at(-1);
     for (const [attackIndex, attack] of cards[id].attacks.entries()) {
       if(state.turn===1&&!(id==='BRS/45'&&attackIndex===0))continue;
-      if (!miniAttackLocked(p.active, attackIndex, state.turn) && (id === 'LOR/50' && p.lostZone.length >= 4 || !missingEnergy(p.active, attack.cost, state)) && (id !== 'FST/114' || attackIndex !== 0 || benched(p).some(u=>cardOf(u).fusionStrike&&cardOf(u).attacks.some(at=>at.name!=='Cross Fusion Strike'))) && (id !== 'LOR/70' || p.lostZone.length >= 10) && (id !== 'LOR/131' || attackIndex !== 1 || (p.lostZone.length >= 10 && !p.vstarUsed))) {
+      if (!(id==='EVS/83'&&attackIndex===0&&p.yogaLoopTurn===p.turns-1) && !miniAttackLocked(p.active, attackIndex, state.turn) && (id === 'LOR/50' && p.lostZone.length >= 4 || !missingEnergy(p.active, attack.cost, state)) && (id !== 'FST/114' || attackIndex !== 0 || benched(p).some(u=>cardOf(u).fusionStrike&&cardOf(u).attacks.some(at=>at.name!=='Cross Fusion Strike'))) && (id !== 'LOR/70' || p.lostZone.length >= 10) && (id !== 'LOR/131' || attackIndex !== 1 || (p.lostZone.length >= 10 && !p.vstarUsed))) {
         actions.push({ kind: 'attack', card: id, attackIndex, attack, target: q.active });
       }
       if (id === '30C/66') {
@@ -810,6 +813,18 @@ function* playMatch(state, openingHands, prepared = false) {
     }
     for(const u of field(p))if(['PAR/177','PAF/90'].includes(u.tool)){p.discard.push(u.tool);u.tool=null;}
     for(const player of state.players)for(const u of field(player))if(u.tool==='SIT/155'&&state.stadium?.id!=='TWM/153'&&u.damage>0&&remainingHp(state,u)>0&&remainingHp(state,u)<=30){u.damage=Math.max(0,u.damage-120);player.discard.push(u.tool);u.tool=null;}
+    if(state.extraYogaTurn){
+      state.extraYogaTurn=false;
+      // The next personal turn is now immediate; the opponent's next turn
+      // is postponed. Preserve effects scheduled for those two turns.
+      for(const subject of state.players.flatMap(player=>[player,...field(player)])){
+        for(const e of subject.turnEffects??[]){
+          if(e.turn===state.turn+1)e.turn++;
+          else if(e.turn===state.turn+2)e.turn--;
+        }
+      }
+      markProgress();continue;
+    }
     state.inCheckup = true;
     checkMiniConditions(state.players.map(player => player.active).filter(Boolean), state.turn, state.current, r.coin,
       (condition, damage, unit) => state.motion?.push({ kind: 'conditionDamage', condition, damage, unit: unit.id, name: cardOf(unit).name }),
