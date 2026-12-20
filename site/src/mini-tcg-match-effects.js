@@ -237,7 +237,9 @@ export const trainers = {
     }
     r.p.lostZone.push(...shown);r.state?.motion?.push({kind:'lostRoute',player:r.p.index,destination:'lostZone',cards:shown.slice()});
   }),
-  "Mirage Gate": effect(r=>r.p.lostZone.length>=7&&r.p.deck.some(r.basicEnergy),function* (r){
+  // The deck is hidden: a search may legitimately fail. Do not expose its
+  // contents by disabling the Item before the search even opens.
+  "Mirage Gate": effect(r=>r.p.lostZone.length>=7&&deckHasCards(r),function* (r){
     const types=new Set();
     for(let i=0;i<2;i++){
       const pick=yield* r.pickCards(r.p,'searchEnergyAttach','deck',id=>r.basicEnergy(id)&&!types.has(r.cards[id].type),true);

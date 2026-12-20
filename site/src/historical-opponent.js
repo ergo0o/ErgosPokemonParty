@@ -99,7 +99,7 @@ export function historicalDecisionScore(state,decision,a){
    }
    if(id==='CRE/145')return p.discard.some(x=>['CRZ/20','LOR/70','LOR/50'].includes(x))||p.discard.filter(basicEnergy).length>=2?810:-20;
    if(id==='LOR/155')return p.deck.length>6?(lz(p)<10?1100:550):-10;
-   if(id==='LOR/163')return field(p).some(v=>lostAttacker(v)&&gap(state,v,lostCost(v)))?850:-10;
+   if(id==='LOR/163')return p.deck.some(basicEnergy)&&field(p).some(v=>lostAttacker(v)&&gap(state,v,lostCost(v)))?850:-10;
    if(['FST/225','SVI/181'].includes(id))return field(p).length<4?1000:-15;
    if(['SVI/194','ASR/154','BST/125'].includes(id)){
     const flower=benched(p).some(v=>top(v)==='LOR/79'&&v.usedTurn!==state.turn);
