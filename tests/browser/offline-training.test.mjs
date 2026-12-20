@@ -86,7 +86,10 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  assert.match(await page.locator('.miniHeader h1').innerText(),/Historisches TCG/);
  assert.equal(await page.locator('.miniVstarMarker').count(),2);
  assert.equal(await page.locator('.miniLostZonePortal').count(),2);
- assert.equal(served.length,requestsBefore,'offline reload and match must not contact local server');
+ const appRequests=()=>served.slice(requestsBefore).filter(path=>!['/offline/sw.js','/favicon.ico'].includes(path));
+ // Chromium may independently check its SW script for updates or request its
+ // browser favicon. Neither is an application dependency or an API call.
+ assert.deepEqual(appRequests(),[],'offline reload and match must not fetch app resources');
  assert.equal(cdnRequests.length,cdnBefore,'offline reload and match must not contact image origin');
  assert.deepEqual(errors,[]);
  // Simulate an evicted media cache (but intact app shell); the actual game
@@ -100,6 +103,6 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  assert.match(await fallback.getAttribute('src'),/^data:image\/png/);
  assert.match(await fallback.getAttribute('alt'),/Textkarte/);
  assert.ok(await fallback.evaluate(img=>img.decode().then(()=>img.naturalWidth>0)));
- assert.equal(served.length,requestsBefore);
+ assert.deepEqual(appRequests(),[],'text fallback must not fetch app resources');
  assert.equal(cdnRequests.length,cdnBefore);
 });
