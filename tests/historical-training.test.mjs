@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {HISTORICAL_LISTS} from '../site/src/bst-par-decks.js';
 import {HISTORICAL_TRAINING_DECKS} from '../site/src/historical-training.js';
-import {createMiniTcgMatch,field,historicalAbilityDisabled} from '../site/src/mini-tcg-match.js';
+import {createMiniTcgMatch,field,historicalAbilityDisabled,damageAmount} from '../site/src/mini-tcg-match.js';
 import {chooseMiniTcgAction} from '../site/src/mini-tcg-opponent.js';
 import {acceptsFormat} from '../site/src/tcg-formats.js';
 const id='giratina-lost-zone';
@@ -119,4 +119,24 @@ test('Technical Machine Devolution returns top evolution and discards tool after
  select(m,a=>a.kind==='tool'&&a.card==='PAR/177'&&a.target===p.active);
  select(m,a=>a.kind==='attack'&&a.card==='PAR/177');
  assert.deepEqual(q.active.stack,['LOR/130']);assert.ok(q.hand.includes('LOR/131'));assert.equal(p.active.tool,null);assert.ok(p.discard.includes('PAR/177'));
+});
+
+test('Double Turbo Energy reduces copied Block Slider damage even on the bench',()=>{
+ const m=prepared({active:'FST/114',energy:['BRS/151']});const p=m.state.players[0],q=m.state.players[1];
+ assert.equal(damageAmount(m.state,p.active,q.bench[0],120),100);
+});
+test('Lost City sends knocked-out evolution stacks to Lost Zone, not attached energy',()=>{
+ const m=prepared({active:'LOR/131',energy:['SVE/1','SVE/5','SVE/3'],stadium:'LOR/161'});const q=m.state.players[1];
+ q.active.stack.push('LOR/131');q.active.energy.push('SVE/5');
+ select(m,a=>a.kind==='attack'&&a.attackIndex===0);
+ while(m.decision&&m.decision.prompt==='discardAttached')m.dispatch(0);
+ drain(m);
+ assert.ok(q.lostZone.includes('LOR/130'));assert.ok(q.lostZone.includes('LOR/131'));assert.ok(q.discard.includes('SVE/5'));
+});
+test('Box of Disaster retaliates only when a full-HP Pokémon V is knocked out by attack damage',()=>{
+ const m=prepared({active:'LOR/131',energy:['SVE/1','SVE/5','SVE/3']});const p=m.state.players[0],q=m.state.players[1];q.active.tool='LOR/154';
+ select(m,a=>a.kind==='attack'&&a.attackIndex===0);
+ while(m.decision&&m.decision.prompt==='discardAttached')m.dispatch(0);
+ drain(m);
+ assert.equal(p.active.damage,80);
 });

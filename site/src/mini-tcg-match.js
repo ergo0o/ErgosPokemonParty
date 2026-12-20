@@ -71,6 +71,9 @@ export function attackDamage(state, attacker, target, base, { ignoreWeakness = f
   if (!base) return result;
   if (!ignoreTargetEffects && attacker.owner !== target.owner && hasMiniTurnEffect(target, 'attackProtection', state.turn)) { result.total = 0; return result; }
   if (!active(state, target)) {
+    // Double Turbo Energy reduces damage to benched Pokémon as well.
+    result.bonus=-20*attacker.energy.filter(id=>id==='BRS/151').length;
+    result.total=Math.max(0,base+result.bonus);
     if (cardOf(target).tera || (!ignoreTargetEffects && attacker.owner !== target.owner && !cardOf(target).ruleBox && [state.players[target.owner]?.active,...(state.players[target.owner]?.bench??[])].some(u => u?.stack.at(-1) === 'DRI/10'))) result.total = 0;
     return result;
   }

@@ -2,6 +2,8 @@ import { MINI_DECK_CARDS } from './mini-tcg-catalog.js';
 import { HISTORICAL_ENGINE_CARDS } from './bst-paf-engine-cards.js';
 
 const stadiumEffectAreas = {
+  // Provisional English print region; the historical board also exposes a labelled button.
+  'OBF/196': [7, 60, 93, 80],
   'SFA/54': [7, 60, 93, 80],
   'BRS/144': [8.5, 60, 93, 79],
   'ASC/203': [6.8, 62, 93.7, 77.5],

@@ -9,7 +9,7 @@ import { miniVisibleGame, newMiniLog, projectMiniOnline } from './mini-tcg-repla
 import { chooseMiniTcgAction } from './mini-tcg-opponent.js';
 import { miniDifficulties, resolveMiniDecks } from './mini-tcg-play-options.js';
 import { queueMiniOpponent } from './mini-tcg-opponent-motion.js?v=historical-training2';
-import { miniCardActionAreas, miniStadiumEffectArea } from './mini-tcg-card-areas.js?v=historical-training2';
+import { miniCardActionAreas, miniStadiumEffectArea } from './mini-tcg-card-areas.js?v=historical-training4';
 import { miniSpecialConditions } from './mini-tcg-conditions.js';
 import { miniAttackLocked, miniTurnEffectAmount, miniTurnEffects } from './mini-tcg-turn-effects.js';
 import { animateMiniAction, animateMiniCoin, animateMiniPeek, animateMiniPublicReveal, animateMiniRecon, animateMiniSelection, animateMiniTransfers } from './mini-tcg-table-motion.js?v=historical-training2';
@@ -504,7 +504,7 @@ function inspectStadium(id, choices) {
   const area = miniStadiumEffectArea(id);
   const controls = area && choices.length ? cardHit(area, 'Stadioneffekt einsetzen',
     'data-mini-choice="' + choices[0][1] + '"', 'stadium') : '';
-  const fallback = area ? '' : choices.map(([a,i])=>button(i,'Stadioneffekt einsetzen')).join('');
+  const fallback = area && id!=='OBF/196' ? '' : choices.map(([a,i])=>button(i,'Stadioneffekt einsetzen')).join('');
   const dialog = showCardDetails('<div class="miniPreviewImage miniStadiumInspect">' + image(id, 'miniInspectCard') + controls + '</div>', fallback);
   dialog.querySelector('.miniCardHit')?.focus();
 }
