@@ -108,7 +108,12 @@ for(const mode of modes)test('real two-player browser lifecycle: '+mode,{timeout
  const after=await snapshot(a);assert.equal(after.id,coin.id);assert.ok(after.revision>=played.revision);
  // End using the actual game controls and verify the immutable archive.
  const exit=mode==='catch'?'#quit':mode==='mes'?'#mesOnlineExit':'[data-mini-leave]';
- await b.locator(exit).evaluate(el=>el.click());await eventually(()=>x.sqlite.prepare('SELECT * FROM tcg_match_results WHERE game_id=?').get(coin.id),r=>!!r);
+ // Synchronise the opponent's UI with the latest server revision before
+ // clicking. The direct transport action above may have left its UI stale.
+ const refreshed=b.waitForResponse(r=>r.url().includes('/api/match/current')&&r.ok());
+ await refresh(b);await refreshed;
+ await b.locator(exit).click({timeout:20000});
+ await eventually(()=>x.sqlite.prepare('SELECT * FROM tcg_match_results WHERE game_id=?').get(coin.id),r=>!!r);
  const result=x.sqlite.prepare('SELECT * FROM tcg_match_results WHERE game_id=?').get(coin.id);assert.equal(result.winner,0);assert.equal(result.end_reason,'forfeit');
 });
 
