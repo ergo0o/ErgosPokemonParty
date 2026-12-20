@@ -24,6 +24,10 @@ const image = (id, cls = '', decorative = false) => '<img class="' + cls + '" dr
   h(cards[id].image) + '" alt="' + (decorative ? '' : h(cards[id].name)) + '">';
 
 const prompts = {
+  summon: 'Wähle bis zu zwei farblose Pokémon aus deinem Ablagestapel.',
+  tachyon: 'Tachyon Bits: Wähle ein gegnerisches Pokémon für zwei Schadensmarken oder verzichte.',
+  transferSource: 'Wähle ein Bank-Pokémon, von dem du Feuer-Energie verschieben möchtest.',
+  selfDamage: 'Wähle eines deiner Pokémon für den Rückstoßschaden.',
   starter: 'Wähle dein aktives Basis-Pokémon.',
   openingBench: 'Wähle Basis-Pokémon für die Bank oder bestätige die Aufstellung.',
   mulliganDraw: 'Wähle, wie viele Zusatzkarten du für den gegnerischen Neustart ziehst.',
@@ -1112,6 +1116,10 @@ function benchRow(player, decision) {
     (player.index ? 'Gegnerische Bank' : 'Deine Bank') + '">' + player.bench.map((_, i) => slot(player, i, decision)).join('') + '</div>';
 }
 
+function vstarMarker(player){
+  const used=Boolean(player.vstarUsed);
+  return '<div class="miniVstarMarker'+(used?' miniVstarUsed':'')+'" role="status" aria-label="'+h(seatLabel(player.index))+' · VSTAR '+(used?'verbraucht':'verfügbar')+'"><span aria-hidden="true">✦</span><b>VSTAR</b><small>'+(used?'Verbraucht':'Verfügbar')+'</small></div>';
+}
 function prizeArea(player, decision) {
   const accountName=online?seatLabel(player.index):(player.index?'Computer':gameSettings?.account||'Du');
   const owner = window.partyAccountBadge?.(accountName)??h(seatLabel(player.index));
@@ -1123,7 +1131,7 @@ function prizeArea(player, decision) {
     return '<span class="miniPrize" data-prize-index="' + i + '" aria-hidden="true">' + back() + '</span>';
   }).join('');
   return '<section class="miniPrices ' + (player.index ? 'miniOpponentPrices' : 'miniYourPrices') + '"><h2>' + owner +
-    (player.deckId ? ' · ' + h(deckLabels[player.deckId]) : '') + '</h2>' + activeEffects(player) + '<div class="miniPrizeRow">' + prizes + '</div><small>' +
+    (player.deckId ? ' · ' + h(deckLabels[player.deckId]) : '') + '</h2>' + activeEffects(player) + (match?.state.historical?vstarMarker(player):'') + '<div class="miniPrizeRow">' + prizes + '</div><small>' +
     player.prizes.length + ' Preiskarten</small></section>';
 }
 

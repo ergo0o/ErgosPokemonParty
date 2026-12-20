@@ -1,11 +1,11 @@
 import {miniAttackLocked} from './mini-tcg-turn-effects.js';
-import {cardOf,field,benched,remainingHp,missingEnergy,damageAmount,basicEnergy,energy} from './mini-tcg-match.js';
+import {cardOf,field,benched,remainingHp,missingEnergy,damageAmount,basicEnergy,energy,historicalAbilityDisabled,retreatCost} from './mini-tcg-match.js';
 const top=u=>u?.stack.at(-1);
 const isTina=u=>['LOR/130','LOR/131'].includes(top(u));
 const gap=(state,u,cost)=>missingEnergy(u,cost,state);
 const lz=p=>p.lostZone.length;
-const lostCost=u=>isTina(u)?'GPC':({'LOR/70':'P','ASR/46':'WWC','CEL/3':'WWC','PR-SW/154':'WWL','PAR/124':'DDC','PAR/70':'LCCC','CRE/97':'DDC','EVS/6':'GC','LOR/137':'CCC','LOR/71':'C'}[top(u)]??'C');
-const lostAttacker=u=>isTina(u)||['LOR/70','ASR/46','CEL/3','PR-SW/154','PAR/124','PAR/70','CRE/97','EVS/6'].includes(top(u));
+const lostCost=u=>isTina(u)?'GPC':({'LOR/70':'P','ASR/46':'WWC','CEL/3':'WWC','PR-SW/154':'WWL','PAR/124':'DDC','PAR/70':'LCCC','CRE/97':'DDC','EVS/6':'GC','LOR/137':'CCC','LOR/71':'C','CRZ/20':'RCCCC','LOR/118':'CCCC'}[top(u)]??'C');
+const lostAttacker=u=>isTina(u)||['LOR/70','ASR/46','CEL/3','PR-SW/154','PAR/124','PAR/70','CRE/97','EVS/6','CRZ/20','LOR/118'].includes(top(u));
 function attackScore(state,p,q,u,attack,index){
  if(!u||!q.active||u.asleep||u.paralyzed)return 0;
  const id=top(u);
@@ -13,13 +13,7 @@ function attackScore(state,p,q,u,attack,index){
  if(!(id==='LOR/50'&&lz(p)>=4)&&gap(state,u,attack.cost))return 0;
  const hp=remainingHp(state,q.active),prizes=cardOf(q.active).prizeValue??1;
  let damage=attack.damage;
- if(id==='CEL/3'&&index===0){
-  const targets=benched(q),protectedBench=field(q).some(v=>top(v)==='BRS/41');
-  if(protectedBench||p.deck.length<1)return -20;
-  const estimate=50*Math.min(5,p.deck.length)*p.deck.filter(energy).length/Math.max(1,p.deck.length);
-  const prize=targets.filter(v=>remainingHp(state,v)<=estimate).map(v=>cardOf(v).prizeValue??1).sort((a,b)=>b-a).slice(0,2).reduce((a,b)=>a+b,0);
-  return prize>=p.prizes.length?10000:p.deck.length>5?estimate*Math.min(2,targets.length)+prize*150-80:prize?estimate*Math.min(2,targets.length)+prize*150:-20;
- }
+ if(id==='CEL/3'&&index===0)return kyogreValue(state,p,q,u);
  if(id==='PAR/124'){if(index===0)return remainingHp(state,u)>200||prizes>=p.prizes.length?700:-10;damage+=state.stadium?120:0;}
  if(id==='EVS/6'&&index===0&&p.lastOpponentAttackKnockout===state.turn-1)damage+=90;
  if(id==='LOR/137'&&state.stadium?.owner===p.index)damage+=80;
@@ -35,8 +29,9 @@ const best=(s,p,q,u)=>Math.max(0,...(u?cardOf(u).attacks.map((a,i)=>attackScore(
 function cardPriority(p,id){
  if(id==='LOR/79')return field(p).filter(u=>top(u)==='LOR/79').length<2?160:25;
  if(['CEL/3','PR-SW/154','PAR/124','PAR/70','CRE/97','EVS/6'].includes(id))return field(p).some(u=>top(u)===id)?25:id==='CEL/3'?75:125;
- if(id==='BST/124')return p.discard.filter(basicEnergy).length>=3?150:50;
+ if(id==='BST/124')return p.deck.length<=12||p.discard.filter(basicEnergy).length>=3?190:75;
  if(id==='EVS/152')return 100;
+ if(['CRZ/20','LOR/118'].includes(id))return field(p).some(u=>top(u)===id)?15:100;
  if(id==='LOR/130')return field(p).some(isTina)?45:145;
  if(id==='LOR/131')return field(p).some(u=>top(u)==='LOR/130')&&!p.hand.includes(id)?140:40;
  if(id==='LOR/155')return lz(p)<10?150:60;
@@ -55,6 +50,7 @@ export function historicalDecisionScore(state,decision,a){
  const p=state.players[decision.player],q=state.players[1-decision.player],id=a.card,u=a.target,cid=top(u),prompt=decision.prompt;
  if(!state.historical)return null;
  if(['mew-dte','mew-fusion-strike'].includes(p.deckId))return mewScore(state,decision,a,p,q);
+ if(['lugia-colorless','arceus-armarouge','iron-valiant-entei'].includes(p.deckId))return setupDeckScore(state,decision,a,p,q);
  if(p.deckId==='gardevoir')return psychicScore(state,decision,a,p,q);
  if(p.deckId==='roaring-moon')return darkScore(state,decision,a,p,q);
  if(p.deckId==='miraidon-flaaffy')return lightningScore(state,decision,a,p,q);
@@ -66,14 +62,15 @@ export function historicalDecisionScore(state,decision,a){
  if(prompt==='openingBench')return a.kind==='pass'?20:cardPriority(p,id);
  if(prompt==='action'){
   if(a.kind==='end')return 0;
-  if(a.kind==='ability'&&id==='LOR/79')return p.deck.length>2?1250:-10;
+  if(a.kind==='ability'&&id==='LOR/79')return p.deck.length>2&&(act<400||lz(p)<7)?1250:-10;
   if(a.kind==='ability'&&id==='CRE/97')return 1150;
   if(a.kind==='ability'&&id==='LOR/137')return p.deck.length<=5?850:-20;
   if(a.kind==='ability'&&id==='SIT/156')return 1300;
   if(a.kind==='ability'&&id==='ASR/46')return p.deck.length>3&&p.hand.filter(energy).length>1?700:-20;
   if(a.kind==='bench')return cardPriority(p,id)>60?550+cardPriority(p,id):-5;
   if(a.kind==='evolve')return 900;
-  if(a.kind==='attack')return 100+attackScore(state,p,q,p.active,a.attack,a.attackIndex);
+  if(a.kind==='attack'&&a.card==='PAF/90')return 100+damageAmount(state,p.active,q.active,280);
+  if(a.kind==='attack'){const score=attackScore(state,p,q,p.active,a.attack,a.attackIndex);return score<0?-20:100+score;}
   if(a.kind==='attach'){
    const targetCost=lostCost(u);
    const before=gap(state,u,targetCost),after=gap(state,{...u,energy:[...u.energy,id]},targetCost);
@@ -86,14 +83,19 @@ export function historicalDecisionScore(state,decision,a){
    const power=best(state,p,q,u);
    return power>act+60?180+power-a.payment.length*40:-20;
   }
-  if(p.deckId.startsWith('lost-box-')&&a.kind==='stadium'&&id==='PGO/68')return 500;
+  if(p.deckId.startsWith('lost-box-')&&a.kind==='stadium'&&['PGO/68','SVI/167','PAL/171'].includes(id))return id==='SVI/167'?900:500;
   if(p.deckId.startsWith('lost-box-')&&a.kind==='useStadium')return p.deck.length>7&&p.hand.length<8?650:-10;
+  if(a.kind==='tool'&&id==='PAF/90')return q.prizes.length===1&&u===p.active&&!gap(state,u,'CCC')?1300:-20;
   if(a.kind==='tool'&&id==='ASR/152')return lostAttacker(u)?500:-10;
   if(a.kind==='tool'&&id==='SIT/156')return !p.vstarUsed?950:-10;
   if(a.kind==='stadium')return state.stadium?.id==='CRE/148'?-20:field(q).some(v=>cardOf(v).ruleBox&&cardOf(v).ability)&&!field(p).some(v=>top(v)==='ASR/46')?520:-10;
   if(a.kind==='play'){
    if(id==='EVS/152')return lz(p)>=7?950:750;
-   if(id==='BST/124')return p.deck.length<=8&&p.discard.filter(basicEnergy).length>=3?1200:-20;
+   if(id==='BST/124'){
+     const count=p.discard.filter(basicEnergy).length,kyogre=field(p).find(v=>top(v)==='CEL/3');
+     return count>=2&&kyogre&&p.deck.length<=8?1350:count>=3&&p.deck.length<=8?1200:-20;
+   }
+   if(id==='CRE/145')return p.discard.some(x=>['CRZ/20','LOR/70','LOR/50'].includes(x))||p.discard.filter(basicEnergy).length>=2?810:-20;
    if(id==='LOR/155')return p.deck.length>6?(lz(p)<10?1100:550):-10;
    if(id==='LOR/163')return field(p).some(v=>lostAttacker(v)&&gap(state,v,lostCost(v)))?850:-10;
    if(['FST/225','SVI/181'].includes(id))return field(p).length<4?1000:-15;
@@ -112,6 +114,10 @@ export function historicalDecisionScore(state,decision,a){
   if(cid==='LOR/79'&&u.usedTurn!==state.turn&&lz(p)<10&&p.deck.length>2&&act<400)return 900;
   return 100+best(state,p,q,u)+(isTina(u)?15:0);
  }
+ if(prompt==='snipe'&&top(p.active)==='CEL/3'&&decision.context?.copyDamage!==undefined){
+  const damage=damageAmount(state,p.active,u,decision.context.copyDamage),hp=remainingHp(state,u);
+  return damage>=hp&&hp>0?1000+(cardOf(u).prizeValue??1)*300:Math.min(damage,hp);
+ }
  if(prompt==='spreadCounter'||prompt==='snipe'){
   const hp=remainingHp(state,u),damage=prompt==='snipe'?(decision.context?.copyDamage??90):10;return hp<=0?-100:(hp<=damage?600+(cardOf(u).prizeValue??1)*100:200-hp);
  }
@@ -121,6 +127,7 @@ export function historicalDecisionScore(state,decision,a){
   if(p.deckId.startsWith('lost-box-')&&!lostAttacker(u))return -100;
   return (e?gap(state,u,cost)-gap(state,{...u,energy:[...u.energy,e]},cost):Math.min(1,gap(state,u,cost)))*200+(isTina(u)?80:0)+(u===p.active?15:0);
  }
+ if(prompt==='selfDamage')return remainingHp(state,u)>60?300+(u===p.active?-150:0):-500;
  if(prompt==='discardAttached')return a.target&&isTina(a.target)?-100:30;
  if(prompt==='discard')return -cardPriority(p,id);
  if(['searchHand','searchBench','recover','recycle','pokegear'].includes(prompt))return a.kind==='pass'?-5:cardPriority(p,id);
@@ -517,5 +524,126 @@ function psychicScore(state,d,a,p,q){
  if(pr==='returnUnit')return k==='pass'?0:u?u.damage:-10;
  if(pr==='discard')return psy(id)&&p.discard.filter(psy).length<5?160:-prio(id);
  if(['searchHand','searchBench','recover','recycle','searchEnergyAttach','recoverEnergy'].includes(pr))return k==='pass'?0:prio(id);
+ return null;
+}
+
+// Compute the full hypergeometric distribution from own deck composition, not card order.
+function kyogreValue(state,p,q,u){
+ const targets=benched(q).filter(v=>remainingHp(state,v)>0);
+ if(!targets.length||!p.deck.length)return -20;
+ const choose=(n,k)=>{if(k<0||k>n)return 0;let c=1;for(let i=1;i<=k;i++)c=c*(n-i+1)/i;return c;};
+ const n=p.deck.length,k=p.deck.filter(energy).length,d=Math.min(5,n),den=choose(n,d);
+ let win=0,expected=0,chip=0;
+ for(let e=0;e<=d;e++){
+  const prob=choose(k,e)*choose(n-k,d-e)/den;
+  const prizes=targets.filter(v=>damageAmount(state,u,v,50*e)>=remainingHp(state,v)).map(v=>cardOf(v).prizeValue??1).sort((a,b)=>b-a).slice(0,2).reduce((a,b)=>a+b,0);
+  if(prizes>=p.prizes.length)win+=prob;
+  expected+=prizes*prob;chip+=prob*targets.map(v=>Math.min(remainingHp(state,v),damageAmount(state,u,v,50*e))).sort((a,b)=>b-a).slice(0,2).reduce((a,b)=>a+b,0);
+ }
+ if(win>=.999)return 10000;
+ if(n<=5)return win>=.55?win*3500:-20;
+ return win*2500+expected*250+chip*.6-100;
+}
+
+function setupDeckScore(state,d,a,p,q){
+ const f=field(p),id=a.card,u=a.target,cid=top(u),pr=d.prompt,k=a.kind;
+ const lugia=p.deckId==='lugia-colorless',arceus=p.deckId==='arceus-armarouge',valiant=!lugia&&!arceus;
+ const count=x=>f.filter(v=>top(v)===x).length, archeops=p.discard.filter(x=>x==='SIT/147').length;
+ const core=lugia?'SIT/138':arceus?'BRS/122':'BRS/22',evo=lugia?'SIT/139':'BRS/123';
+ const cost=v=>({'SIT/138':'CCCC','SIT/139':'CCCC','SIT/147':'CCC','PAR/70':'LCCC','BRS/13':'GC','BRS/122':'CCC','BRS/123':'CCC','ASR/27':'RCC','LOR/27':'RRC','SVI/41':'RRC','FST/41':'RRC','BRS/22':'RC','CRZ/20':'RCCCC','LOR/118':'CCCC','PAR/89':'PPC','BRS/21':'R'}[top(v)]??cardOf(v).attacks[0]?.cost??'C');
+ const isCore=v=>[core,evo].includes(top(v));
+ const usable=v=>v&&q.active&&!v.asleep&&!v.paralyzed;
+ const damage=(v,at,i)=>{
+  if(!usable(v)||miniAttackLocked(v,i,state.turn)||gap(state,v,at.cost))return -20;
+  const x=top(v),hp=remainingHp(state,q.active);
+  if(x==='SIT/138'&&i===0)return !p.vstarUsed&&archeops<2&&p.hand.includes('SIT/147')?225:p.hand.length<4?75:5;
+  if(x==='BRS/122'&&i===0)return f.some(z=>isCore(z)&&gap(state,z,'CCC'))?160:40;
+  let raw=at.damage;
+  if(x==='PAR/70'&&i===1&&damageAmount(state,v,q.active,raw)>=hp)return (cardOf(q.active).prizeValue??1)+1>=p.prizes.length?10000:900;
+  if(x==='BRS/22')raw+=20*(benched(p).length+benched(q).length);
+  if(x==='BRS/13'&&i===1)raw+=40*(6-q.prizes.length);
+  if(x==='ASR/27')raw=7*v.damage;
+  if(x==='LOR/27'&&i===1)raw+=benched(q).length?60:0;
+  let actual=damageAmount(state,v,q.active,raw);
+  if(actual>=hp)return (cardOf(q.active).prizeValue??1)>=p.prizes.length?10000:500+(cardOf(q.active).prizeValue??1)*150;
+  return actual+(x==='BRS/123'&&p.deck.some(basicEnergy)?80:0);
+ };
+ const power=v=>v?Math.max(0,...cardOf(v).attacks.map((at,i)=>damage(v,at,i))):0;
+ const priority=x=>{
+   if(x===core)return count(core)+count(evo)<2?200:50;
+   if(x===evo&&!valiant)return count(core)&&!p.hand.includes(evo)?200:130;
+   if(x==='SIT/147')return !p.vstarUsed&&archeops<2?165:20;
+   if(x==='PAR/89')return valiant&&count(x)<3?180:35;
+   if(x==='SVI/40')return count(x)+count('SVI/41')<1?155:20;
+   if(x==='SVI/41')return count('SVI/40')?170:30;
+   if(['BRS/121','CRZ/111'].includes(x))return count(x)?20:120;
+   if(['ASR/27','LOR/27','PAR/70','CRZ/20','BRS/13','LOR/118','BRS/21'].includes(x))return count(x)?20:105;
+   if(x==='BRS/40')return p.hand.length<4?100:35;
+   if(x==='PR-SW/167')return archeops<2&&!p.vstarUsed?190:10;
+   if(['BRS/151','PAL/191'].includes(x))return 160;
+   if(energy(x))return p.hand.filter(energy).length<2?120:55;
+   if(['SVI/196','SVI/181','SIT/153','FST/225','PAL/183'].includes(x))return 125;
+   return 50;
+ };
+ const gain=(v,e)=>gap(state,v,cost(v))-gap(state,{...v,energy:[...v.energy,e]},cost(v));
+ const cur=power(p.active),potential=v=>isCore(v)?90:valiant&&top(v)==='PAR/89'?0:35;
+ const tachyonReady=v=>top(v)==='PAR/89'&&v.tachyonTurn!==state.turn&&!historicalAbilityDisabled(state,v);
+ if(pr==='starter')return id===core?500:id==='PAR/89'?170:100;
+ if(pr==='openingBench')return k==='pass'?90:priority(id);
+ if(pr==='action'){
+  if(k==='end')return 0;
+  if(k==='evolve')return 1400;
+  if(k==='bench')return priority(id)>90?750+priority(id):-20;
+  if(k==='ability'){
+   if(id==='SIT/139')return archeops>=2||archeops===1&&(p.turns>=3||p.deck.length<10)?1700:-20;
+   if(id==='SIT/147')return f.some(v=>gap(state,v,cost(v))>0&&['SIT/139','SIT/138','PAR/70','BRS/13','SIT/147','CRZ/20'].includes(top(v)))?1350:-20;
+   if(id==='SIT/156')return lugia&&!p.vstarUsed?-20:arceus&&!p.vstarUsed&&count('BRS/123')? -20:1300;
+   if(id==='BRS/123')return 1500;
+   if(id==='SVI/41')return gap(state,p.active,cost(p.active))&&benched(p).some(v=>v.energy.some(e=>e==='SVE/2'))?1100:-20;
+   if(['BRS/22','BRS/121','MEW/151'].includes(id))return p.deck.length>3?950:-20;
+  }
+  if(k==='attach'){
+   if(valiant&&id==='PAL/190'&&u!==p.active&&tachyonReady(u))return 1150;
+   const improvement=gain(u,id);
+   if(improvement<=0)return -20;
+   return 690+improvement*110+potential(u)+(u===p.active?80:0);
+  }
+  if(k==='attack')return 150+damage(p.active,a.attack,a.attackIndex);
+  if(k==='retreat'){
+   if(valiant&&tachyonReady(u)&&cur<500)return 1080-a.payment.length*40;
+   return power(u)>cur+30?450+power(u)-a.payment.length*45:-20;
+  }
+  if(k==='tool')return id==='TEF/149'&&top(u)==='PAR/89'?1250:id==='SIT/156'&&!p.vstarUsed&&!lugia?1200:-20;
+  if(k==='stadium')return id==='BRS/144'||id==='SVI/178'?850:state.stadium?.id==='CRE/148'?1100:-20;
+  if(k==='useStadium')return id==='SVI/178'?1050:benched(p).some(v=>cardOf(v).type==='Fire'&&gap(state,v,cost(v))>0)?1000:-20;
+  if(k==='play'){
+   if(id==='PR-SW/167')return archeops<2&&!p.vstarUsed?1600:-20;
+   if(id==='SVI/196')return lugia&&!p.vstarUsed&&p.hand.includes('SIT/147')&&archeops<2?1500:count(core)<1||(!valiant&&count(core)&&!p.hand.includes(evo)&&!count(evo))?1300:500;
+   if(['SVI/181','FST/225','SIT/153','PAL/183'].includes(id))return f.length<4||!count(core)?1250:650;
+   if(['SVI/189','PAL/185'].includes(id))return lugia&&archeops<2&&p.hand.includes('SIT/147')?1400:p.hand.length<4&&p.deck.length>7?1100:-20;
+   if(id==='PAR/163')return p.hand.filter(energy).length<2?1050:-20;
+   if(['SVI/194','BST/125','ASR/154'].includes(id))return valiant&&benched(p).some(tachyonReady)&&cur<500?1180:Math.max(0,...benched(p).map(power))>cur+40?1000:-20;
+   if(id==='PAL/172')return cur>=500? -20:cur>100&&benched(q).some(z=>remainingHp(state,z)<=cur)?1000:-20;
+   if(id==='CRE/145')return p.discard.filter(basicEnergy).length>=2?900:-20;
+  }
+ }
+ if(pr==='summon')return k==='pass'?-10:id==='SIT/147'?1000:-20;
+ if(pr==='discard'&&d.source==='PR-SW/167')return k==='pass'?0:id==='SIT/147'&&archeops<2?1000:-20;
+ if(pr==='discard')return lugia&&id==='SIT/147'&&!p.vstarUsed&&archeops<2?1000:!lugia&&id==='SVE/2'&&!p.discard.includes(id)?150:-priority(id);
+ if(['searchHand','searchBench','recover'].includes(pr))return k==='pass'?0:priority(id);
+ if(pr==='searchEnergyAttach'){
+  if(k==='pass')return 10;
+  if(d.context?.target)return gain(d.context.target,id)*200+(id==='LOR/171'?60:0)+(id==='SIT/169'?20:0);
+  return 100;
+ }
+ if(pr==='accelerate'){
+  if(d.context?.energy)return gain(u,d.context.energy)*250+potential(u)+(u===p.active?70:0);
+  return gap(state,u,cost(u))*200+potential(u)+(u===p.active?150:0);
+ }
+ if(pr==='transferSource')return u.energy.length*50+(isCore(u)?-100:0);
+ if(['switch','promote','forcedSwitch'].includes(pr))return valiant&&tachyonReady(u)&&cur<500?900:power(u)+potential(u);
+ if(pr==='tachyon')return k==='pass'?-10:remainingHp(state,u)<=20?1000+(cardOf(u).prizeValue??1)*100:500-remainingHp(state,u);
+ if(pr==='selfDamage')return remainingHp(state,u)>60?200+(u!==p.active?100:0):-200;
+ if(pr==='entryAbility')return k==='pass'?0:100;
  return null;
 }

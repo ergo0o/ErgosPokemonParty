@@ -15,3 +15,10 @@
 .miniLostZonePortal:hover,.miniLostZonePortal:focus-visible{outline:2px solid #94ffaf;outline-offset:2px;}
 @keyframes miniLostPortal{to{transform:rotate(360deg);}}
 @media(prefers-reduced-motion:reduce){.miniLostZoneAura{animation:none;}}
+
+/* Original gold-and-charcoal status token, independent of card art. */
+.miniVstarMarker{display:inline-grid;grid-template-columns:auto auto;align-items:center;justify-content:center;gap:0 4px;max-width:100%;padding:4px 8px;margin:3px auto;border:1px solid #f4d389;border-radius:8px;background:linear-gradient(155deg,#fff7db,#d8a94e 80%);color:#432704;box-shadow:0 2px 7px #0004;font-size:clamp(.58rem,1.2vw,.85rem);line-height:1.1}
+.miniVstarMarker b{font-style:italic;font-weight:900;letter-spacing:.06em}
+.miniVstarMarker small{grid-column:1/-1;font-size:.72em;text-align:center;font-weight:700;color:inherit}
+.miniVstarMarker.miniVstarUsed{background:linear-gradient(155deg,#555961,#22272c);color:#e3e5e8;border-color:#777;box-shadow:none}
+.miniVstarUsed b{text-decoration:line-through}

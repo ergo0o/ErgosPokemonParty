@@ -7,6 +7,7 @@ import {chooseMiniTcgAction} from '../site/src/mini-tcg-opponent.js';
 import {acceptsFormat} from '../site/src/tcg-formats.js';
 const id='giratina-lost-zone';
 const decks=[id,id];
+const newDecks=['lugia-colorless','lost-box-sablezard','arceus-armarouge','iron-valiant-entei'];
 function seeded(n){return()=>((n=Math.imul(n,1664525)+1013904223|0)>>>0)/2**32}
 function counts(list){const out={};for(const c of list)out[c]=(out[c]??0)+1;return out;}
 function owned(state,p){return [...p.hand,...p.deck,...p.prizes,...p.discard,...p.lostZone,...field(p).flatMap(u=>[...u.stack,...u.energy,...(u.tool?[u.tool]:[])]),...(state.stadium?.owner===p.index?[state.stadium.id]:[])];}
@@ -145,7 +146,7 @@ test('Chien-Pao: 80 complete games across the four released decks conserve all c
  const id='chien-pao-baxcalibur',list=HISTORICAL_TRAINING_DECKS.find(d=>d.id===id);
  assert.deepEqual(list.cards,Object.fromEntries(HISTORICAL_LISTS.find(d=>d.id===id).cards.map(c=>[c.cardId,c.count])));
  let knockouts=0,energyAttacks=0;
- for(const foe of HISTORICAL_TRAINING_DECKS.filter(d=>!d.id.startsWith('lost-box-')&&!['charizard-pidgeot','miraidon-flaaffy','roaring-moon','gardevoir'].includes(d.id)))for(let i=0;i<20;i++){
+ for(const foe of HISTORICAL_TRAINING_DECKS.filter(d=>!newDecks.includes(d.id)&&!d.id.startsWith('lost-box-')&&!['charizard-pidgeot','miraidon-flaaffy','roaring-moon','gardevoir'].includes(d.id)))for(let i=0;i<20;i++){
   const m=createMiniTcgMatch([id,foe.id],{format:'standard',historical:true,random:seeded(i+1),first:i%2});let n=0;
   while(m.decision&&n++<1500){const d=m.decision,j=chooseMiniTcgAction(m.state,d,'pro');if(d.options[j]?.card==='PAL/61'&&d.options[j]?.kind==='attack')energyAttacks++;m.dispatch(j);}
   assert.ok(m.state.result,'unfinished '+foe.id+' '+i);
@@ -190,7 +191,7 @@ test('Glurak / Tauboss exact list: 100 complete games against all five released 
  const id='charizard-pidgeot',list=HISTORICAL_TRAINING_DECKS.find(d=>d.id===id);
  assert.deepEqual(list.cards,Object.fromEntries(HISTORICAL_LISTS.find(d=>d.id===id).cards.map(c=>[c.cardId,c.count])));
  let attacks=0,knockouts=0;
- for(const foe of HISTORICAL_TRAINING_DECKS.filter(d=>!d.id.startsWith('lost-box-')&&!['miraidon-flaaffy','roaring-moon','gardevoir'].includes(d.id)))for(let i=0;i<20;i++){
+ for(const foe of HISTORICAL_TRAINING_DECKS.filter(d=>!newDecks.includes(d.id)&&!d.id.startsWith('lost-box-')&&!['miraidon-flaaffy','roaring-moon','gardevoir'].includes(d.id)))for(let i=0;i<20;i++){
   const m=createMiniTcgMatch([id,foe.id],{format:'standard',historical:true,random:seeded(i+1),first:i%2});let n=0;
   while(m.decision&&n++<1500){const d=m.decision,j=chooseMiniTcgAction(m.state,d,'pro');if(d.options[j]?.card==='OBF/125'&&d.options[j]?.kind==='attack')attacks++;m.dispatch(j);}
   assert.ok(m.state.result,'unfinished '+foe.id+' '+i);
@@ -228,7 +229,7 @@ test('Miraidon: 120 complete games with all six historical decks',()=>{
  const id='miraidon-flaaffy',list=HISTORICAL_TRAINING_DECKS.find(d=>d.id===id);
  assert.deepEqual(list.cards,Object.fromEntries(HISTORICAL_LISTS.find(d=>d.id===id).cards.map(c=>[c.cardId,c.count])));
  let attacks=0,knockouts=0;
- for(const foe of HISTORICAL_TRAINING_DECKS.filter(d=>!d.id.startsWith('lost-box-')&&!['roaring-moon','gardevoir'].includes(d.id)))for(let i=0;i<20;i++){
+ for(const foe of HISTORICAL_TRAINING_DECKS.filter(d=>!newDecks.includes(d.id)&&!d.id.startsWith('lost-box-')&&!['roaring-moon','gardevoir'].includes(d.id)))for(let i=0;i<20;i++){
   const m=createMiniTcgMatch([id,foe.id],{format:'standard',historical:true,random:seeded(i+1),first:i%2});let n=0;
   while(m.decision&&n++<1500){const d=m.decision,j=chooseMiniTcgAction(m.state,d,'pro');if(d.options[j]?.card==='SVI/81'&&d.options[j]?.kind==='attack')attacks++;m.dispatch(j);}
   assert.ok(m.state.result,'unfinished '+foe.id+' '+i);
@@ -251,7 +252,7 @@ test('Roaring Moon: 140 complete games across all seven released decks',()=>{
  const id='roaring-moon',list=HISTORICAL_TRAINING_DECKS.find(d=>d.id===id);
  assert.deepEqual(list.cards,Object.fromEntries(HISTORICAL_LISTS.find(d=>d.id===id).cards.map(c=>[c.cardId,c.count])));
  let attacks=0,knockouts=0;
- for(const foe of HISTORICAL_TRAINING_DECKS.filter(d=>!d.id.startsWith('lost-box-')&&d.id!=='gardevoir'))for(let i=0;i<20;i++){
+ for(const foe of HISTORICAL_TRAINING_DECKS.filter(d=>!newDecks.includes(d.id)&&!d.id.startsWith('lost-box-')&&d.id!=='gardevoir'))for(let i=0;i<20;i++){
   const m=createMiniTcgMatch([id,foe.id],{format:'standard',historical:true,random:seeded(i+1),first:i%2});let n=0;
   while(m.decision&&n++<1500){const d=m.decision,j=chooseMiniTcgAction(m.state,d,'pro');if(d.options[j]?.card==='PAR/124'&&d.options[j]?.kind==='attack')attacks++;m.dispatch(j);}
   assert.ok(m.state.result,'unfinished '+foe.id+' '+i);
@@ -274,7 +275,7 @@ test('Gardevoir: 160 complete games across all eight released historical decks',
  const id='gardevoir',list=HISTORICAL_TRAINING_DECKS.find(d=>d.id===id);
  assert.deepEqual(list.cards,Object.fromEntries(HISTORICAL_LISTS.find(d=>d.id===id).cards.map(c=>[c.cardId,c.count])));
  let attacks=0,knockouts=0,embraces=0;
- for(const foe of HISTORICAL_TRAINING_DECKS.filter(d=>!d.id.startsWith('lost-box-')))for(let i=0;i<20;i++){
+ for(const foe of HISTORICAL_TRAINING_DECKS.filter(d=>!newDecks.includes(d.id)&&!d.id.startsWith('lost-box-')))for(let i=0;i<20;i++){
   const m=createMiniTcgMatch([id,foe.id],{format:'standard',historical:true,random:seeded(i+1),first:i%2});let n=0;
   while(m.decision&&n++<1500){const d=m.decision,j=chooseMiniTcgAction(m.state,d,'pro');if(d.options[j]?.kind==='attack'&&['SVI/86','CRE/61','CEL/16','PAR/86'].includes(d.options[j].card))attacks++;if(d.options[j]?.card==='SVI/86'&&d.options[j]?.kind==='ability')embraces++;m.dispatch(j);}
   assert.ok(m.state.result,'unfinished '+foe.id+' '+i);
@@ -324,6 +325,46 @@ test('Raihan is unavailable before a knockout; after a knockout it attaches and 
 test('Three new Lost Box decks complete 120 seeded matches with exact card conservation',()=>{
  const variants=['lost-box-roaring-moon-kyogre','lost-box-heavy-kyogre','lost-box-paradox'];
  for(const id of variants)for(const foe of [...variants,'mew-dte'])for(let i=0;i<10;i++){
+  const m=createMiniTcgMatch([id,foe],{format:'standard',historical:true,random:seeded(i+1),first:i%2});
+  let n=0;while(m.decision&&n++<1500)m.dispatch(chooseMiniTcgAction(m.state,m.decision,'pro'));
+  assert.ok(m.state.result, id+' / '+foe+' unfinished '+i);
+  for(const p of m.state.players)assert.deepEqual(counts(owned(m.state,p)),HISTORICAL_TRAINING_DECKS.find(d=>d.id===p.deckId).cards);
+ }
+});
+
+test('Lugia Summoning Star puts two Archeops directly onto the bench and consumes VSTAR Power',()=>{
+ const m=prepared({active:'SIT/139',discard:['SIT/147','SIT/147','SIT/138']});const p=m.state.players[0];
+ select(m,a=>a.kind==='ability'&&a.card==='SIT/139');
+ select(m,a=>a.card==='SIT/147');select(m,a=>a.card==='SIT/147');
+ assert.equal(p.vstarUsed,true);assert.equal(field(p).filter(v=>v.stack[0]==='SIT/147').length,2);
+ assert.ok(p.discard.includes('SIT/138'));assert.ok(!m.decision.options.some(a=>a.card==='SIT/139'&&a.kind==='ability'));
+});
+test('Primal Turbo attaches two special energies to the chosen single target without switching',()=>{
+ const m=prepared({active:'SIT/139',bench:['SIT/147','PAR/70'],hand:['SVE/3']});const p=m.state.players[0];const target=p.bench[1];p.deck.push('PAL/190','BRS/151');
+ select(m,a=>a.kind==='attach'&&a.target===p.active);
+ select(m,a=>a.card==='SIT/147'&&a.kind==='ability');select(m,a=>a.target===target);select(m,a=>a.card==='PAL/190');select(m,a=>a.card==='BRS/151');
+ assert.deepEqual(target.energy,['PAL/190','BRS/151']);assert.equal(p.active.stack.at(-1),'SIT/139');
+ assert.ok(!m.decision.options.some(a=>a.card==='SIT/147'&&a.kind==='ability'));
+});
+test('Iron Valiant Tachyon Bits triggers from bench movement once per turn and places two counters',()=>{
+ const m=prepared({active:'BRS/22',bench:['PAR/89'],hand:['SVI/194','SVI/194','SVI/194']});const [p,q]=m.state.players;
+ select(m,a=>a.kind==='play'&&a.card==='SVI/194');assert.equal(m.decision.prompt,'tachyon');select(m,a=>a.target===q.active);assert.equal(q.active.damage,20);
+ select(m,a=>a.kind==='play'&&a.card==='SVI/194');select(m,a=>a.kind==='play'&&a.card==='SVI/194');
+ assert.equal(m.decision.prompt,'action');assert.equal(q.active.damage,20);
+});
+test('Armarouge transfers Fire from bench to active repeatedly without consuming manual attachment',()=>{
+ const m=prepared({active:'BRS/123',bench:['SVI/41','BRS/122'],hand:['SVE/2']});const p=m.state.players[0];p.bench[1].energy.push('SVE/2','SVE/2');
+ select(m,a=>a.kind==='attach'&&a.target===p.active);
+ select(m,a=>a.kind==='ability'&&a.card==='SVI/41');m.dispatch(0);select(m,a=>a.kind==='ability'&&a.card==='SVI/41');
+ assert.equal(p.active.energy.length,3);assert.equal(p.bench[1].energy.length,0);
+});
+test('Crisis Punch is available only for one remaining opponent prize and correctly discards tool',()=>{
+ const m=prepared({active:'LOR/79',energy:['SVE/5','BRS/151'],hand:['PAF/90']});const [p,q]=m.state.players;
+ q.prizes.splice(1);select(m,a=>a.kind==='tool');assert.ok(m.decision.options.some(a=>a.card==='PAF/90'&&a.kind==='attack'));
+ select(m,a=>a.card==='PAF/90'&&a.kind==='attack');drain(m);assert.ok(p.discard.includes('PAF/90'));
+});
+test('Four new historical decks complete 160 seeded matches with exact card conservation',()=>{
+ for(const id of newDecks)for(const foe of newDecks)for(let i=0;i<10;i++){
   const m=createMiniTcgMatch([id,foe],{format:'standard',historical:true,random:seeded(i+1),first:i%2});
   let n=0;while(m.decision&&n++<1500)m.dispatch(chooseMiniTcgAction(m.state,m.decision,'pro'));
   assert.ok(m.state.result, id+' / '+foe+' unfinished '+i);

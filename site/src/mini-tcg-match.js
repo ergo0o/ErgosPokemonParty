@@ -45,8 +45,9 @@ export function energyUnits(unit, cardId, state) {
 
 export const providesMiniEnergy = (unit, id, symbol) => [...energyUnits(unit, id)].some(type => type === symbol || type === '*');
 
-export function missingEnergy(unit, cost, state) {
-  if(state&&unit.stack.at(-1)==='CRZ/20'&&!historicalAbilityDisabled(state,unit))for(let i=0;i<6-state.players[1-unit.owner].prizes.length;i++)cost=cost.replace('C','');
+export function missingEnergy(unit, cost, state, toolAttack=false) {
+  if(!toolAttack&&state&&unit.stack.at(-1)==='LOR/118'&&!historicalAbilityDisabled(state,unit))for(const foe of field(state.players[1-unit.owner]))if(cardOf(foe).fusionStrike||cardOf(foe).singleStrike||cardOf(foe).rapidStrike)cost=cost.replace('C','');
+  if(!toolAttack&&state&&unit.stack.at(-1)==='CRZ/20'&&!historicalAbilityDisabled(state,unit))for(let i=0;i<6-state.players[1-unit.owner].prizes.length;i++)cost=cost.replace('C','');
   const symbols = unit.energy.flatMap(id => [...energyUnits(unit, id, state)]);
   let missing = 0;
   for (const symbol of cost.replace(/C/g, '')) {
@@ -76,7 +77,7 @@ export function attackDamage(state, attacker, target, base, { ignoreWeakness = f
   if (!active(state, target)) {
     // Double Turbo Energy reduces damage to benched Pokémon as well.
     result.bonus=-20*attacker.energy.filter(id=>id==='BRS/151').length;
-    result.total=Math.max(0,base+result.bonus);
+    result.total=Math.max(0,base+result.bonus-(!ignoreTargetEffects&&attacker.owner!==target.owner&&pokemonV(attacker)&&target.energy.includes('SIT/169')?30:0));
     if (cardOf(target).tera || (!ignoreTargetEffects && attacker.owner!==target.owner && field(state.players[target.owner]).some(u=>u.stack.at(-1)==='BRS/41'&&!historicalAbilityDisabled(state,u))) || (!ignoreTargetEffects && target.stack.at(-1)==='CRZ/111' && !historicalAbilityDisabled(state,target)) || (!ignoreTargetEffects && attacker.owner !== target.owner && !cardOf(target).ruleBox && [state.players[target.owner]?.active,...(state.players[target.owner]?.bench??[])].some(u => u?.stack.at(-1) === 'DRI/10'))) result.total = 0;
     return result;
   }
@@ -87,6 +88,7 @@ export function attackDamage(state, attacker, target, base, { ignoreWeakness = f
 
   if (from.type === 'Fighting') result.bonus = miniTurnEffectAmount(state.players[attacker.owner], 'fightingDamageBonus', state.turn);
   if(from.stage===0&&from.type==='Lightning'&&from.species!=='Zapdos')result.bonus+=10*field(state.players[attacker.owner]).filter(u=>u.stack.at(-1)==='PGO/29'&&!historicalAbilityDisabled(state,u)).length;
+  if(attacker.tool==='TEF/149'&&from.future&&state.stadium?.id!=='TWM/153')result.bonus+=20;
   if(attacker.tool==='SVI/197'&&state.stadium?.id!=='TWM/153')result.bonus+=10;
   if(attacker.tool==='CRE/143'&&to.type==='Darkness'&&state.stadium?.id!=='TWM/153')result.bonus+=30;
   if(attacker.tool==='PAL/176'&&pokemonV(target))result.bonus+=30;
@@ -98,7 +100,7 @@ export function attackDamage(state, attacker, target, base, { ignoreWeakness = f
   if (state.players[attacker.owner].blackBeltTurn === state.turn && to.ruleBox && to.prizeValue >= 2) result.bonus += 40;
   if (!ignoreWeakness && (from.type === to.weakness || clefairyWeakness)) result.weakness = attacker.tool==='ASR/152'&&state.stadium?.id!=='TWM/153'?3:2;
   if (!ignoreResistance && from.type === to.resistance) result.resistance = 30;
-  result.after = ignoreTargetEffects ? 0 : miniTurnEffectAmount(target, 'attackDamageTaken', state.turn);
+  result.after = ignoreTargetEffects ? 0 : miniTurnEffectAmount(target, 'attackDamageTaken', state.turn) - (attacker.owner!==target.owner&&pokemonV(attacker)&&target.energy.includes('SIT/169')?30:0);
   result.total = Math.max(0, (base + result.bonus) * result.weakness - result.resistance + result.after);
   return result;
 }
@@ -173,6 +175,9 @@ function switchActive(state, player, target) {
   player.bench[index] = player.active;
   player.active = target;
   target.movedTurn = state.turn;
+  if(state.turn>0&&state.current===player.index&&!state.inCheckup&&!state.resolvingAttack&&target.stack.at(-1)==='PAR/89'&&target.tachyonTurn!==state.turn&&!historicalAbilityDisabled(state,target)){
+    (state.tachyonQueue??=[]).push(target);
+  }
 }
 
 function removeFromField(player, unit) {
@@ -260,11 +265,12 @@ function combinations(array, total) {
 }
 
 export function retreatCost(unit, state) {
+  if(unit.tool==='TEF/149'&&cardOf(unit).future&&state?.stadium?.id!=='TWM/153')return 0;
   if(unit.stack.at(-1)==='PAR/121'&&!unit.energy.length&&(!state||!historicalAbilityDisabled(state,unit)))return 0;
   if (state?.stadium?.id === 'JTG/152' && cardOf(unit).species.startsWith("N's ")) return 0;
   if (state && cardOf(unit).stage === 0 && field(state.players[unit.owner]).some(u => u.stack.at(-1) === 'SSP/76')) return 0;
   const increase = state ? miniTurnEffectAmount(unit, 'retreatCostIncrease', state.turn) : 0;
-  return Math.max(0, cardOf(unit).retreat + increase - (state?.stadium?.id !== 'TWM/153' && ['BLK/79','ASC/181'].includes(unit.tool) ? 2 : 0));
+  return Math.max(0, cardOf(unit).retreat + increase - (state?.stadium?.id==='SVI/167'&&cardOf(unit).stage===0?1:0) - (state?.stadium?.id !== 'TWM/153' && ['BLK/79','ASC/181'].includes(unit.tool) ? 2 : 0));
 }
 
 export function retreatPayments(unit, state) {
@@ -453,6 +459,7 @@ function* settleKnockouts(state) {
           if(pick)receiver.energy.push(remove(unit.energy,pick.index));
         }
       }
+      if(unit.energy.includes('LOR/171')&&unit.attackDamageKnockoutTurn===state.turn&&!state.inCheckup)draw(state,player,Math.max(0,7-player.hand.length));
       if (state.turn > 0 && state.current !== player.index && !state.inCheckup) {player.lastOpponentTurnKnockout = state.turn;if(unit.attackDamageKnockoutTurn===state.turn)player.lastOpponentAttackKnockout=state.turn;}
       state.motion?.push({ kind: 'knockout', player: player.index, unit: unit.id, card: unit.stack.at(-1) });
       const departing=removeFromField(player,unit);
@@ -529,8 +536,10 @@ function legalActions(r) {
     }
   }
   if ((state.turn !== 1 || p.active.stack.at(-1)==='BRS/45') && canAttackOrRetreat(p.active)) {
-    if(state.turn!==1&&p.active.tool==='PAR/177'&&!miniAttackLocked(p.active,99,state.turn)&&!missingEnergy(p.active,'C',state))
+    if(state.turn!==1&&p.active.tool==='PAR/177'&&!miniAttackLocked(p.active,99,state.turn)&&!missingEnergy(p.active,'C',state,true))
       actions.push({kind:'attack',card:'PAR/177',copyCard:'PAR/177',attackIndex:0,attack:cards['PAR/177'].attacks[0],target:q.active});
+    if(state.turn!==1&&p.active.tool==='PAF/90'&&q.prizes.length===1&&!miniAttackLocked(p.active,99,state.turn)&&!missingEnergy(p.active,'CCC',state,true))
+      actions.push({kind:'attack',card:'PAF/90',copyCard:'PAF/90',attackIndex:0,attack:cards['PAF/90'].attacks[0],target:q.active});
     const id = p.active.stack.at(-1);
     for (const [attackIndex, attack] of cards[id].attacks.entries()) {
       if(state.turn===1&&!(id==='BRS/45'&&attackIndex===0))continue;
@@ -766,7 +775,7 @@ function* playMatch(state, openingHands, prepared = false) {
       expireMiniTurnEffects(player, state.turn);
       for (const unit of field(player)) expireMiniTurnEffects(unit, state.turn);
     }
-    Object.assign(state, { attached: false, supporter: null, playedStadium: false, usedStadium: new Set(), retreated: false, lunarUsed: false, abilityEndsTurn:false });
+    Object.assign(state, { attached: false, supporter: null, playedStadium: false, usedStadium: new Set(), retreated: false, lunarUsed: false, abilityEndsTurn:false,tachyonQueue:[] });
     if (!p.deck.length) {
       state.result = { winner: 1 - p.index, reason: 'deck' };
       break;
@@ -778,7 +787,15 @@ function* playMatch(state, openingHands, prepared = false) {
       action = yield* choose(p, 'action', legalActions(r));
       state.event = null;
       yield* apply(r, action);
-      yield* settleKnockouts(state);
+      do {
+        while(state.tachyonQueue?.length&&!state.result){
+          const u=state.tachyonQueue.shift();
+          if(!field(p).includes(u)||u!==p.active||u.tachyonTurn===state.turn||historicalAbilityDisabled(state,u))continue;
+          const picked=yield* choose(p,'tachyon',field(r.q).map(target=>unitChoice(target)),{source:'PAR/89',optional:true,force:true});
+          if(picked){u.tachyonTurn=state.turn;r.placeCounters(picked.target,20);}
+        }
+        yield* settleKnockouts(state);
+      }while(state.tachyonQueue?.length&&!state.result);
       markProgress();
     } while (!state.result && !state.abilityEndsTurn && !['attack', 'end'].includes(action.kind));
     if (state.result) break;
@@ -791,7 +808,7 @@ function* playMatch(state, openingHands, prepared = false) {
       r.discardAttached(unit, ignition);
       unit.energy = unit.energy.filter(id => id !== 'WHT/86');
     }
-    for(const u of field(p))if(u.tool==='PAR/177'){p.discard.push(u.tool);u.tool=null;}
+    for(const u of field(p))if(['PAR/177','PAF/90'].includes(u.tool)){p.discard.push(u.tool);u.tool=null;}
     for(const player of state.players)for(const u of field(player))if(u.tool==='SIT/155'&&state.stadium?.id!=='TWM/153'&&u.damage>0&&remainingHp(state,u)>0&&remainingHp(state,u)<=30){u.damage=Math.max(0,u.damage-120);player.discard.push(u.tool);u.tool=null;}
     state.inCheckup = true;
     checkMiniConditions(state.players.map(player => player.active).filter(Boolean), state.turn, state.current, r.coin,
