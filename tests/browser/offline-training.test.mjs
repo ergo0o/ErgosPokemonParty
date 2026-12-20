@@ -5,12 +5,13 @@ import {readFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
+import {offlineCardImage} from '../../lib/offline-card-image.js';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const site=fileURLToPath(new URL('../../site/',import.meta.url));
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp'};
 test('mobile offline PWA caches the independent shell and card pack, reloads and starts a historical match without network',{timeout:210000},async t=>{
  const png=await readFile(resolve(site,'offline/icon-192.png'));
- const served=[],cdnRequests=[];
+ const served=[],cdnRequests=[],relayRequests=[];
  // Playwright routing does not reliably intercept requests originating inside
  // service workers on the pinned Chromium. Use a real local HTTP image origin
  // instead; only the CDN origin and worker's allowlist are substituted.
@@ -26,6 +27,11 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  const server=createServer(async(req,res)=>{
   try{
    const url=new URL(req.url,'http://localhost');served.push(url.pathname);
+   if(url.pathname==='/offline/card-image'){
+    relayRequests.push(url.searchParams.get('path'));
+    const result=await offlineCardImage(new Request('http://localhost'+req.url),href=>fetch(cdnOrigin+new URL(href).pathname));
+    res.writeHead(result.status,Object.fromEntries(result.headers));return res.end(Buffer.from(await result.arrayBuffer()));
+   }
    const path=resolve(site,'.'+(url.pathname==='/offline/'?'/offline/index.html':decodeURIComponent(url.pathname)));
    if(!path.startsWith(resolve(site)+sep)){res.writeHead(403);return res.end();}
    if(url.pathname.startsWith('/api/')){res.writeHead(500);return res.end('Offline app must not call API');}
@@ -33,7 +39,7 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
    let body=await readFile(path);
    if(url.pathname==='/offline/sw.js'){
     body=body.toString().replace("url.protocol==='https:'&&url.hostname==='limitlesstcg.nyc3.cdn.digitaloceanspaces.com'",'url.origin==='+JSON.stringify(cdnOrigin));
-   }else if(['/src/mini-tcg-catalog.js','/src/bst-paf-engine-cards.js'].includes(url.pathname)){
+   }else if(['/src/mini-tcg-catalog.js','/src/bst-paf-engine-cards.js','/src/offline-card-images.js'].includes(url.pathname)){
     body=body.toString().replaceAll('https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com',cdnOrigin);
    }
    res.writeHead(200,{'Content-Type':types[extname(path)]||'application/octet-stream'});res.end(body);
@@ -58,13 +64,20 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
    const ch=new MessageChannel();ch.port1.onmessage=e=>resolve(e.data);
    navigator.serviceWorker.controller.postMessage({type:'prepare',urls:[location.origin+'/api/access']},[ch.port2]);
  }));assert.equal(denied.type,'error');
- await page.locator('#download').click();
+ await page.locator('#downloadAll').click();
  try{await page.locator('#packState').filter({hasText:'Offline-Paket gespeichert. Du kannst die App jetzt ohne Internet öffnen.'}).waitFor({timeout:45000});}
  catch(err){throw new Error('Offline pack status: '+await page.locator('#packState').innerText()+'; CDN requests: '+cdnRequests.length,{cause:err});}
- const saved=await page.evaluate(async()=>{const media=await caches.open('ergo-offline-media-v1');return (await media.keys()).length;});
- assert.ok(saved>=154);
+ const saved=await page.evaluate(async()=>{const media=await caches.open('ergo-offline-media-v2');return (await media.keys()).length;});
+ assert.equal(saved,349);
+ assert.equal(new Set(relayRequests).size,349);
+ assert.match(await page.locator('#allPackState').innerText(),/349 \/ 349/);
+ assert.equal(await page.evaluate(async()=>{const c=await caches.open('ergo-offline-media-v2');const keys=await c.keys();let n=0;for(const k of keys){const r=await c.match(k);if(r.type!=='opaque'&&(await r.blob()).size>0)n++;}return n;}),349);
  assert.ok(!served.some(path=>path.startsWith('/api/')));
- assert.ok(cdnRequests.length>=154,'must exercise real service-worker image downloads');
+ assert.ok(cdnRequests.length>=349,'must exercise real service-worker image downloads');
+ // Repeat the download: already stored images must not cause another relay call.
+ await page.locator('#download').click();
+ await page.locator('#packState').filter({hasText:'Offline-Paket gespeichert. Du kannst die App jetzt ohne Internet öffnen.'}).waitFor();
+ assert.equal(relayRequests.length,349);
  // Disable the connection. Fresh navigation and image rendering must use the SW.
  await context.setOffline(true);const requestsBefore=served.length,cdnBefore=cdnRequests.length;
  await page.reload({waitUntil:'domcontentloaded'});
@@ -97,7 +110,7 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  // The worker can have a separate network stack from the emulated page;
  // shut down the actual image server to reproduce a genuinely unavailable CDN.
  cdn.closeAllConnections();await new Promise(resolve=>cdn.close(resolve));
- await page.evaluate(async()=>{const cache=await caches.open('ergo-offline-media-v1');for(const key of await cache.keys())await cache.delete(key);});
+ await page.evaluate(async()=>{const cache=await caches.open('ergo-offline-media-v2');for(const key of await cache.keys())await cache.delete(key);});
  await page.reload({waitUntil:'domcontentloaded'});
  await page.locator('#packState').filter({hasText:'Offline-Spiel mit Textkarten möglich.'}).waitFor();
  await page.locator('[name=own]').selectOption('giratina-lost-zone');

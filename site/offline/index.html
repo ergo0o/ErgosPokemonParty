@@ -24,8 +24,8 @@
 <section class="offlinePanel">
 <label for="offlineFormat">Trainingsformat</label>
 <select id="offlineFormat"><option value="historical">Historisch · BST–PAF</option><option value="standard">Aktuell · TEF–DLR</option><option value="mini">Kleines TCG · 30 Karten</option></select>
-<div class="offlineDownload"><button id="download" type="button" class="primary">Offline-Paket herunterladen</button><span id="packState" role="status">Offline-Paket wird geprüft …</span><progress id="downloadProgress" max="1" value="0" hidden></progress></div>
-<p class="offlineHint">Die Spielregeln werden lokal gespeichert. Lade zusätzlich die Kartenbilder dieses Formats herunter; bei fehlenden Bildern werden einfache Textkarten angezeigt. Der Download kann je nach Browser viel Speicher benötigen. Multiplayer, Konten, Fortschrittssynchronisierung und Turniere sind nicht Teil der Offline-App.</p>
+<div class="offlineDownload"><button id="downloadAll" type="button" class="primary">Alle Kartenbilder herunterladen</button><button id="download" type="button">Bilder des gewählten Formats herunterladen</button><span id="allPackState" role="status"></span><span id="packState" role="status">Offline-Paket wird geprüft …</span><progress id="downloadProgress" max="1" value="0" hidden></progress></div>
+<p class="offlineHint">Die Spielregeln werden lokal gespeichert. Lade die Originalbilder von Limitless für alle Formate herunter. Erst nach erfolgreicher Prüfung aller Bilder ist das vollständige Paket bereit. Bei Speicherverlust können Bilder erneut geladen werden. Der Download kann je nach Browser viel Speicher benötigen. Multiplayer, Konten, Fortschrittssynchronisierung und Turniere sind nicht Teil der Offline-App.</p>
 <div id="miniPageMount"></div>
 </section>
 </main>

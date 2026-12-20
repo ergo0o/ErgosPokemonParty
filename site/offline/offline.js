@@ -1,8 +1,7 @@
 import {mountMiniTcgSetup} from '/src/mini-tcg-board.js';
-import {HISTORICAL_TRAINING_DECKS} from '/src/historical-training.js';
-import {STANDARD_TCG_DECKS} from '/src/standard-tcg-decks.js';
-import {MINI_DECKS,MINI_DECK_CARDS} from '/src/mini-tcg-catalog.js';
+import {MINI_DECK_CARDS} from '/src/mini-tcg-catalog.js';
 import {HISTORICAL_ENGINE_CARDS} from '/src/bst-paf-engine-cards.js';
+import {offlineImageURLs} from '/src/offline-card-images.js';
 const cards={...MINI_DECK_CARDS,...HISTORICAL_ENGINE_CARDS};
 const cardsByImage=new Map(Object.values(cards).filter(c=>c.image).map(c=>[c.image,c]));
 const textImages=new Map();
@@ -39,7 +38,7 @@ window.addEventListener('error',event=>showTextCard(event.target),true);
 async function checkOfflineImages(){
  if(navigator.onLine)return;
  try{
-  const cache=await caches.open('ergo-offline-media-v1');
+  const cache=await caches.open('ergo-offline-media-v2');
   for(const img of document.querySelectorAll('img[src]')){
    const url=img.src;
    if(cardsByImage.has(url)&&!await cache.match(url,{ignoreVary:true})&&img.src===url)showTextCard(img);
@@ -61,10 +60,9 @@ window.escapeStat=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>
 window.applyOwnBackground=()=>{};
 window.info=(html,cls='')=>{const d=document.createElement('div');d.innerHTML=html;$('modalContent').className=cls;$('modalContent').replaceChildren(d);if(!$('modal').open)$('modal').showModal();return d;};
 $('close').onclick=()=>$('modal').close();
-const pools={historical:HISTORICAL_TRAINING_DECKS,standard:STANDARD_TCG_DECKS,mini:MINI_DECKS};
 let generation=0,preparing=false,installPrompt;
 function current(){return $('offlineFormat').value;}
-function imageURLs(format){return [...new Set(pools[format].flatMap(d=>[...Object.keys(d.cards),...(d.preview?[d.preview]:[])].map(id=>cards[id]?.image)).filter(Boolean))];}
+const imageURLs=offlineImageURLs;
 function mount(){const f=current();mountMiniTcgSetup($('miniPageMount'),mount,f==='mini'?'mini':'standard',f==='historical');}
 function connection(){$('connection').textContent=navigator.onLine?'Internet verbunden':'Offline · lokales Training';}
 window.addEventListener('online',connection);window.addEventListener('offline',connection);connection();mount();
@@ -80,17 +78,17 @@ function request(type,urls,onprogress=()=>{}){
   (reg.active??reg.waiting).postMessage({type,urls},[channel.port2]);
  }));
 }
-// Opaque HTTP responses hide their status: decode the downloaded images before
-// confirming completion and remove failed entries so the next download can retry.
+// Decode the exact cached bytes, never a network or memory-cache substitute.
 async function validateMedia(urls,progress){
- const cache=await caches.open('ergo-offline-media-v1');let failed=0,done=0;
+ const cache=await caches.open('ergo-offline-media-v2');let failed=0,done=0;
  for(let i=0;i<urls.length;i+=8){
   await Promise.all(urls.slice(i,i+8).map(async url=>{
-   if(!await cache.match(url,{ignoreVary:true})){failed++;return;}
-   const image=new Image();let timer;
-   try{image.src=url;await Promise.race([image.decode(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Bildprüfung dauerte zu lange')),15000);})]);}
+   const cached=await cache.match(url,{ignoreVary:true});
+   if(!cached){failed++;return;}
+   const image=new Image();let timer,objectURL;
+   try{objectURL=URL.createObjectURL(await cached.blob());image.src=objectURL;await Promise.race([image.decode(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Bildprüfung dauerte zu lange')),15000);})]);if(!image.naturalWidth||!image.naturalHeight)throw Error('Bild leer');}
    catch{failed++;await cache.delete(url,{ignoreVary:true});}
-   finally{clearTimeout(timer);}
+   finally{clearTimeout(timer);if(objectURL)URL.revokeObjectURL(objectURL);}
   }));
   done=Math.min(i+8,urls.length);progress(done,urls.length);
  }
@@ -101,23 +99,28 @@ async function check(){
  const token=++generation,f=current();
  try{
   const result=await request('status',imageURLs(f));
+  const all=await request('status',imageURLs('all'));
   if(token!==generation)return;
+  $('allPackState').textContent=all.complete+' / '+all.total+' Kartenbilder aller Formate gespeichert.';
   setStatus(!result.coreReady?'App-Dateien fehlen. Offline-Paket erneut herunterladen.':result.failed===0?'Paket auf diesem Gerät gespeichert.':result.complete+' / '+result.total+' Kartenbilder gespeichert. Offline-Spiel mit Textkarten möglich.');
  }catch(err){if(token===generation)setStatus(err.message);}
 }
 $('offlineFormat').onchange=()=>{mount();check();};
-$('download').onclick=async()=>{
+async function download(format){
  if(preparing)return;preparing=true;++generation;
- const format=current(),urls=imageURLs(format),progress=$('downloadProgress');
- $('download').disabled=true;$('offlineFormat').disabled=true;progress.hidden=false;progress.max=urls.length;progress.value=0;setStatus('Offline-Paket wird vorbereitet …');
+ const urls=imageURLs(format),progress=$('downloadProgress');
+ $('download').disabled=true;$('downloadAll').disabled=true;$('offlineFormat').disabled=true;progress.hidden=false;progress.max=urls.length;progress.value=0;setStatus('Offline-Paket wird vorbereitet …');
  try{
   // Persistence is optional; browser storage limits and eviction still apply.
   navigator.storage?.persist?.().catch(()=>{});
   const result=await request('prepare',urls,p=>{progress.value=p.complete+p.failed;setStatus(p.complete+' / '+p.total+' Kartenbilder gespeichert …');});
   if(!navigator.serviceWorker.controller)await new Promise(resolve=>{const timer=setTimeout(resolve,3000);navigator.serviceWorker.addEventListener('controllerchange',()=>{clearTimeout(timer);resolve();},{once:true});});
   const failures=await validateMedia(urls,(done,total)=>setStatus('Kartenbilder prüfen: '+done+' / '+total));
-  setStatus(failures?'Offline spielbar: '+failures+' Kartenbilder fehlen (Textkarten als Ersatz). Erneut versuchen, um Bilder nachzuladen.':'Offline-Paket gespeichert. Du kannst die App jetzt ohne Internet öffnen.');
+  const all=await request('status',imageURLs('all'));$('allPackState').textContent=all.complete+' / '+all.total+' Kartenbilder aller Formate gespeichert.';
+  setStatus(failures?'Download unvollständig: '+failures+' Kartenbilder fehlen. Erneut versuchen, bevor du offline gehst.':'Offline-Paket gespeichert. Du kannst die App jetzt ohne Internet öffnen.');
  }catch(err){setStatus('Download fehlgeschlagen: '+err.message);}
- finally{preparing=false;$('download').disabled=false;$('offlineFormat').disabled=false;}
-};
+ finally{preparing=false;$('download').disabled=false;$('downloadAll').disabled=false;$('offlineFormat').disabled=false;}
+}
+$('download').onclick=()=>download(current());
+$('downloadAll').onclick=()=>download('all');
 workerReady.catch(()=>{});check();

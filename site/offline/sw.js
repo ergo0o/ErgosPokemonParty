@@ -1,11 +1,11 @@
 // Scope is /offline/ only. Never intercept account, API or normal website navigations.
 const VERSION='ergo-offline-v1';
-const CORE=VERSION+'-core', MEDIA='ergo-offline-media-v1';
+const CORE=VERSION+'-core', MEDIA='ergo-offline-media-v2';
 const paths=[
  '/offline/','/offline/offline.js','/offline/offline.css','/offline/manifest.webmanifest','/offline/icon-192.png','/offline/icon-512.png',
  '/src/style.css?v=0296','/src/historical-zone.css?v=2','/public/cards/back.webp','/public/heads.webp','/public/tails.webp','/public/energy_symbols.webp',
  ...['colorless','darkness','dragon','fighting','fire','grass','lightning','metal','psychic','water'].map(x=>'/public/icons/'+x+'.png'),
- ...['mes-engine.js','multiplayer-formats.js','tcg-formats.js','mini-tcg-board.js','mini-tcg-match.js','mini-tcg-catalog.js','mini-tcg-match-effects.js','mini-tcg-conditions.js','mini-tcg-turn-effects.js','mini-tcg-opponent.js','mini-tcg-setup.js','mini-tcg-replay-core.js','mini-tcg-play-options.js','standard-tcg-start.js','standard-tcg-decks.js','historical-training.js','historical-opponent.js','bst-par-decks.js','bst-paf-engine-cards.js','mini-tcg-opponent-motion.js?v=historical-training2','mini-tcg-card-areas.js?v=historical-training4','mini-tcg-table-motion.js?v=historical-zone1'].map(x=>'/src/'+x)
+ ...['mes-engine.js','multiplayer-formats.js','tcg-formats.js','mini-tcg-board.js','mini-tcg-match.js','mini-tcg-catalog.js','mini-tcg-match-effects.js','mini-tcg-conditions.js','mini-tcg-turn-effects.js','mini-tcg-opponent.js','mini-tcg-setup.js','mini-tcg-replay-core.js','mini-tcg-play-options.js','standard-tcg-start.js','standard-tcg-decks.js','historical-training.js','offline-card-images.js','historical-opponent.js','bst-par-decks.js','bst-paf-engine-cards.js','mini-tcg-opponent-motion.js?v=historical-training2','mini-tcg-card-areas.js?v=historical-training4','mini-tcg-table-motion.js?v=historical-zone1'].map(x=>'/src/'+x)
 ];
 const coreURLs=new Set(paths.map(p=>new URL(p,self.location.origin).href));
 const remoteCard=url=>url.protocol==='https:'&&url.hostname==='limitlesstcg.nyc3.cdn.digitaloceanspaces.com'&&url.pathname.startsWith('/tpci/');
@@ -14,12 +14,13 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
 })()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const key of await caches.keys())if(key.startsWith('ergo-offline-')&&key.endsWith('-core')&&key!==CORE)await caches.delete(key);
+ await caches.delete('ergo-offline-media-v1'); // remove padded opaque media from older installations
  await self.clients.claim();
 })()));
 self.addEventListener('fetch',e=>{
  const req=e.request,url=new URL(req.url);
  if(req.method!=='GET')return;
- if(req.mode==='navigate'&&url.origin===self.location.origin&&url.pathname.startsWith('/offline/')){
+ if(req.mode==='navigate'&&url.origin===self.location.origin&&['/offline/','/offline/index.html'].includes(url.pathname)){
   e.respondWith((async()=>{const cache=await caches.open(CORE);return await cache.match('/offline/')||fetch(req);})());return;
  }
  if(coreURLs.has(url.href)){e.respondWith((async()=>{const c=await caches.open(CORE);return await c.match(req)||fetch(req);})());return;}
@@ -42,10 +43,15 @@ self.addEventListener('message',e=>{
     try{
      if(!await cache.match(href,{ignoreVary:true})){
       if(m.type==='status'){failed++;return;}
-      let response;try{response=await fetch(href,{mode:'cors',credentials:'omit'});}
-      catch{response=await fetch(href,{mode:'no-cors',credentials:'omit'});}
-      if(response.type!=='opaque'&&(!response.ok||!response.headers.get('Content-Type')?.startsWith('image/')))throw Error('Bild nicht verfügbar');
-      await cache.put(href,response);
+      const source=new URL(href);
+      const path='/offline/card-image?path='+encodeURIComponent(source.pathname);
+      const response=await fetch(path,{credentials:'omit',signal:AbortSignal.timeout(25000)});
+      if(!response.ok||response.headers.get('Content-Type')!=='image/png')throw Error('Bild nicht verfügbar');
+      // Make the cached response readable and independent of the remote origin.
+      // Opaque responses have substantial quota padding and cannot be verified.
+      const bytes=await response.arrayBuffer();
+      if(bytes.byteLength<45||bytes.byteLength>5*1024*1024)throw Error('Ungültiges Bild');
+      await cache.put(href,new Response(bytes,{headers:{'Content-Type':'image/png'}}));
      }complete++;
     }catch{failed++;}
    }));
