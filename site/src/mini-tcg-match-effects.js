@@ -77,6 +77,13 @@ const candyPairs = r => r.p.hand.flatMap((id, index) => r.cards[id].stage === 2
   : []);
 
 export const trainers = {
+  Arven: effect(deckHasCards,function* (r){
+    const found=[];
+    for(const kind of ['Item','Tool'])yield* take(r,'deck','searchHand',id=>r.cards[id].kind===kind,1,id=>found.push(id),{optional:true});
+    yield* finishSearch(r,found);
+  }),
+  'Level Ball': search((r,id)=>r.pokemon(id)&&r.cards[id].hp<=90),
+
   Irida: effect(deckHasCards,function* (r){
     const found=[];
     for(const filter of [id=>r.pokemon(id)&&r.cards[id].type==='Water',id=>r.cards[id].kind==='Item'])
@@ -397,6 +404,8 @@ export const trainers = {
 };
 
 export const stadiums = {
+  'PAL/171': effect(r=>r.space(r.p)>0&&deckHasCards(r),function* (r){yield* searchBench(r,id=>r.basic(id)&&!r.cards[id].ruleBox,1);}),
+
   'PGO/68': effect(deckHasCards,function* (r){
     const shown=r.takeDeckCards(r.p,3);
     yield* r.reveal(r.p,shown,{destinations:shown.map(id=>r.cards[id].kind==='Item'?'hand':'discard')});
@@ -417,6 +426,16 @@ export const stadiums = {
 };
 
 export const abilities = {
+  'OBF/164': effect(r=>r.p.quickSearchTurn!==r.state.turn&&deckHasCards(r),function* (r){r.p.quickSearchTurn=r.state.turn;yield* searchHand(r,any,1,false);}),
+  'CEL/11': effect((r,u)=>u===r.p.active&&deckHasCards(r),function* (r){
+    const shown=r.takeDeckCards(r.p,6);
+    const pick=yield* r.pickLookedAtCards(r.p,'searchHand',shown,id=>r.cards[id].kind==='Item',{optional:true,showEmpty:true});
+    if(pick){const id=shown.splice(pick.index,1)[0];yield* r.reveal(r.p,[id],{destinations:['hand']});r.p.hand.push(id);}
+    r.p.deck.push(...shown);r.shuffle(r.p.deck);
+  }),
+  'LOR/58': effect(deckHasCards,function* (r){r.draw(r.p,3);r.state.abilityEndsTurn=true;}),
+  'BRS/40': {...search((r,id)=>r.cards[id].kind==='Supporter'),onPlay:true},
+
   'PAL/61': effect((r,u)=>r.p.active===u&&deckHasCards(r),function* (r){yield* searchHand(r,id=>r.basicEnergy(id)&&r.cards[id].type==='Water',2);}),
   'PAL/60': {...effect(r=>r.p.hand.some(id=>r.basicEnergy(id)&&r.cards[id].type==='Water'),function* (r){
     const pick=yield* r.pickCards(r.p,'searchEnergyAttach','hand',id=>r.basicEnergy(id)&&r.cards[id].type==='Water');
@@ -570,6 +589,16 @@ const onEvolutionDraw = n => function* (r) {
   if (r.p.deck.length && (yield* r.choose(r.p, 'evolutionDraw', [{ kind: 'draw', number: n }], { optional: true }))) r.draw(r.p, n);
 };
 export const evolutionTriggers = {
+  'OBF/125': function* (r,u){
+    if(r.state.stadium?.id==='CRE/148')return;
+    for(let i=0;i<3;i++){
+      const pick=yield* r.pickCards(r.p,'searchEnergyAttach','deck',id=>r.basicEnergy(id)&&r.cards[id].type==='Fire',true);
+      if(!pick)break;
+      const {target}=yield* r.pickUnits(r.p,'accelerate',r.field(r.p),false,{energy:pick.card});
+      r.attach(target,r.takeDeckCard(r.p,pick.index),'deck');
+    }r.shuffle(r.p.deck);
+  },
+
   'MEG/55': onEvolutionDraw(2),
   'MEG/56': onEvolutionDraw(3),
   'MEG/73': function* (r) {
@@ -602,6 +631,17 @@ const bugOut = function* (r, attacker, target) {
 };
 
 export const attacks = {
+  'PAF/7':[function* (r){if(r.state.stadium){const s=r.state.stadium;r.state.players[s.owner].discard.push(s.id);r.state.stadium=null;}}],
+  'OBF/26':[recoil(10)],
+  'PR-SV/47':[discardOneAttack],
+  'OBF/125':[function* (r,a,t,n){r.deal(a,t,n+30*(6-r.q.prizes.length));}],
+  'MEW/16':[function* (r){yield* searchBench(r,r.basic,2);}],
+  'OBF/164':[function* (r,a,t,n){r.deal(a,t,n);if(r.state.stadium){const yes=yield* r.choose(r.p,'entryAbility',[{kind:'confirm'}],{optional:true});if(yes){const s=r.state.stadium;r.state.players[s.owner].discard.push(s.id);r.state.stadium=null;}}}],
+  'CRZ/20':[function* (r,a,t,n){r.deal(a,t,n);r.affect(a,'attackLock',{turn:r.state.turn+2,attackIndex:0});}],
+  'PAR/126':[function* (r){yield* searchHand(r,r.basicEnergy,2);}],
+  'LOR/58':[function* (r,a,t,n){let count=0;while(r.p.discard.some(id=>r.cards[id].kind==='Tool')){const pick=yield* r.pickCards(r.p,'recover','discard',id=>r.cards[id].kind==='Tool',true);if(!pick)break;r.p.lostZone.push(r.remove(r.p.discard,pick.index));count++;}r.deal(a,t,n+40*count);}],
+  'BRS/40':[function* (r,a,t,n){r.deal(a,t,n);r.returnUnit(r.p,a,'deck');r.shuffle(r.p.deck);}],
+
   'CRZ/111':[coinDamage],
   'PAL/61':[function* (r,a,t){
     let count=0;

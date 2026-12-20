@@ -17,7 +17,7 @@ test('historical training uses exact 60-card lists and cannot enter online or mo
  assert.deepEqual(d.cards,Object.fromEntries(list.cards.map(c=>[c.cardId,c.count])));
  assert.throws(()=>createMiniTcgMatch(decks,{format:'standard'}));
  assert.throws(()=>createMiniTcgMatch(decks,{format:'standard',historical:true,online:true}));
- assert.throws(()=>createMiniTcgMatch(['giratina-lost-zone','charizard-pidgeot'],{format:'standard',historical:true}));
+ assert.throws(()=>createMiniTcgMatch(['giratina-lost-zone','gardevoir'],{format:'standard',historical:true}));
  assert.ok(HISTORICAL_TRAINING_DECKS.some(x=>x.id==='mew-dte'));
  assert.equal(acceptsFormat('tcg','standard','BST-PAF'),false);
 });
@@ -145,7 +145,7 @@ test('Chien-Pao: 80 complete games across the four released decks conserve all c
  const id='chien-pao-baxcalibur',list=HISTORICAL_TRAINING_DECKS.find(d=>d.id===id);
  assert.deepEqual(list.cards,Object.fromEntries(HISTORICAL_LISTS.find(d=>d.id===id).cards.map(c=>[c.cardId,c.count])));
  let knockouts=0,energyAttacks=0;
- for(const foe of HISTORICAL_TRAINING_DECKS)for(let i=0;i<20;i++){
+ for(const foe of HISTORICAL_TRAINING_DECKS.filter(d=>d.id!=='charizard-pidgeot'))for(let i=0;i<20;i++){
   const m=createMiniTcgMatch([id,foe.id],{format:'standard',historical:true,random:seeded(i+1),first:i%2});let n=0;
   while(m.decision&&n++<1500){const d=m.decision,j=chooseMiniTcgAction(m.state,d,'pro');if(d.options[j]?.card==='PAL/61'&&d.options[j]?.kind==='attack')energyAttacks++;m.dispatch(j);}
   assert.ok(m.state.result,'unfinished '+foe.id+' '+i);
@@ -185,4 +185,42 @@ test('PokéStop moves only items to hand and discards all other revealed cards',
  select(m,a=>a.kind==='useStadium');drain(m);
  assert.ok(p.hand.includes('SVI/191'));assert.ok(p.discard.includes('SVE/3'));assert.ok(p.discard.includes('PAL/61'));
  assert.ok(!m.decision.options.some(a=>a.kind==='useStadium'));
+});
+test('Glurak / Tauboss exact list: 100 complete games against all five released decks',()=>{
+ const id='charizard-pidgeot',list=HISTORICAL_TRAINING_DECKS.find(d=>d.id===id);
+ assert.deepEqual(list.cards,Object.fromEntries(HISTORICAL_LISTS.find(d=>d.id===id).cards.map(c=>[c.cardId,c.count])));
+ let attacks=0,knockouts=0;
+ for(const foe of HISTORICAL_TRAINING_DECKS)for(let i=0;i<20;i++){
+  const m=createMiniTcgMatch([id,foe.id],{format:'standard',historical:true,random:seeded(i+1),first:i%2});let n=0;
+  while(m.decision&&n++<1500){const d=m.decision,j=chooseMiniTcgAction(m.state,d,'pro');if(d.options[j]?.card==='OBF/125'&&d.options[j]?.kind==='attack')attacks++;m.dispatch(j);}
+  assert.ok(m.state.result,'unfinished '+foe.id+' '+i);
+  knockouts+=Number(m.state.result.reason==='knockout');
+  for(const p of m.state.players)assert.deepEqual(counts(owned(m.state,p)),HISTORICAL_TRAINING_DECKS.find(d=>d.id===p.deckId).cards);
+ }
+ assert.ok(knockouts>=20);assert.ok(attacks>=40);
+});
+test('Quick Search is shared between both Pidgeot ex for the same turn',()=>{
+ const m=prepared({active:'OBF/164',bench:['OBF/164']});const p=m.state.players[0];
+ select(m,a=>a.kind==='ability'&&a.target===p.active);drain(m);
+ assert.ok(!m.decision.options.some(a=>a.kind==='ability'&&a.card==='OBF/164'));
+});
+test('Burning Darkness scales with taken prizes',()=>{
+ const m=prepared({active:'OBF/125',energy:['SVE/2','SVE/2']});const q=m.state.players[1];q.active.stack.push('LOR/131');q.prizes.splice(0,3);
+ select(m,a=>a.kind==='attack');assert.equal(q.active.damage,270);
+});
+test('Instant Charge ends the turn after drawing three cards',()=>{
+ const m=prepared({active:'LOR/58'});const p=m.state.players[0],len=p.hand.length;
+ select(m,a=>a.kind==='ability'&&a.card==='LOR/58');assert.equal(p.hand.length,len+3);assert.equal(m.state.current,1);
+});
+test('Rare Candy evolves Charmander to Charizard ex and Infernal Reign accelerates up to three Fire Energy',()=>{
+ const m=prepared({active:'PAF/7',hand:['SVI/191','OBF/125'],bench:['MEW/16']});const p=m.state.players[0];
+ p.deck.splice(0,3,'SVE/2','SVE/2','SVE/2');
+ select(m,a=>a.kind==='play'&&a.card==='SVI/191');if(m.decision.prompt!=='searchEnergyAttach')select(m,a=>a.card==='OBF/125');
+ let n=0;while(m.decision?.prompt==='searchEnergyAttach'&&n++<3){select(m,a=>a.card==='SVE/2');select(m,a=>a.target===p.active);}
+ assert.equal(p.active.stack.at(-1),'OBF/125');assert.deepEqual(p.active.energy,['SVE/2','SVE/2','SVE/2']);assert.equal(m.state.attached,false);
+});
+test('Manaphy protects the Bench until Canceling Cologne disables the active Manaphy',()=>{
+ const m=prepared({active:'PAL/61',hand:['ASR/136']});const [p,q]=m.state.players;
+ q.active.stack=['BRS/41'];assert.equal(damageAmount(m.state,p.active,q.bench[0],90),0);
+ select(m,a=>a.kind==='play'&&a.card==='ASR/136');assert.equal(damageAmount(m.state,p.active,q.bench[0],90),90);
 });

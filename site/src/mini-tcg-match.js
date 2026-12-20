@@ -45,6 +45,7 @@ export function energyUnits(unit, cardId, state) {
 export const providesMiniEnergy = (unit, id, symbol) => [...energyUnits(unit, id)].some(type => type === symbol || type === '*');
 
 export function missingEnergy(unit, cost, state) {
+  if(state&&unit.stack.at(-1)==='CRZ/20'&&!historicalAbilityDisabled(state,unit))for(let i=0;i<6-state.players[1-unit.owner].prizes.length;i++)cost=cost.replace('C','');
   const symbols = unit.energy.flatMap(id => [...energyUnits(unit, id, state)]);
   let missing = 0;
   for (const symbol of cost.replace(/C/g, '')) {
@@ -62,7 +63,7 @@ export const active = (state, unit) => state.players[unit.owner].active === unit
 
 export function blocksAttackEffect(state, target, attackerOwner = state.current) {
   return Boolean(state.resolvingAttack && target?.owner !== attackerOwner && target?.stack &&
-    (hasMiniTurnEffect(target, 'attackProtection', state.turn) ||
+    ((target.stack.at(-1)==='PAF/8'&&!historicalAbilityDisabled(state,target)) || hasMiniTurnEffect(target, 'attackProtection', state.turn) ||
      target.energy?.includes('TEF/161') ||
      (cardOf(target).type === 'Fighting' && target.energy?.includes('POR/87'))));
 }
@@ -75,7 +76,7 @@ export function attackDamage(state, attacker, target, base, { ignoreWeakness = f
     // Double Turbo Energy reduces damage to benched Pokémon as well.
     result.bonus=-20*attacker.energy.filter(id=>id==='BRS/151').length;
     result.total=Math.max(0,base+result.bonus);
-    if (cardOf(target).tera || (!ignoreTargetEffects && target.stack.at(-1)==='CRZ/111' && !historicalAbilityDisabled(state,target)) || (!ignoreTargetEffects && attacker.owner !== target.owner && !cardOf(target).ruleBox && [state.players[target.owner]?.active,...(state.players[target.owner]?.bench??[])].some(u => u?.stack.at(-1) === 'DRI/10'))) result.total = 0;
+    if (cardOf(target).tera || (!ignoreTargetEffects && attacker.owner!==target.owner && field(state.players[target.owner]).some(u=>u.stack.at(-1)==='BRS/41'&&!historicalAbilityDisabled(state,u))) || (!ignoreTargetEffects && target.stack.at(-1)==='CRZ/111' && !historicalAbilityDisabled(state,target)) || (!ignoreTargetEffects && attacker.owner !== target.owner && !cardOf(target).ruleBox && [state.players[target.owner]?.active,...(state.players[target.owner]?.bench??[])].some(u => u?.stack.at(-1) === 'DRI/10'))) result.total = 0;
     return result;
   }
 
@@ -84,6 +85,8 @@ export function attackDamage(state, attacker, target, base, { ignoreWeakness = f
   if (!ignoreTargetEffects && target.stack.at(-1) === 'TWM/112' && from.ability && !(from.type === 'Colorless' && state.stadium?.id === 'DRI/180') && attacker.owner !== target.owner) { result.total = 0; return result; }
 
   if (from.type === 'Fighting') result.bonus = miniTurnEffectAmount(state.players[attacker.owner], 'fightingDamageBonus', state.turn);
+  if(attacker.tool==='SVI/197'&&state.stadium?.id!=='TWM/153')result.bonus+=10;
+  if(attacker.tool==='CRE/143'&&to.type==='Darkness'&&state.stadium?.id!=='TWM/153')result.bonus+=30;
   if(attacker.tool==='PAL/176'&&pokemonV(target))result.bonus+=30;
   if (from.fusionStrike) result.bonus += miniTurnEffectAmount(state.players[attacker.owner], 'powerTablet', state.turn);
   result.bonus -= 20 * attacker.energy.filter(id=>id==='BRS/151').length;
@@ -204,7 +207,7 @@ function canNormallyEvolve(state, player, unit, id) {
 }
 
 function canUseCandy(state, player, unit, id) {
-  return basic(unit.stack.at(-1)) && (id==='PAL/60'?'Frigibax':MINI_STAGE_TWO_BASICS.get(cards[id].species)) === cardOf(unit).species && oldEnough(state, player, unit);
+  return basic(unit.stack.at(-1)) && (id==='OBF/125'?'Charmander':id==='OBF/164'?'Pidgey':id==='PAL/60'?'Frigibax':MINI_STAGE_TWO_BASICS.get(cards[id].species)) === cardOf(unit).species && oldEnough(state, player, unit);
 }
 
 function evolutionLocked(state, player, unit) {
@@ -372,7 +375,7 @@ function rulesFor(state) {
     },
     placeCounters(target, points) {
       if (target.owner !== p.index && (blocksAttackEffect(state, target, p.index) ||
-          (state.stadium?.id === 'PFL/85' && !active(state, target)))) return false;
+          (state.stadium?.id === 'PFL/85' && !active(state, target)) || (!active(state,target)&&state.resolvingAttack&&cardOf(p.active).stage===0&&field(state.players[target.owner]).some(u=>u.stack.at(-1)==='PAR/126'&&!historicalAbilityDisabled(state,u))))) return false;
       target.damage += points;
       state.attackResult = { counters: points / 10, target: cardOf(target).name };
       return true;
@@ -411,6 +414,7 @@ function rulesFor(state) {
 }
 
 export function benchCapacity(state, player) {
+  if(state.stadium?.id==='BRS/137')return Math.min(4,state.setup.benchSlots);
   return state.format === 'standard' &&
     cards[state.stadium?.id]?.rule === 'Area Zero Underdepths' &&
     field(player).some(unit => cardOf(unit).tera === true)
@@ -749,7 +753,7 @@ function* playMatch(state, openingHands, prepared = false) {
       expireMiniTurnEffects(player, state.turn);
       for (const unit of field(player)) expireMiniTurnEffects(unit, state.turn);
     }
-    Object.assign(state, { attached: false, supporter: null, playedStadium: false, usedStadium: new Set(), retreated: false, lunarUsed: false });
+    Object.assign(state, { attached: false, supporter: null, playedStadium: false, usedStadium: new Set(), retreated: false, lunarUsed: false, abilityEndsTurn:false });
     if (!p.deck.length) {
       state.result = { winner: 1 - p.index, reason: 'deck' };
       break;
@@ -763,7 +767,7 @@ function* playMatch(state, openingHands, prepared = false) {
       yield* apply(r, action);
       yield* settleKnockouts(state);
       markProgress();
-    } while (!state.result && !['attack', 'end'].includes(action.kind));
+    } while (!state.result && !state.abilityEndsTurn && !['attack', 'end'].includes(action.kind));
     if (state.result) break;
     if (state.stadium?.id !== 'TWM/153' && p.active?.tool === 'SFA/63') {
       const pick = yield* r.pickCards(p, 'recoverEnergy', 'discard', id => r.basicEnergy(id), true);
