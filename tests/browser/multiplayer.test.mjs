@@ -134,6 +134,8 @@ if(!process.env.PARTY_MODE||process.env.PARTY_MODE==='catch')test('real Area Zer
 if(!process.env.PARTY_MODE||process.env.PARTY_MODE==='catch')test('historical local training can be selected and started from the actual menu',{timeout:210000},async t=>{
  const x=setup(t),origin=await localSite(t,x),browser=await chromium.launch({headless:true,args:['--no-sandbox'],...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{})});t.after(()=>browser.close());
  const page=await browserPage(browser,t,origin);
+ const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error('Historical browser error:',e.message);});
+ await page.emulateMedia({reducedMotion:'reduce'});
  await page.route('https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/**',route=>route.fulfill({status:200,contentType:'image/png',body:png}));
  await page.locator('[data-nav=guest]').click();
  await page.locator('.menuTile[data-nav=computer]').click();
@@ -145,6 +147,8 @@ if(!process.env.PARTY_MODE||process.env.PARTY_MODE==='catch')test('historical lo
  await form.locator('[name=own]').selectOption('giratina-lost-zone');
  await form.locator('[name=opponent]').selectOption('mew-fusion-strike');
  await form.locator('[name=difficulty]').selectOption('pro');
+ // Reproducible coin and shuffle, while using the real game UI and AI.
+ await page.evaluate(()=>{let seed=14,first=true;Math.random=()=>{if(first){first=false;return .1;}return ((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/2**32;};});
  await form.locator('button[type=submit]').click();
  await page.locator('[data-side=heads]').click();
  const first=page.locator('[data-first="0"]'),board=page.locator('.standardTcgField');
@@ -168,12 +172,13 @@ if(!process.env.PARTY_MODE||process.env.PARTY_MODE==='catch')test('historical lo
  // Confirm the setup and let the animated opponent complete its own opening.
  const confirm=page.getByRole('button',{name:'Aufstellung bestätigen'});
  if(await confirm.isVisible())await confirm.click();
- for(let i=0;i<40;i++){
+ for(let i=0;i<80;i++){
    if(await page.locator('.miniNotice').filter({hasText:'Du bist am Zug.'}).isVisible())break;
    const draw=page.getByRole('button',{name:'Keine Karte ziehen'});
    if(await confirm.isVisible())await confirm.click();
    else if(await draw.isVisible())await draw.click();
-   else await page.waitForTimeout(750);
+   else {const reveal=page.locator('.miniEffectDialog[open] [data-mini-choice]').first();if(await reveal.isVisible())await reveal.click();else await page.waitForTimeout(750);}
+   assert.deepEqual(errors,[]);
  }
  await page.locator('.miniNotice').filter({hasText:'Du bist am Zug.'}).waitFor({timeout:30000});
  await page.getByRole('button',{name:'Zug beenden',exact:true}).click();
@@ -183,9 +188,10 @@ if(!process.env.PARTY_MODE||process.env.PARTY_MODE==='catch')test('historical lo
    if(await page.locator('.miniNotice').filter({hasText:/Du bist am Zug|gewinnt|gewonnen/}).isVisible())break;
    const dialog=page.locator('.miniEffectDialog[open] [data-mini-choice]').first();
    if(await dialog.isVisible())await dialog.click();else await page.waitForTimeout(600);
+   assert.deepEqual(errors,[]);
  }
  await page.locator('.miniNotice').filter({hasText:/Du bist am Zug|gewinnt|gewonnen/}).waitFor({timeout:20000});
  await page.locator('[data-mini-leave]').click();
  await page.locator('#partyFormat').waitFor();
- assert.equal(await page.locator('#partyFormat').inputValue(),'TEF-DLR');
+ assert.equal(await page.locator('#partyFormat').inputValue(),'TEF-DLR');assert.deepEqual(errors,[]);
 });
