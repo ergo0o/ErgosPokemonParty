@@ -58,3 +58,39 @@ test('Mirage Gate may take the final deck card if it enables an immediate winnin
  while(m.decision?.prompt!=='action')m.dispatch(chooseMiniTcgAction(m.state,m.decision,'pro'));
  assert.equal(ai(m).attack?.name,'Star Requiem');
 });
+
+test('Gholdengo takes the final prize rather than drawing unnecessary cards near deckout',()=>{
+ const m=fixture('gholdengo',mon('PAR/139',['SVE/8']),{hand:['SVE/8','SVE/3'],deck:['SVI/194','SVE/8','SVE/3','SVE/8'],prizes:['SVE/5']},{active:mon('LOR/79')});
+ assert.equal(ai(m).attack?.name,'Make It Rain');
+});
+test('Giratina conserves a small deck after reaching ten Lost Zone cards',()=>{
+ const m=fixture('giratina-lost-zone',mon('LOR/79'),{lostZone:Array(10).fill('SVI/194'),deck:Array(5).fill('SVI/194')});
+ assert.notEqual(ai(m).card,'LOR/79');
+});
+test('Ancient Wisdom charges a new Regi instead of an already powered attacker',()=>{
+ const m=fixture('regigigas',mon('ASR/75',['SVE/6','SVE/6','SVE/8']),{bench:[mon('ASR/108')],discard:['SVE/8','SVE/8','SVE/6']});
+ const p=m.state.players[0], d={player:0,prompt:'accelerate',context:{ancientWisdom:true}};
+ const score=target=>historicalDecisionScore(m.state,d,{kind:'target',target});
+ assert.ok(score(p.bench[0])>score(p.active));
+});
+test('Tachyon Bits sets up a Burning Rondo knockout',()=>{
+ const m=fixture('iron-valiant-entei',mon('PAR/89'),{bench:[mon('BRS/22',['SVE/2','SVE/2'])]},{active:mon('LOR/130',[],{damage:140}),bench:[mon('ASR/46',[],{damage:70})]});
+ const q=m.state.players[1], d={player:0,prompt:'tachyon'};
+ const score=target=>historicalDecisionScore(m.state,d,{kind:'target',target});
+ assert.ok(score(q.active)>score(q.bench[0]));
+});
+test('Banette can return a vulnerable active Pokémon when an attacker is ready',()=>{
+ const m=fixture('banette',mon('SVI/88',['SVE/5'],{damage:200}),{bench:[mon('SVI/88',['SVE/5'])],hand:['PAR/171']});
+ assert.equal(ai(m).card,'PAR/171');
+ play(m,a=>a.kind==='play'&&a.card==='PAR/171');
+ assert.equal(ai(m).target,m.state.players[0].active);
+});
+test('Double Gunner preserves the last Water Energy when it enables G-Max Spiral',()=>{
+ const m=fixture('rapid-strike-urshifu-inteleon',mon('FST/79',['SVE/3']),{hand:['SVE/3']},{bench:[mon('LOR/79')]});
+ assert.equal(ai(m).kind,'attach');
+});
+test('Toolbox considers a secondary attack that can take a knockout',()=>{
+ const m=fixture('zoroark-toolbox',mon('ASR/85',['BRS/151']),{hand:['PAL/192'],prizes:['SVE/5','SVE/5']},{active:mon('LOR/130',[],{damage:100}),prizes:['SVE/5']});
+ const p=m.state.players[0],d={player:0,prompt:'action'};
+ assert.ok(historicalDecisionScore(m.state,d,{kind:'attach',card:'PAL/192',target:p.active})>0);
+});

@@ -87,7 +87,7 @@ export function historicalDecisionScore(state,decision,a){
  if(prompt==='openingBench')return a.kind==='pass'?20:cardPriority(p,id);
  if(prompt==='action'){
   if(a.kind==='end')return 0;
-  if(a.kind==='ability'&&id==='LOR/79')return p.deck.length>2&&(act<400||lz(p)<7)?1250:-10;
+  if(a.kind==='ability'&&id==='LOR/79')return p.deck.length>2&&(lz(p)<10||p.deck.length>6&&(p.deckId==='giratina-lost-zone'?act<400:p.hand.length<7&&act<400))?1250:-10;
   if(a.kind==='ability'&&id==='CRE/97')return 1150;
   if(a.kind==='ability'&&id==='LOR/137')return p.deck.length<=5?850:-20;
   if(a.kind==='ability'&&id==='SIT/156')return 1300;
@@ -121,7 +121,7 @@ export function historicalDecisionScore(state,decision,a){
      return count>=2&&kyogre&&p.deck.length<=8?1350:count>=3&&p.deck.length<=8?1200:-20;
    }
    if(id==='CRE/145')return p.discard.some(x=>['CRZ/20','LOR/70','LOR/50'].includes(x))||p.discard.filter(basicEnergy).length>=2?810:-20;
-   if(id==='LOR/155')return p.deck.length>6?(lz(p)<10?1100:550):-10;
+   if(id==='LOR/155')return p.deck.length>6?(lz(p)<10?1100:p.deck.length>10&&(p.deckId==='giratina-lost-zone'||act<400&&p.hand.length<5)?550:-10):-10;
    if(id==='LOR/163')return p.deck.filter(basicEnergy).some(e=>field(p).some(v=>lostEnergyGain(state,p,q,v,e)>0&&(p.deck.length>1||gateFinishes(state,p,q,v,e))))?850:-10;
    if(['FST/225','SVI/181'].includes(id))return field(p).length<4?1000:-15;
    if(['SVI/194','ASR/154','BST/125'].includes(id)){
@@ -636,14 +636,14 @@ function setupDeckScore(state,d,a,p,q){
    if(['BRS/22','BRS/121','MEW/151'].includes(id))return p.deck.length>3?950:-20;
   }
   if(k==='attach'){
-   if(valiant&&id==='PAL/190'&&u!==p.active&&tachyonReady(u))return 1150;
+   if(valiant&&id==='PAL/190'&&u!==p.active&&tachyonReady(u)&&cur<500)return 1150;
    const improvement=gain(u,id);
    if(improvement<=0)return -20;
    return 690+improvement*110+potential(u)+(u===p.active?80:0);
   }
   if(k==='attack')return 150+damage(p.active,a.attack,a.attackIndex);
   if(k==='retreat'){
-   if(valiant&&tachyonReady(u)&&cur<500)return 1080-a.payment.length*40;
+   if(valiant&&tachyonReady(u)&&cur<500&&(a.payment.length===0||cur<100||field(q).some(t=>remainingHp(state,t)<=20)))return 1080-a.payment.length*100;
    return power(u)>cur+30?450+power(u)-a.payment.length*45:-20;
   }
   if(k==='tool')return id==='TEF/149'&&top(u)==='PAR/89'?1250:id==='SIT/156'&&!p.vstarUsed&&!lugia?1200:-20;
@@ -676,7 +676,14 @@ function setupDeckScore(state,d,a,p,q){
  }
  if(pr==='transferSource')return u.energy.length*50+(isCore(u)?-100:0);
  if(['switch','promote','forcedSwitch'].includes(pr))return valiant&&tachyonReady(u)&&cur<500?900:power(u)+potential(u);
- if(pr==='tachyon')return k==='pass'?-10:remainingHp(state,u)<=20?1000+(cardOf(u).prizeValue??1)*100:500-remainingHp(state,u);
+ if(pr==='tachyon'){
+  if(k==='pass'||!u)return -10;
+  const hp=remainingHp(state,u),prizes=cardOf(u).prizeValue??1;
+  if(hp<=20)return prizes>=p.prizes.length?10000:1000+prizes*100;
+  const readyEntei=f.find(v=>top(v)==='BRS/22'&&!gap(state,v,'RC'));
+  const rondo=readyEntei&&u===q.active?damageAmount(state,readyEntei,u,20+20*(benched(p).length+benched(q).length)):0;
+  return rondo<hp&&rondo+20>=hp?800+prizes*100:500-hp+prizes*20;
+ }
  if(pr==='selfDamage')return remainingHp(state,u)>60?200+(u!==p.active?100:0):-200;
  if(pr==='entryAbility')return k==='pass'?0:100;
  return null;
@@ -723,7 +730,7 @@ function waterMetalScore(state,d,a,p,q){
   if(x==='ASR/46')raw=90;
   if(x==='PAL/61')raw=60*f.reduce((n,t)=>n+t.energy.filter(e=>e==='SVE/3').length,0);
   const dmg=damageAmount(state,v,q.active,raw);
-  return dmg>=hp?1000+(cardOf(q.active).prizeValue??1)*100:Math.max(0,dmg+bonus-(x==='CRE/46'&&i===1?50:0));
+  return dmg>=hp?((cardOf(q.active).prizeValue??1)>=p.prizes.length?10000:1000+(cardOf(q.active).prizeValue??1)*100):Math.max(0,dmg+bonus-(x==='CRE/46'&&i===1?50:0));
  }
  const power=v=>v?Math.max(0,...cardOf(v).attacks.map((atk,i)=>attackValue(v,i,atk))):0;
  const current=power(p.active);
@@ -732,9 +739,9 @@ function waterMetalScore(state,d,a,p,q){
  if(pr==='action'){
   if(k==='end')return 0;
   if(k==='ability'){
-   if(id==='PAR/139'||id==='EVS/31')return p.deck.length>2?1800:-10;
+   if(id==='PAR/139'||id==='EVS/31')return p.deck.length>2&&(!gold||p.deck.length>8||current<1000&&handEnergy<Math.min(6,Math.ceil(hp/50)))?1800:-10;
    if(id==='ASR/40')return waterDiscard>=2&&f.some(v=>cardOf(v).type==='Water'&&gap(state,v,cost(v)))?1700:-20;
-   if(id==='ASR/46')return p.deck.length>4&&handEnergy>1?1250:-20;
+   if(id==='ASR/46')return p.deck.length>4&&handEnergy>1&&(!gold||current<1000&&p.hand.length<7)?1250:-20;
    if(id==='PAL/61')return handEnergy<6?1600:-10;
   }
   if(k==='bench')return priority(id)>60?1100+priority(id):-20;
@@ -791,7 +798,7 @@ function banetteScore(state,d,a,p,q){
   if(x==='SVI/87'||x==='SIT/67'||x==='FST/128')lock=45;
   if(x==='SIT/59')damage=20*q.hand.length;
   const n=damageAmount(state,v,q.active,damage);
-  return n>=hp?(x==='SVI/88'&&i===1?900:1500):n+lock;
+  return n>=hp?((cardOf(q.active).prizeValue??1)>=p.prizes.length?10000:x==='SVI/88'&&i===1?900:1500):n+lock;
  }
  const power=v=>v?Math.max(0,...cardOf(v).attacks.map((atk,i)=>value(v,i,atk))):0;
  const current=power(p.active);
@@ -816,10 +823,11 @@ function banetteScore(state,d,a,p,q){
    if(['FST/225','CRE/140','BST/129'].includes(id))return sh<2||ralts<2?1500:400;
    if(id==='SVI/196')return f.some(v=>top(v)==='SVI/87'||top(v)==='SIT/68'||top(v)==='SIT/67')?1450:500;
    if(id==='PAL/185'||id==='SVI/189')return p.deck.length>5&&p.hand.length<5?1300:-20;
-   if(id==='PAR/171')return f.some(v=>v!==p.active&&v.damage>=100)?1100:-20;
+   if(id==='PAR/171')return f.some(v=>v.damage>=100&&(v!==p.active||benched(p).some(w=>power(w)>=50)))?1750:-20;
    if(id==='PAL/188')return p.deck.length<12||p.discard.filter(basicEnergy).length>=4?900:-20;
   }
  }
+ if(pr==='returnUnit')return k==='pass'||!u?-10:u===p.active&&!benched(p).some(w=>power(w)>=50)?-100:u.damage*2;
  if(pr==='accelerate')return !u?-20:gain(u)*200+(u===p.active?75:0);
  if(pr==='moveCountersFrom')return field(q).some(v=>v!==u&&remainingHp(state,v)<=Math.min(20,u.damage))?300+u.damage: u.damage;
  if(pr==='moveCountersTo')return remainingHp(state,u)<=d.context.available?2000+(cardOf(u).prizeValue??1)*100:100-remainingHp(state,u);
@@ -908,7 +916,16 @@ function regiKlawfScore(state,d,a,p,q){
   }
  }
  if(pr==='serenaMode')return a.mode==='draw'?250:current>=100?300:20;
- if(pr==='accelerate'&&d.context?.ancientWisdom)return potential(u)*5+(u===p.active?160:0)+gap(state,u,cost(u))*5;
+ if(pr==='accelerate'&&d.context?.ancientWisdom){
+  if(!u)return -100;
+  const missing=gap(state,u,cost(u));
+  if(!missing)return -100;
+  const es=p.discard.filter(energy);
+  let tmp={...u,energy:[...u.energy]};
+  for(let i=0;i<3;i++){const pick=es.map((e,j)=>({e,j,g:gap(state,tmp,cost(u))-gap(state,{...tmp,energy:[...tmp.energy,e]},cost(u))})).sort((a,b)=>b.g-a.g)[0];if(!pick||pick.g<=0)break;tmp.energy.push(pick.e);es.splice(pick.j,1);}
+  const improved=missing-gap(state,tmp,cost(u));if(!improved)return -50;
+  return improved*100+(u===p.active?120:0)+(gap(state,tmp,cost(u))===0?350:0)+Math.min(800,Math.max(0,power(tmp)-power(u)));
+ }
  if(pr==='recoverEnergy'&&d.context?.ancientWisdom){
   const t=d.context.target;const gain=k==='pass'?0:gap(state,t,cost(t))-gap(state,{...t,energy:[...t.energy,id]},cost(t));return k==='pass'?10:gain>0?100+gain*100:gap(state,t,'C')?80:0;
  }
@@ -933,7 +950,7 @@ function rapidScore(state,d,a,p,q){
   if(x==='FST/79')raw+=v.energy.length?70:0;
   const n=damageAmount(state,v,q.active,raw);return n>=remainingHp(state,q.active)?1200:n+(x==='FST/78'&&i===1?20:0);
  }
- const power=v=>v?Math.max(0,...cardOf(v).attacks.map((at,i)=>value(v,i,at))):0,cur=power(p.active);
+ const power=v=>v?Math.max(0,...cardOf(v).attacks.map((at,i)=>value(v===p.active?v:{...v,movedTurn:state.turn},i,at))):0,cur=power(p.active);
  const gapGain=(v,e)=>gap(state,v,cost(v))-gap(state,{...v,energy:[...v.energy,e]},cost(v));
  if(pr==='starter')return id==='FST/78'?400:id==='BST/87'?350:prio(id);
  if(pr==='openingBench')return k==='pass'?55:prio(id);
@@ -943,7 +960,7 @@ function rapidScore(state,d,a,p,q){
   if(k==='evolve')return 1900;
   if(k==='ability'){
    if(id==='BST/37')return p.deck.length>2?1800:-20;
-   if(id==='FST/79')return 1750;
+   if(id==='FST/79'){const water=p.hand.filter(e=>e==='SVE/3').length,ko=benched(q).some(v=>remainingHp(state,v)<=20);const need=!state.attached&&p.active&&gapGain(p.active,'SVE/3')>0&&!p.hand.includes('BST/140');return ko||water>1||!need?1750:-20;}
    if(id==='SIT/156')return 1850;
    if(id==='SIT/59')return field(q).some(v=>v.damage>=10&&field(q).some(w=>w!==v&&remainingHp(state,w)<=Math.min(20,v.damage)))?1700:-20;
    if(id==='PAL/169')return p.hand.length<4&&p.deck.length>6?1300:-20;
@@ -968,7 +985,12 @@ function rapidScore(state,d,a,p,q){
  if(pr==='moveCountersFrom')return field(q).some(v=>v!==u&&remainingHp(state,v)<=Math.min(20,u.damage))?300+u.damage:u.damage;
  if(pr==='moveCountersTo')return remainingHp(state,u)<=d.context.available?2000+(cardOf(u).prizeValue??1)*100:100-remainingHp(state,u);
  if(pr==='moveCounterCount')return a.number;
- if(pr==='spreadCounter'||pr==='snipe'){const dmg=d.context?.copyDamage??20;return remainingHp(state,u)<=dmg?2000+(cardOf(u).prizeValue??1)*100:300-remainingHp(state,u);}
+ if(pr==='spreadCounter'||pr==='snipe'){
+  if(!u)return -1000;
+  const dmg=pr==='snipe'?damageAmount(state,p.active,u,d.context?.copyDamage??20):d.context?.counterDamage??20;
+  if(!dmg||pr==='spreadCounter'&&d.context?.yogaLoop&&lostCounterProtected(state,q,u))return -1000;
+  return remainingHp(state,u)<=dmg?2000+(cardOf(u).prizeValue??1)*100:Math.min(dmg,remainingHp(state,u))+(u===q.active?5:0);
+ }
  if(['switch','promote','forcedSwitch'].includes(pr))return power(u)+prio(cid);
  if(pr==='discard')return -prio(id);
  if(['searchHand','searchBench','recover','recoverEnergy','recycle'].includes(pr))return k==='pass'?0:prio(id);
@@ -1022,7 +1044,13 @@ function toolboxScore(state,d,a,p,q){
     return u===p.active&&best>Math.max(70,cur)?1800:best>500&&u!==p.active&&f.length>=3&&!f.some(v=>attackers.includes(top(v)))?1000:-20;
    }
   }
-  if(k==='attach'){const gain=gap(state,u,costFor(cid))-gap(state,{...u,energy:[...u.energy,id]},costFor(cid));return gain>0?(cid==='EVS/103'&&p.discard.some(c=>attackers.includes(c)&&transformValue(c)>100)&&u===p.active?-20:850+gain*100+(u===p.active?200:0)):-20;}
+  if(k==='attach'){
+   const after={...u,energy:[...u.energy,id]};
+   // A second attack can require a different type even if the primary cost is met.
+   if(cid!=='EVS/103'&&power(u)<1000&&power(after)>=1000&&(u===p.active||id==='PAL/190'&&cur<1000))return 1850;
+   const gain=gap(state,u,costFor(cid))-gap(state,after,costFor(cid));
+   return gain>0?(cid==='EVS/103'&&p.discard.some(c=>attackers.includes(c)&&transformValue(c)>100)&&u===p.active?-20:850+gain*100+(u===p.active?200:0)):-20;
+  }
   if(k==='retreat')return power(u)>cur+50?600+Math.min(700,power(u)):-20;
   if(k==='attack')return 100+value(p.active,a.attackIndex,a.attack);
   if(k==='stadium')return 500;
