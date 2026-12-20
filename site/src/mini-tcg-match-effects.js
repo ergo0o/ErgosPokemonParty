@@ -77,6 +77,12 @@ const candyPairs = r => r.p.hand.flatMap((id, index) => r.cards[id].stage === 2
   : []);
 
 export const trainers = {
+  'Energy Retrieval': recovery((r,id)=>r.basicEnergy(id),2,'hand'),
+  'Letter of Encouragement': effect(r=>r.p.lastOpponentTurnKnockout===r.state.turn-1&&deckHasCards(r),function* (r){yield* searchHand(r,r.basicEnergy,3);}),
+  Melony: effect(r=>r.p.discard.includes('SVE/3')&&r.field(r.p).some(u=>/ V(?:MAX|STAR)?$/.test(r.cardOf(u).name)),function* (r){
+    const {target}=yield* r.pickUnits(r.p,'accelerate',r.field(r.p).filter(u=>/ V(?:MAX|STAR)?$/.test(r.cardOf(u).name)),false,{energy:'SVE/3'});
+    const pick=yield* r.pickCards(r.p,'recoverEnergy','discard',id=>id==='SVE/3');r.attach(target,r.remove(r.p.discard,pick.index),'discard');r.draw(r.p,3);
+  }),
   Klara: effect(r=>r.p.discard.some(id=>r.pokemon(id)||r.basicEnergy(id)),function* (r){
     yield* take(r,'discard','recover',r.pokemon,2,id=>r.p.hand.push(id),{optional:true});
     yield* take(r,'discard','recover',r.basicEnergy,2,id=>r.p.hand.push(id),{optional:true});
@@ -487,6 +493,15 @@ export const stadiums = {
 };
 
 export const abilities = {
+  'PAR/139':effect(deckHasCards,function* (r,u){r.draw(r.p,u===r.p.active?2:1);}),
+  'EVS/31':effect((r,u)=>u===r.p.active&&deckHasCards(r),draw(1)),
+  'ASR/40':effect(r=>!r.p.vstarUsed&&r.p.discard.includes('SVE/3')&&r.field(r.p).some(u=>r.cardOf(u).type==='Water'),function* (r){
+    r.p.vstarUsed=true;
+    for(let i=0;i<3&&r.p.discard.includes('SVE/3');i++){
+      const pick=yield* r.pickUnits(r.p,'accelerate',r.field(r.p).filter(u=>r.cardOf(u).type==='Water'),true,{starPortal:true,energy:'SVE/3'});if(!pick)break;
+      r.attach(pick.target,r.remove(r.p.discard,r.p.discard.indexOf('SVE/3')),'discard');
+    }
+  }),
   'SIT/147':effect(r=>r.p.deck.some(id=>r.cards[id].kind==='Special Energy'),function* (r){
     const pick=yield* r.pickUnits(r.p,'accelerate',r.field(r.p),false,{primalTurbo:true});
     for(let i=0;i<2;i++){const e=yield* r.pickCards(r.p,'searchEnergyAttach','deck',id=>r.cards[id].kind==='Special Energy',true,{target:pick.target,primalTurbo:true});if(!e)break;r.attach(pick.target,r.takeDeckCard(r.p,e.index),'deck');}r.shuffle(r.p.deck);
@@ -749,6 +764,26 @@ function* trinityCharge(r){
 }
 function* dive(r,a,t,n){r.deal(a,t,n);if(r.state.stadium){const pick=yield* r.choose(r.p,'entryAbility',[{kind:'confirm'}],{optional:true});if(pick){const s=r.state.stadium;r.state.players[s.owner].discard.push(s.id);r.state.stadium=null;}}}
 export const attacks = {
+  'PAR/88':[function* (r,a,t,n){let count=0;while(r.coin('attack',a))count++;r.deal(a,t,n*count);}],
+  'PAR/87':[function* (r){yield* searchBench(r,r.basic,1);}],
+  'PAR/139':[function* (r,a,t){
+    let count=0;
+    while(r.p.hand.some(r.basicEnergy)){
+      const pick=yield* r.pickCards(r.p,'discard','hand',r.basicEnergy,true,{rain:true,count,attacker:a,target:t});if(!pick)break;
+      r.p.discard.push(r.remove(r.p.hand,pick.index));count++;
+    }r.deal(a,t,count*50);
+  }],
+  'ASR/39':[function* (r){yield* searchHand(r,id=>r.cards[id].kind==='Stadium');},function* (r,a,t,n){r.deal(a,t,n);r.affect(a,'attackLock',{turn:r.state.turn+2});}],
+  'ASR/40':[function* (r,a,t,n){r.deal(a,t,n+20*(r.benched(r.p).length+r.benched(r.q).length));}],
+  'CRE/45':[null,function* (r,a,t,n){r.deal(a,t,n);for(let i=0;i<2&&a.energy.length;i++){const pick=yield* r.choose(r.p,'discardAttached',a.energy.map((card,index)=>({kind:'card',card,index,zone:'attached',target:a})));r.discardAttached(a,[r.remove(a.energy,pick.index)]);}}],
+  'CRE/46':[function* (r,a,t,n){r.deal(a,t,n+30*r.benched(r.q).length);},function* (r,a,t,n){
+    let count=0;for(let i=0;i<2&&a.energy.length;i++){
+      const pick=yield* r.choose(r.p,'discardAttached',a.energy.map((card,index)=>({kind:'card',card,index,zone:'attached',target:a})),{optional:true,context:{maxLance:true,count,attacker:a,target:t}});if(!pick)break;
+      r.discardAttached(a,[r.remove(a.energy,pick.index)]);count++;
+    }r.deal(a,t,n+120*count);
+  }],
+  'EVS/31':[function* (r,a,t,n){r.deal(a,t,n+20*(r.benched(r.p).length+r.benched(r.q).length));}],
+  'SIT/36':[null,function* (r,a,t,n){r.deal(a,t,n);a.damage+=50;r.inflict(t,'paralyzed');}],
   'SIT/138':[function* (r){if(r.p.hand.length){yield* take(r,'hand','discard',any,1,id=>r.p.discard.push(id));r.draw(r.p,3);}},dive],
   'SIT/139':[dive],
   'BRS/13':[null,function* (r,a,t,n){r.deal(a,t,n+40*(6-r.q.prizes.length));}],
