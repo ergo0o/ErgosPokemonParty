@@ -96,7 +96,7 @@ export function attackDamage(state, attacker, target, base, { ignoreWeakness = f
     field(state.players[attacker.owner]).some(unit => unit.stack.at(-1) === 'JTG/56');
   if (state.stadium?.id !== 'TWM/153' && attacker.poison && attacker.tool === 'PRE/95') result.bonus += 40;
   if (state.players[attacker.owner].blackBeltTurn === state.turn && to.ruleBox && to.prizeValue >= 2) result.bonus += 40;
-  if (!ignoreWeakness && (from.type === to.weakness || clefairyWeakness)) result.weakness = 2;
+  if (!ignoreWeakness && (from.type === to.weakness || clefairyWeakness)) result.weakness = attacker.tool==='ASR/152'&&state.stadium?.id!=='TWM/153'?3:2;
   if (!ignoreResistance && from.type === to.resistance) result.resistance = 30;
   result.after = ignoreTargetEffects ? 0 : miniTurnEffectAmount(target, 'attackDamageTaken', state.turn);
   result.total = Math.max(0, (base + result.bonus) * result.weakness - result.resistance + result.after);
@@ -453,7 +453,7 @@ function* settleKnockouts(state) {
           if(pick)receiver.energy.push(remove(unit.energy,pick.index));
         }
       }
-      if (state.turn > 0 && state.current !== player.index && !state.inCheckup) player.lastOpponentTurnKnockout = state.turn;
+      if (state.turn > 0 && state.current !== player.index && !state.inCheckup) {player.lastOpponentTurnKnockout = state.turn;if(unit.attackDamageKnockoutTurn===state.turn)player.lastOpponentAttackKnockout=state.turn;}
       state.motion?.push({ kind: 'knockout', player: player.index, unit: unit.id, card: unit.stack.at(-1) });
       const departing=removeFromField(player,unit);
       if(state.stadium?.id==='LOR/161'){player.lostZone.push(...unit.stack);player.discard.push(...departing.slice(unit.stack.length));}

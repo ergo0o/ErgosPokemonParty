@@ -143,7 +143,7 @@ if(!process.env.PARTY_MODE||process.env.PARTY_MODE==='catch')test('historical lo
  await page.locator('#partyFormat').selectOption('BST-PAF');
  await page.locator('[data-nav=historicalSetup]').click();
  const form=page.locator('.miniPlaySetup');await form.waitFor();
- assert.deepEqual(await form.locator('[name=own] option').evaluateAll(o=>o.map(x=>x.value)),['random','mew-fusion-strike','roaring-moon','miraidon-flaaffy','gardevoir','giratina-lost-zone','charizard-pidgeot','chien-pao-baxcalibur','mew-dte']);
+ assert.deepEqual(await form.locator('[name=own] option').evaluateAll(o=>o.map(x=>x.value)),['random','mew-fusion-strike','roaring-moon','miraidon-flaaffy','gardevoir','giratina-lost-zone','charizard-pidgeot','chien-pao-baxcalibur','lost-box-roaring-moon-kyogre','lost-box-heavy-kyogre','lost-box-paradox','mew-dte']);
  await form.locator('[name=own]').selectOption('giratina-lost-zone');
  await form.locator('[name=opponent]').selectOption('mew-fusion-strike');
  await form.locator('[name=difficulty]').selectOption('pro');
@@ -165,7 +165,7 @@ if(!process.env.PARTY_MODE||process.env.PARTY_MODE==='catch')test('historical lo
  }
  await page.locator('.miniNotice').filter({hasText:'Wähle dein aktives Basis-Pokémon'}).waitFor({timeout:35000});
  // Select a legal basic from the actual opening hand, using the card detail button.
- const card=page.locator('[data-mini-hand].miniCanPlay').first();
+ const card=page.getByRole('button',{name:'Comfey · spielbar',exact:true}).first();
  await card.waitFor();await card.click();
  await page.locator('#modal [data-mini-choice]').filter({hasText:'Als aktives Pokémon aufstellen'}).click();
  await page.locator('.miniYourActive .miniSlotCard').waitFor({timeout:40000});
@@ -188,6 +188,22 @@ if(!process.env.PARTY_MODE||process.env.PARTY_MODE==='catch')test('historical lo
  await page.locator('[data-lost-zone="0"]').click();
  await page.locator('#modal').getByText('Die Lost Zone ist leer.').waitFor();
  await page.locator('#close').click();
+ await page.setViewportSize({width:390,height:844});
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.locator('.miniYourActive [data-inspect]').click();
+ await page.locator('#modal').getByRole('button',{name:/Flower Selecting/}).first().click();
+ await page.locator('.miniEffectDialog[open] [data-mini-choice]').first().click();
+ const filled=page.locator('[data-lost-zone="0"]');
+ await filled.locator('.miniLostZoneCount').filter({hasText:'1'}).waitFor();
+ assert.equal(await filled.locator('.miniLostZoneStack img').count(),1);
+ assert.equal(await filled.locator('.miniLostZoneAura').evaluate(el=>getComputedStyle(el).animationName),'miniLostPortal');
+ const smallActive=await page.locator('.miniYourActive .miniSlotCard').boundingBox(),smallPortal=await filled.boundingBox();
+ assert.ok(smallPortal.x>=smallActive.x+smallActive.width-2);
+ assert.ok(smallPortal.x+smallPortal.width<=390,'portal overflows mobile viewport');
+ await filled.click();
+ assert.equal(await page.locator('#modal .gallery img').count(),1);
+ await page.locator('#close').click();
+ await page.emulateMedia({reducedMotion:'reduce'});
  await page.getByRole('button',{name:'Zug beenden',exact:true}).click();
  await page.locator('.miniNotice').filter({hasText:'Der Computer ist am Zug.'}).waitFor({timeout:20000});
  // Wait until the computer's visible actions are complete (or the game ends).
