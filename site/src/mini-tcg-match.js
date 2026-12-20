@@ -57,7 +57,7 @@ export function missingEnergy(unit, cost, state) {
   return missing + Math.max(0, count([...cost], x => x === 'C') - symbols.length);
 }
 
-export const maxHp = (state, unit) => cardOf(unit).hp - (state.stadium?.id === 'SSP/177' && cardOf(unit).stage === 2 ? 30 : 0);
+export const maxHp = (state, unit) => cardOf(unit).hp + (unit.tool==='TEF/140'&&cardOf(unit).ancient&&state.stadium?.id!=='TWM/153'?60:0) - (state.stadium?.id === 'SSP/177' && cardOf(unit).stage === 2 ? 30 : 0);
 export const remainingHp = (state, unit) => maxHp(state, unit) - unit.damage;
 export const active = (state, unit) => state.players[unit.owner].active === unit;
 
@@ -259,6 +259,7 @@ function combinations(array, total) {
 }
 
 export function retreatCost(unit, state) {
+  if(unit.stack.at(-1)==='PAR/121'&&!unit.energy.length&&(!state||!historicalAbilityDisabled(state,unit)))return 0;
   if (state?.stadium?.id === 'JTG/152' && cardOf(unit).species.startsWith("N's ")) return 0;
   if (state && cardOf(unit).stage === 0 && field(state.players[unit.owner]).some(u => u.stack.at(-1) === 'SSP/76')) return 0;
   const increase = state ? miniTurnEffectAmount(unit, 'retreatCostIncrease', state.turn) : 0;
@@ -352,6 +353,7 @@ function rulesFor(state) {
     },
     inflict(target, condition) {
       if (!active(state, target)) return;
+      if(target.tool==='TEF/140'&&cardOf(target).ancient&&state.stadium?.id!=='TWM/153')return;
       if (blocksAttackEffect(state, target, p.index)) return;
       applyMiniCondition(target, condition, state.turn);
       state.motion?.push({ kind: 'condition', condition, unit: target.id, name: cardOf(target).name });
@@ -594,7 +596,7 @@ function* apply(r, action) {
         r.shuffle(p.deck);
       }
       break;
-    case 'tool': target.tool = remove(p.hand, index); break;
+    case 'tool': target.tool = remove(p.hand, index);if(target.tool==='TEF/140'&&cardOf(target).ancient&&state.stadium?.id!=='TWM/153')clearMiniConditions(target);break;
     case 'stadium': {
       const previous = state.stadium;
       if (previous) state.players[previous.owner].discard.push(previous.id);
@@ -789,6 +791,7 @@ function* playMatch(state, openingHands, prepared = false) {
       unit.energy = unit.energy.filter(id => id !== 'WHT/86');
     }
     for(const u of field(p))if(u.tool==='PAR/177'){p.discard.push(u.tool);u.tool=null;}
+    for(const player of state.players)for(const u of field(player))if(u.tool==='SIT/155'&&state.stadium?.id!=='TWM/153'&&u.damage>0&&remainingHp(state,u)>0&&remainingHp(state,u)<=30){u.damage=Math.max(0,u.damage-120);player.discard.push(u.tool);u.tool=null;}
     state.inCheckup = true;
     checkMiniConditions(state.players.map(player => player.active).filter(Boolean), state.turn, state.current, r.coin,
       (condition, damage, unit) => state.motion?.push({ kind: 'conditionDamage', condition, damage, unit: unit.id, name: cardOf(unit).name }));

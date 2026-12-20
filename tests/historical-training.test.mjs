@@ -145,7 +145,7 @@ test('Chien-Pao: 80 complete games across the four released decks conserve all c
  const id='chien-pao-baxcalibur',list=HISTORICAL_TRAINING_DECKS.find(d=>d.id===id);
  assert.deepEqual(list.cards,Object.fromEntries(HISTORICAL_LISTS.find(d=>d.id===id).cards.map(c=>[c.cardId,c.count])));
  let knockouts=0,energyAttacks=0;
- for(const foe of HISTORICAL_TRAINING_DECKS.filter(d=>!['charizard-pidgeot','miraidon-flaaffy'].includes(d.id)))for(let i=0;i<20;i++){
+ for(const foe of HISTORICAL_TRAINING_DECKS.filter(d=>!['charizard-pidgeot','miraidon-flaaffy','roaring-moon'].includes(d.id)))for(let i=0;i<20;i++){
   const m=createMiniTcgMatch([id,foe.id],{format:'standard',historical:true,random:seeded(i+1),first:i%2});let n=0;
   while(m.decision&&n++<1500){const d=m.decision,j=chooseMiniTcgAction(m.state,d,'pro');if(d.options[j]?.card==='PAL/61'&&d.options[j]?.kind==='attack')energyAttacks++;m.dispatch(j);}
   assert.ok(m.state.result,'unfinished '+foe.id+' '+i);
@@ -190,7 +190,7 @@ test('Glurak / Tauboss exact list: 100 complete games against all five released 
  const id='charizard-pidgeot',list=HISTORICAL_TRAINING_DECKS.find(d=>d.id===id);
  assert.deepEqual(list.cards,Object.fromEntries(HISTORICAL_LISTS.find(d=>d.id===id).cards.map(c=>[c.cardId,c.count])));
  let attacks=0,knockouts=0;
- for(const foe of HISTORICAL_TRAINING_DECKS.filter(d=>d.id!=='miraidon-flaaffy'))for(let i=0;i<20;i++){
+ for(const foe of HISTORICAL_TRAINING_DECKS.filter(d=>!['miraidon-flaaffy','roaring-moon'].includes(d.id)))for(let i=0;i<20;i++){
   const m=createMiniTcgMatch([id,foe.id],{format:'standard',historical:true,random:seeded(i+1),first:i%2});let n=0;
   while(m.decision&&n++<1500){const d=m.decision,j=chooseMiniTcgAction(m.state,d,'pro');if(d.options[j]?.card==='OBF/125'&&d.options[j]?.kind==='attack')attacks++;m.dispatch(j);}
   assert.ok(m.state.result,'unfinished '+foe.id+' '+i);
@@ -228,7 +228,7 @@ test('Miraidon: 120 complete games with all six historical decks',()=>{
  const id='miraidon-flaaffy',list=HISTORICAL_TRAINING_DECKS.find(d=>d.id===id);
  assert.deepEqual(list.cards,Object.fromEntries(HISTORICAL_LISTS.find(d=>d.id===id).cards.map(c=>[c.cardId,c.count])));
  let attacks=0,knockouts=0;
- for(const foe of HISTORICAL_TRAINING_DECKS)for(let i=0;i<20;i++){
+ for(const foe of HISTORICAL_TRAINING_DECKS.filter(d=>d.id!=='roaring-moon'))for(let i=0;i<20;i++){
   const m=createMiniTcgMatch([id,foe.id],{format:'standard',historical:true,random:seeded(i+1),first:i%2});let n=0;
   while(m.decision&&n++<1500){const d=m.decision,j=chooseMiniTcgAction(m.state,d,'pro');if(d.options[j]?.card==='SVI/81'&&d.options[j]?.kind==='attack')attacks++;m.dispatch(j);}
   assert.ok(m.state.result,'unfinished '+foe.id+' '+i);
@@ -246,4 +246,27 @@ test('Electric Generator only attaches Lightning Energy to benched Lightning Pok
 test('Iron Hands takes an additional prize only on attack-damage knockout',()=>{
  const m=prepared({active:'PAR/70',energy:['SVE/4','SVE/4','SVE/4','SVE/4']});const [p,q]=m.state.players;q.active.damage=180;
  select(m,a=>a.kind==='attack'&&a.attackIndex===1);drain(m);assert.equal(p.prizes.length,3);
+});
+test('Roaring Moon: 140 complete games across all seven released decks',()=>{
+ const id='roaring-moon',list=HISTORICAL_TRAINING_DECKS.find(d=>d.id===id);
+ assert.deepEqual(list.cards,Object.fromEntries(HISTORICAL_LISTS.find(d=>d.id===id).cards.map(c=>[c.cardId,c.count])));
+ let attacks=0,knockouts=0;
+ for(const foe of HISTORICAL_TRAINING_DECKS)for(let i=0;i<20;i++){
+  const m=createMiniTcgMatch([id,foe.id],{format:'standard',historical:true,random:seeded(i+1),first:i%2});let n=0;
+  while(m.decision&&n++<1500){const d=m.decision,j=chooseMiniTcgAction(m.state,d,'pro');if(d.options[j]?.card==='PAR/124'&&d.options[j]?.kind==='attack')attacks++;m.dispatch(j);}
+  assert.ok(m.state.result,'unfinished '+foe.id+' '+i);
+  knockouts+=Number(m.state.result.reason==='knockout');
+  for(const p of m.state.players)assert.deepEqual(counts(owned(m.state,p)),HISTORICAL_TRAINING_DECKS.find(d=>d.id===p.deckId).cards);
+ }
+ assert.ok(knockouts>=35);assert.ok(attacks>=40);
+});
+test('Frenzied Gouging knocks out the target and applies 200 recoil; capsule adds 60 HP',()=>{
+ const m=prepared({active:'PAR/124',energy:['SVE/7','SVE/7','SVE/7'],hand:['TEF/140']});const [p,q]=m.state.players,old=q.active;
+ select(m,a=>a.kind==='tool'&&a.target===p.active);select(m,a=>a.kind==='attack'&&a.attackIndex===0);drain(m);
+ assert.equal(p.active.damage,200);assert.notEqual(q.active,old);assert.equal(p.prizes.length,4);
+});
+test('Sada attaches energy from discard to two different Ancient Pokémon and draws three',()=>{
+ const m=prepared({active:'PAR/124',bench:['PAR/124'],hand:['PAR/170'],discard:['SVE/7','SVE/7']});const p=m.state.players[0],hand=p.hand.length;
+ select(m,a=>a.kind==='play'&&a.card==='PAR/170');select(m,a=>a.target===p.active);select(m,a=>a.target===p.bench[0]);drain(m);
+ assert.deepEqual(p.active.energy,['SVE/7']);assert.deepEqual(p.bench[0].energy,['SVE/7']);assert.equal(p.hand.length,hand+2);
 });

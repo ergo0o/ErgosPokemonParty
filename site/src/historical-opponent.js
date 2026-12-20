@@ -39,6 +39,7 @@ export function historicalDecisionScore(state,decision,a){
  const p=state.players[decision.player],q=state.players[1-decision.player],id=a.card,u=a.target,cid=top(u),prompt=decision.prompt;
  if(!state.historical)return null;
  if(['mew-dte','mew-fusion-strike'].includes(p.deckId))return mewScore(state,decision,a,p,q);
+ if(p.deckId==='roaring-moon')return darkScore(state,decision,a,p,q);
  if(p.deckId==='miraidon-flaaffy')return lightningScore(state,decision,a,p,q);
  if(p.deckId==='charizard-pidgeot')return fireScore(state,decision,a,p,q);
  if(p.deckId==='chien-pao-baxcalibur')return waterScore(state,decision,a,p,q);
@@ -377,6 +378,59 @@ function lightningScore(state,d,a,p,q){
  if(['switch','promote','forcedSwitch'].includes(pr))return dmg(u)+(cid==='BRS/48'?60:0);
  if(pr==='gust')return 400-remainingHp(state,u)+(cardOf(u).prizeValue??1)*50;
  if(pr==='discard'||pr==='lostZoneHand')return -priority(id);
+ if(['searchHand','searchBench','recover','recycle','searchEnergyAttach','recoverEnergy'].includes(pr))return k==='pass'?0:priority(id);
+ return null;
+}
+
+function darkScore(state,d,a,p,q){
+ const id=a.card,u=a.target,cid=top(u),k=a.kind,pr=d.prompt,f=field(p),dark=x=>x==='SVE/7';
+ const moon=v=>top(v)==='PAR/124',count=id=>f.filter(v=>top(v)===id).length;
+ const priority=id=>id==='PAR/124'?(count(id)<2?190:60):id==='CRE/97'?(count(id)?30:145):id==='PAR/121'?(count(id)?20:105):id==='PAL/169'?(p.turns===1&&!count(id)?155:20):id==='MEW/151'?(count(id)?20:110):id==='ASR/46'?(count(id)?20:140):id==='PAR/170'?180:id==='FST/225'?(p.turns===1?185:5):id==='SVI/196'?120:id==='SVE/7'?(p.hand.filter(dark).length<2?140:55):id==='ASR/139'?160:id==='PAR/163'?120:id==='TEF/140'?100:id==='PGO/68'||id==='OBF/196'?90:45;
+ const cost=v=>moon(v)||top(v)==='CRE/97'?'DDC':top(v)==='PAR/121'?'DD':cardOf(v).attacks[0]?.cost??'C';
+ const dmg=v=>!v||!q.active||v.asleep||v.paralyzed||gap(state,v,cost(v))?0:damageAmount(state,v,q.active,moon(v)?(state.stadium?220:100):top(v)==='MEW/151'?Math.max(0,...cardOf(q.active).attacks.map(at=>at.damage)):cardOf(v).attacks[0].damage);
+ const cur=dmg(p.active),hp=q.active?remainingHp(state,q.active):0;
+ if(pr==='starter')return id==='PAR/121'?300:id==='PAR/124'?240:id==='CRE/97'?150:80;
+ if(pr==='openingBench')return k==='pass'?70:priority(id);
+ if(pr==='action'){
+  if(k==='end')return 0;
+  if(k==='ability'){
+   if(id==='CRE/97')return 1300;
+   if(id==='ASR/46')return p.deck.length>3&&p.hand.some(dark)?1200:-20;
+   if(id==='MEW/151')return p.deck.length>3?1000:-20;
+   if(id==='PAL/169')return p.hand.length<4&&p.deck.length>6?1100:-20;
+   if(id==='SIT/156')return 1400;
+  }
+  if(k==='bench')return priority(id)>100?1000+priority(id):-20;
+  if(k==='attach'){const gain=gap(state,u,cost(u))-gap(state,{...u,energy:[...u.energy,id]},cost(u));return gain>0?770+100*gain+(moon(u)?160:0)+(u===p.active?70:0):-20;}
+  if(k==='attack'){
+   if(a.attack.name==='Frenzied Gouging')return cur>=hp?-10:remainingHp(state,p.active)>200||p.prizes.length<=(cardOf(q.active).prizeValue??1)?9500:hp>=220?700:-20;
+   const damage=moon(p.active)?cur:damageAmount(state,p.active,q.active,a.attack.damage);
+   return damage>=hp?10000:200+damage;
+  }
+  if(k==='retreat')return dmg(u)>cur+30?700+dmg(u):moon(u)&&!gap(state,u,cost(u))&&cur<hp?800:-20;
+  if(k==='tool')return id==='TEF/140'&&moon(u)?1350:id==='SIT/155'&&moon(u)?1000:id==='SIT/156'&&cid==='CRE/97'&&!p.vstarUsed?1400:-20;
+  if(k==='stadium')return moon(p.active)&&!gap(state,p.active,'DDC')&&!state.stadium?900:200;
+  if(k==='useStadium')return p.deck.length>7&&p.hand.length<7?850:-20;
+  if(k==='play'){
+   if(id==='PAR/170')return 1550;
+   if(id==='ASR/139')return benched(p).some(v=>cardOf(v).type==='Darkness'&&gap(state,v,cost(v)))?1450:-20;
+   if(id==='FST/225')return count('PAR/124')<2?1500:-20;
+   if(id==='SVI/196')return count('PAR/124')<2?1400:500;
+   if(id==='PAR/163')return p.hand.filter(dark).length<2?1100:-20;
+   if(id==='ASR/156')return p.deck.length>4?800:-20;
+   if(id==='SVI/173')return f.some(v=>v!==p.active&&v.energy.some(dark))&&moon(p.active)&&gap(state,p.active,'DDC')===1?1200:-20;
+   if(['SVI/189','PAL/185'].includes(id))return p.hand.length<4&&p.deck.length>7?1100:-20;
+   if(['BST/125','ASR/154'].includes(id))return benched(p).some(v=>dmg(v)>cur+30||moon(v)&&!gap(state,v,'DDC'))?900:-20;
+   if(['SVI/187','PAL/172'].includes(id))return cur>=100&&hp>cur&&benched(q).some(v=>remainingHp(state,v)<=cur)?850:-20;
+  }
+ }
+ if(pr==='entryAbility')return k==='pass'?0:100;
+ if(pr==='copyAttack')return a.attack?.name==='Frenzied Gouging'? remainingHp(state,p.active)>200?500:60:a.attack?.damage??0;
+ if(pr==='accelerate')return !u?-10:300*(gap(state,u,cost(u))-gap(state,{...u,energy:[...u.energy,'SVE/7']},cost(u)))+(moon(u)?180:0)+(u===p.active?50:0)-u.energy.length*25;
+ if(pr==='discardEnergyTarget')return !u?-10:moon(u)?-20:100;
+ if(['switch','promote','forcedSwitch'].includes(pr))return dmg(u)+(moon(u)&&!gap(state,u,'DDC')?120:0)+(cid==='PAR/121'&&!u.energy.length?60:0);
+ if(pr==='gust')return 400-remainingHp(state,u)+(cardOf(u).prizeValue??1)*70;
+ if(pr==='discard')return dark(id)&&p.discard.filter(dark).length<2?160:-priority(id);
  if(['searchHand','searchBench','recover','recycle','searchEnergyAttach','recoverEnergy'].includes(pr))return k==='pass'?0:priority(id);
  return null;
 }

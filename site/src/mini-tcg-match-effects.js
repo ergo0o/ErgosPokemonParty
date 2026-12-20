@@ -77,6 +77,26 @@ const candyPairs = r => r.p.hand.flatMap((id, index) => r.cards[id].stage === 2
   : []);
 
 export const trainers = {
+  "Professor Sada's Vitality": effect(r=>r.field(r.p).some(u=>r.cardOf(u).ancient)&&r.p.discard.some(r.basicEnergy),function* (r){
+    let targets=r.field(r.p).filter(u=>r.cardOf(u).ancient),attached=0;
+    for(let i=0;i<2&&targets.length&&r.p.discard.some(r.basicEnergy);i++){
+      const pick=yield* r.pickUnits(r.p,'accelerate',targets,i>0);if(!pick)break;
+      const e=yield* r.pickCards(r.p,'recoverEnergy','discard',r.basicEnergy);r.attach(pick.target,r.remove(r.p.discard,e.index),'discard');attached++;targets=targets.filter(u=>u!==pick.target);
+    }if(attached)r.draw(r.p,3);
+  }),
+  'Energy Switch': effect(r=>r.field(r.p).length>=2&&r.field(r.p).some(u=>u.energy.some(r.basicEnergy)),function* (r){
+    const {target:from}=yield* r.pickUnits(r.p,'discardEnergyTarget',r.field(r.p).filter(u=>u.energy.some(r.basicEnergy)));
+    const pick=yield* r.choose(r.p,'transferAttached',from.energy.flatMap((card,index)=>r.basicEnergy(card)?[{kind:'card',card,index,zone:'attached'}]:[]));
+    const {target}=yield* r.pickUnits(r.p,'accelerate',r.field(r.p).filter(u=>u!==from),false,{energy:pick.card});
+    r.attach(target,r.remove(from.energy,pick.index),'field');
+  }),
+  'Pokémon Catcher': effect(r=>r.benched(r.q).length>0,function* (r){if(r.coin('trainer')){const {target}=yield* r.pickUnits(r.p,'gust',r.benched(r.q));r.switch(r.q,target);}}),
+  'Trekking Shoes': effect(deckHasCards,function* (r){
+    const shown=r.takeDeckCards(r.p,1);
+    const pick=yield* r.pickLookedAtCards(r.p,'searchHand',shown,any,{optional:true,showEmpty:true});
+    if(pick)r.p.hand.push(shown[0]);else{r.p.discard.push(shown[0]);r.draw(r.p,1);}
+  }),
+
   Peony: effect(deckHasCards,function* (r){r.discardHand(r.p);yield* searchHand(r,id=>!r.pokemon(id)&&!r.energy(id),2);}),
   'Electric Generator': effect(r=>deckHasCards(r)&&r.benched(r.p).some(u=>r.cardOf(u).type==='Lightning'),function* (r){
     const shown=r.takeDeckCards(r.p,5);
@@ -437,6 +457,10 @@ export const stadiums = {
 };
 
 export const abilities = {
+  'CRE/97': effect((r,u)=>r.p.direflameTurn!==r.state.turn&&r.p.discard.some(id=>r.cards[id].type==='Darkness'&&r.energy(id)),function* (r,u){
+    const pick=yield* r.pickCards(r.p,'recoverEnergy','discard',id=>r.cards[id].type==='Darkness'&&r.energy(id));r.attach(u,r.remove(r.p.discard,pick.index),'discard');r.p.direflameTurn=r.state.turn;
+  }),
+
   'SVI/81': effect(r=>r.space(r.p)>0&&deckHasCards(r),function* (r){yield* searchBench(r,id=>r.basic(id)&&r.cards[id].type==='Lightning',2);}),
   'EVS/55': attachFromDiscard((r,id)=>r.basicEnergy(id)&&r.cards[id].type==='Lightning',()=>true),
   'BRS/48': effect((r,u)=>u===r.p.active&&deckHasCards(r),draw(1)),
@@ -648,6 +672,15 @@ const bugOut = function* (r, attacker, target) {
 };
 
 export const attacks = {
+  'PAR/124':[function* (r,a,t){if(r.knockoutByEffect(t))a.damage+=200;},function* (r,a,t,n){
+    if(r.state.stadium){const pick=yield* r.choose(r.p,'entryAbility',[{kind:'confirm'}],{optional:true});if(pick){const s=r.state.stadium;r.state.players[s.owner].discard.push(s.id);r.state.stadium=null;n+=120;}}
+    r.deal(a,t,n);
+  }],
+  'CRE/97':[recoil(30)],
+  'PAR/121':[function* (r,a,t,n){r.deal(a,t,n);if(!r.benched(r.p).length)return;const {target}=yield* r.pickUnits(r.p,'accelerate',r.benched(r.p));
+    for(let i=0;i<2;i++){const options=a.energy.flatMap((card,index)=>r.providesEnergy(a,card,'D')?[{kind:'card',card,index,zone:'attached'}]:[]);if(!options.length)break;const pick=yield* r.choose(r.p,'transferAttached',options);r.attach(target,r.remove(a.energy,pick.index),'field');}
+  }],
+
   'SVI/81':[function* (r,a,t,n){r.deal(a,t,n);r.affect(a,'attackLock',{turn:r.state.turn+2});}],
   'PAR/70':[null,function* (r,a,t,n){r.deal(a,t,n);if(t.attackDamageKnockoutTurn===r.state.turn)t.extraPrizeTurn=r.state.turn;}],
   'BRS/45':[function* (r,a){const pick=yield* r.pickCards(r.p,'searchEnergyAttach','deck',id=>r.energy(id)&&r.cards[id].type==='Lightning',true);if(pick)r.attach(a,r.takeDeckCard(r.p,pick.index),'deck');r.shuffle(r.p.deck);},
