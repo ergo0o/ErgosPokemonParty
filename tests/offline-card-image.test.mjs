@@ -14,7 +14,7 @@ test('all playable decks have exact original Limitless PNG URLs including previe
 });
 test('relay returns original image bytes, strips upstream cookies and restricts outbound fetch',async()=>{
  const res=await offlineCardImage(req(first),async (url,init)=>{
-  assert.equal(url,LIMITLESS_ORIGIN+first);assert.equal(init.redirect,'error');assert.equal(init.credentials,'omit');
+  assert.equal(url,LIMITLESS_ORIGIN+first.replace(/_LG\.png$/,'.png'));assert.equal(init.redirect,'error');assert.equal(init.credentials,'omit');
   return new Response(png,{headers:{'Content-Type':'image/png','Set-Cookie':'foo=bar'}});
  });
  assert.equal(res.status,200);assert.equal(res.headers.get('content-type'),'image/png');assert.equal(res.headers.get('set-cookie'),null);assert.deepEqual(Buffer.from(await res.arrayBuffer()),png);
@@ -35,4 +35,11 @@ test('Cloudflare Pages sends only the image endpoint and existing API routes to 
  const routes=JSON.parse(await readFile(new URL('../site/_routes.json',import.meta.url),'utf8'));
  assert.deepEqual(routes.include,['/api/*','/offline/card-image']);
  assert.deepEqual(routes.exclude,[]);
+});
+
+test('full-resolution Limitless URL is tried before the catalog thumbnail; only missing files get fallback',async()=>{
+ const attempts=[];
+ const response=await offlineCardImage(req(first),async url=>{attempts.push(url);return attempts.length===1?new Response('missing',{status:404}):new Response(png,{headers:{'Content-Type':'image/png'}});});
+ assert.equal(response.status,200);
+ assert.deepEqual(attempts,[LIMITLESS_ORIGIN+first.replace(/_LG\.png$/,'.png'),LIMITLESS_ORIGIN+first]);
 });
