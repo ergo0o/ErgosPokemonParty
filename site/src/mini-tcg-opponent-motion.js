@@ -1,4 +1,6 @@
-import { MINI_DECK_CARDS as cards } from './mini-tcg-catalog.js';
+import { MINI_DECK_CARDS } from './mini-tcg-catalog.js';
+import { HISTORICAL_ENGINE_CARDS } from './bst-paf-engine-cards.js';
+const cards={...MINI_DECK_CARDS,...HISTORICAL_ENGINE_CARDS};
 import { cardOf } from './mini-tcg-match.js';
 
 const thinkMs = 950;
@@ -111,3 +113,4 @@ export function queueMiniOpponent(root, match, choose, submit, backImage) {
     clearVisuals();
   };
 }
+

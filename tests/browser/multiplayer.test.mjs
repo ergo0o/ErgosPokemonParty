@@ -131,7 +131,7 @@ if(!process.env.PARTY_MODE||process.env.PARTY_MODE==='catch')test('real Area Zer
  await login(c,'Pikachu',next);assert.equal(await c.evaluate(()=>TCGAccount.name),'Pikachu');assert.equal(await a.evaluate(()=>TCGAccount.admin),true);
 });
 
-if(!process.env.PARTY_MODE||process.env.PARTY_MODE==='catch')test('historical local training can be selected and started from the actual menu',{timeout:100000},async t=>{
+if(!process.env.PARTY_MODE||process.env.PARTY_MODE==='catch')test('historical local training can be selected and started from the actual menu',{timeout:150000},async t=>{
  const x=setup(t),origin=await localSite(t,x),browser=await chromium.launch({headless:true,args:['--no-sandbox'],...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{})});t.after(()=>browser.close());
  const page=await browserPage(browser,t,origin);
  await page.route('https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/**',route=>route.fulfill({status:200,contentType:'image/png',body:png}));
@@ -152,7 +152,7 @@ if(!process.env.PARTY_MODE||process.env.PARTY_MODE==='catch')test('historical lo
  if(await first.isVisible())await first.click();
  await board.waitFor({timeout:25000});
  assert.match(await page.locator('.miniHeader h1').innerText(),/Historisches TCG/);
- for(let i=0;i<15;i++){
+ for(let i=0;i<50;i++){
    const starter=page.locator('.miniNotice').filter({hasText:'Wähle dein aktives Basis-Pokémon'});
    if(await starter.isVisible())break;
    const reveal=page.locator('.miniEffectDialog [data-mini-choice]:visible').first();
@@ -164,7 +164,18 @@ if(!process.env.PARTY_MODE||process.env.PARTY_MODE==='catch')test('historical lo
  const card=page.locator('[data-mini-hand].miniCanPlay').first();
  await card.waitFor();await card.click();
  await page.locator('#modal [data-mini-choice]').filter({hasText:'Als aktives Pokémon aufstellen'}).click();
- await page.locator('.miniYourActive .miniSlotCard').waitFor({timeout:30000});
+ await page.locator('.miniYourActive .miniSlotCard').waitFor({timeout:40000});
+ // Confirm the setup and let the animated opponent complete its own opening.
+ const confirm=page.getByRole('button',{name:'Aufstellung bestätigen'});
+ if(await confirm.isVisible())await confirm.click();
+ for(let i=0;i<40;i++){
+   if(await page.locator('.miniNotice').filter({hasText:'Du bist am Zug.'}).isVisible())break;
+   const draw=page.getByRole('button',{name:'Keine Karte ziehen'});
+   if(await confirm.isVisible())await confirm.click();
+   else if(await draw.isVisible())await draw.click();
+   else await page.waitForTimeout(750);
+ }
+ await page.locator('.miniNotice').filter({hasText:'Du bist am Zug.'}).waitFor({timeout:30000});
  await page.locator('[data-mini-leave]').click();
  await page.locator('#partyFormat').waitFor();
  assert.equal(await page.locator('#partyFormat').inputValue(),'TEF-DLR');

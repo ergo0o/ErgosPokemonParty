@@ -1,4 +1,6 @@
-import { MINI_DECK_CARDS as cards } from './mini-tcg-catalog.js';
+import { MINI_DECK_CARDS } from './mini-tcg-catalog.js';
+import { HISTORICAL_ENGINE_CARDS } from './bst-paf-engine-cards.js';
+const cards={...MINI_DECK_CARDS,...HISTORICAL_ENGINE_CARDS};
 
 const endEase = 'cubic-bezier(.22,.72,.32,1)';
 const seatSlot = (player, slot) => '[data-seat="' + player + '"][data-slot="' + slot + '"]';
@@ -318,3 +320,4 @@ export function animateMiniTransfers(root, events, back, signal, played) {
     }
   })();
 }
+

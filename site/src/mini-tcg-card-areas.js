@@ -1,4 +1,5 @@
 import { MINI_DECK_CARDS } from './mini-tcg-catalog.js';
+import { HISTORICAL_ENGINE_CARDS } from './bst-paf-engine-cards.js';
 
 const stadiumEffectAreas = {
   'SFA/54': [7, 60, 93, 80],
@@ -116,7 +117,7 @@ const actionRectangle = ([top, bottom]) => [5.5, top, 95.3, bottom];
 export function miniCardActionAreas(id) {
   const card = measuredCards[id];
   if (!card) {
-    const data = MINI_DECK_CARDS[id];
+    const data = HISTORICAL_ENGINE_CARDS[id]??MINI_DECK_CARDS[id];
     if (data?.kind !== 'pokemon') return null;
     // Provisional geometry for new prints; individual scans still require measurement.
     const start = data.ability ? 65 : 53;
@@ -129,3 +130,4 @@ export function miniCardActionAreas(id) {
     retreat: card.retreat,
   };
 }
+

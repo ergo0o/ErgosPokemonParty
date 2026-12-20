@@ -8,11 +8,11 @@ import { cardOf, createMiniTcgMatch, energyUnits, field, maxHp, miniHandRestrict
 import { miniVisibleGame, newMiniLog, projectMiniOnline } from './mini-tcg-replay-core.js';
 import { chooseMiniTcgAction } from './mini-tcg-opponent.js';
 import { miniDifficulties, resolveMiniDecks } from './mini-tcg-play-options.js';
-import { queueMiniOpponent } from './mini-tcg-opponent-motion.js';
-import { miniCardActionAreas, miniStadiumEffectArea } from './mini-tcg-card-areas.js';
+import { queueMiniOpponent } from './mini-tcg-opponent-motion.js?v=historical-training2';
+import { miniCardActionAreas, miniStadiumEffectArea } from './mini-tcg-card-areas.js?v=historical-training2';
 import { miniSpecialConditions } from './mini-tcg-conditions.js';
 import { miniAttackLocked, miniTurnEffectAmount, miniTurnEffects } from './mini-tcg-turn-effects.js';
-import { animateMiniAction, animateMiniCoin, animateMiniPeek, animateMiniPublicReveal, animateMiniRecon, animateMiniSelection, animateMiniTransfers } from './mini-tcg-table-motion.js';
+import { animateMiniAction, animateMiniCoin, animateMiniPeek, animateMiniPublicReveal, animateMiniRecon, animateMiniSelection, animateMiniTransfers } from './mini-tcg-table-motion.js?v=historical-training2';
 
 const starterPreviews = ['BRS/26', 'BRS/94', 'BRS/8', 'BRS/79', 'DLR/3', 'DLR/75', 'MEG/75', 'MEG/56'];
 const deckLabel = deck => deck.name + (deck.type ? ' (' + deck.type + ')' : '');
