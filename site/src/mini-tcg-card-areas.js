@@ -5,6 +5,7 @@ const stadiumEffectAreas = {
   // Provisional English print region; the historical board also exposes a labelled button.
   'OBF/196': [7, 60, 93, 80],
   'PGO/68': [7, 60, 93, 80],
+  'EVS/161': [7, 60, 93, 80],
   'PAL/171': [7, 60, 93, 80],
   'SVI/178': [7, 60, 93, 80],
   'SFA/54': [7, 60, 93, 80],
