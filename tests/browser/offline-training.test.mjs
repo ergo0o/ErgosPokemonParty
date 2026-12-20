@@ -94,6 +94,9 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  assert.deepEqual(errors,[]);
  // Simulate an evicted media cache (but intact app shell); the actual game
  // still loads and renders an original text card for the missing artwork.
+ // The worker can have a separate network stack from the emulated page;
+ // shut down the actual image server to reproduce a genuinely unavailable CDN.
+ cdn.closeAllConnections();await new Promise(resolve=>cdn.close(resolve));
  await page.evaluate(async()=>{const cache=await caches.open('ergo-offline-media-v1');for(const key of await cache.keys())await cache.delete(key);});
  await page.reload({waitUntil:'domcontentloaded'});
  await page.locator('#packState').filter({hasText:'Offline-Spiel mit Textkarten möglich.'}).waitFor();
