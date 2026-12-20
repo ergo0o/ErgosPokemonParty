@@ -77,6 +77,17 @@ const candyPairs = r => r.p.hand.flatMap((id, index) => r.cards[id].stage === 2
   : []);
 
 export const trainers = {
+  Peony: effect(deckHasCards,function* (r){r.discardHand(r.p);yield* searchHand(r,id=>!r.pokemon(id)&&!r.energy(id),2);}),
+  'Electric Generator': effect(r=>deckHasCards(r)&&r.benched(r.p).some(u=>r.cardOf(u).type==='Lightning'),function* (r){
+    const shown=r.takeDeckCards(r.p,5);
+    for(let i=0;i<2;i++){
+      const pick=yield* r.pickLookedAtCards(r.p,'searchEnergyAttach',shown,id=>r.basicEnergy(id)&&r.cards[id].type==='Lightning',{optional:true,showEmpty:true});
+      if(!pick)break;
+      const {target}=yield* r.pickUnits(r.p,'accelerate',r.benched(r.p).filter(u=>r.cardOf(u).type==='Lightning'),false,{energy:pick.card});
+      r.attach(target,shown.splice(pick.index,1)[0],'deck');
+    }r.p.deck.push(...shown);r.shuffle(r.p.deck);
+  }),
+
   Arven: effect(deckHasCards,function* (r){
     const found=[];
     for(const kind of ['Item','Tool'])yield* take(r,'deck','searchHand',id=>r.cards[id].kind===kind,1,id=>found.push(id),{optional:true});
@@ -426,6 +437,12 @@ export const stadiums = {
 };
 
 export const abilities = {
+  'SVI/81': effect(r=>r.space(r.p)>0&&deckHasCards(r),function* (r){yield* searchBench(r,id=>r.basic(id)&&r.cards[id].type==='Lightning',2);}),
+  'EVS/55': attachFromDiscard((r,id)=>r.basicEnergy(id)&&r.cards[id].type==='Lightning',()=>true),
+  'BRS/48': effect((r,u)=>u===r.p.active&&deckHasCards(r),draw(1)),
+  'PAL/169': effect(r=>r.p.turns===1&&r.p.squawkTurn!==r.state.turn&&deckHasCards(r),function* (r){r.p.squawkTurn=r.state.turn;r.discardHand(r.p);r.draw(r.p,6);}),
+  'MEW/151': effect(r=>r.p.hand.length<3&&deckHasCards(r),drawTo(3)),
+
   'OBF/164': effect(r=>r.p.quickSearchTurn!==r.state.turn&&deckHasCards(r),function* (r){r.p.quickSearchTurn=r.state.turn;yield* searchHand(r,any,1,false);}),
   'CEL/11': effect((r,u)=>u===r.p.active&&deckHasCards(r),function* (r){
     const shown=r.takeDeckCards(r.p,6);
@@ -631,6 +648,27 @@ const bugOut = function* (r, attacker, target) {
 };
 
 export const attacks = {
+  'SVI/81':[function* (r,a,t,n){r.deal(a,t,n);r.affect(a,'attackLock',{turn:r.state.turn+2});}],
+  'PAR/70':[null,function* (r,a,t,n){r.deal(a,t,n);if(t.attackDamageKnockoutTurn===r.state.turn)t.extraPrizeTurn=r.state.turn;}],
+  'BRS/45':[function* (r,a){const pick=yield* r.pickCards(r.p,'searchEnergyAttach','deck',id=>r.energy(id)&&r.cards[id].type==='Lightning',true);if(pick)r.attach(a,r.takeDeckCard(r.p,pick.index),'deck');r.shuffle(r.p.deck);},
+    function* (r,a,t){let count=0;while(r.field(r.p).some(u=>u.energy.some(id=>r.providesEnergy(u,id,'L')))){
+      const from=yield* r.choose(r.p,'discardEnergyTarget',r.field(r.p).filter(u=>u.energy.some(id=>r.providesEnergy(u,id,'L'))).map(target=>({kind:'target',target})),{optional:true,context:{hail:true,count,attacker:a,target:t}});
+      if(!from)break;
+      const pick=yield* r.choose(r.p,'discardAttached',from.target.energy.flatMap((card,index)=>r.providesEnergy(from.target,card,'L')?[{kind:'card',card,index,zone:'attached'}]:[]));r.discardAttached(from.target,[r.remove(from.target.energy,pick.index)]);count++;
+    }r.deal(a,t,count*60);}],
+  'BRS/48':[function* (r,a,t,n){r.deal(a,t,n+20*(r.benched(r.p).length+r.benched(r.q).length));}],
+  'PAL/169':[function* (r,a,t,n){r.deal(a,t,n);if(!r.benched(r.p).length||!r.p.discard.some(r.basicEnergy))return;
+    const pick=yield* r.pickUnits(r.p,'accelerate',r.benched(r.p),true);if(!pick)return;
+    for(let i=0;i<2;i++){const e=yield* r.pickCards(r.p,'recoverEnergy','discard',r.basicEnergy,true);if(!e)break;r.attach(pick.target,r.remove(r.p.discard,e.index),'discard');}
+  }],
+  'MEW/151':[function* (r,a,t){
+    const id=t.stack.at(-1);
+    const options=r.cardOf(t).attacks.map((attack,attackIndex)=>({kind:'attackChoice',card:id,attack,attackIndex})).filter(x=>x.attack.name!=='Genome Hacking');
+    const pick=yield* r.choose(r.p,'copyAttack',options,{force:true});if(!pick)return;
+    const run=attacks[id]?.[pick.attackIndex];if(run)yield* run(r,a,t,pick.attack.damage);else r.deal(a,t,pick.attack.damage);
+    if(pick.attack.lockAttack)yield* r.lockAttack(t);
+  }],
+
   'PAF/7':[function* (r){if(r.state.stadium){const s=r.state.stadium;r.state.players[s.owner].discard.push(s.id);r.state.stadium=null;}}],
   'OBF/26':[recoil(10)],
   'PR-SV/47':[discardOneAttack],

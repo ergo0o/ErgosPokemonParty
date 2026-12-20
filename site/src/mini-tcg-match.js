@@ -26,7 +26,7 @@ export function historicalAbilityDisabled(state,unit) {
   return false;
 }
 export const benched = player => player.bench.filter(Boolean);
-export const field = player => [player.active, ...player.bench].filter(Boolean);
+export const field = player => [player.active, ...(player.bench??[])].filter(Boolean);
 export const count = (array, test) => array.filter(test).length;
 
 export function energyUnits(unit, cardId, state) {
@@ -85,6 +85,7 @@ export function attackDamage(state, attacker, target, base, { ignoreWeakness = f
   if (!ignoreTargetEffects && target.stack.at(-1) === 'TWM/112' && from.ability && !(from.type === 'Colorless' && state.stadium?.id === 'DRI/180') && attacker.owner !== target.owner) { result.total = 0; return result; }
 
   if (from.type === 'Fighting') result.bonus = miniTurnEffectAmount(state.players[attacker.owner], 'fightingDamageBonus', state.turn);
+  if(from.stage===0&&from.type==='Lightning'&&from.species!=='Zapdos')result.bonus+=10*field(state.players[attacker.owner]).filter(u=>u.stack.at(-1)==='PGO/29'&&!historicalAbilityDisabled(state,u)).length;
   if(attacker.tool==='SVI/197'&&state.stadium?.id!=='TWM/153')result.bonus+=10;
   if(attacker.tool==='CRE/143'&&to.type==='Darkness'&&state.stadium?.id!=='TWM/153')result.bonus+=30;
   if(attacker.tool==='PAL/176'&&pokemonV(target))result.bonus+=30;
@@ -441,6 +442,14 @@ function* settleKnockouts(state) {
   const losses = state.players.map(player => field(player).filter(unit => remainingHp(state, unit) <= 0));
   for (const player of state.players) {
     for (const unit of losses[player.index]) {
+      if(unit===player.active&&unit.attackDamageKnockoutTurn===state.turn&&!state.inCheckup&&state.stadium?.id!=='TWM/153'){
+        for(const receiver of benched(player).filter(u=>u.tool==='SVI/174'&&!losses[player.index].includes(u))){
+          const options=unit.energy.flatMap((card,index)=>basicEnergy(card)?[{kind:'card',card,index,zone:'attached'}]:[]);
+          if(!options.length)break;
+          const pick=yield* choose(player,'recoverEnergy',options,{optional:true});
+          if(pick)receiver.energy.push(remove(unit.energy,pick.index));
+        }
+      }
       if (state.turn > 0 && state.current !== player.index && !state.inCheckup) player.lastOpponentTurnKnockout = state.turn;
       state.motion?.push({ kind: 'knockout', player: player.index, unit: unit.id, card: unit.stack.at(-1) });
       const departing=removeFromField(player,unit);
@@ -450,7 +459,7 @@ function* settleKnockouts(state) {
   }
   yield* reconcileBenches(state);
   for (const player of state.players) {
-    const prizes = losses[1 - player.index].reduce((sum, unit) => sum + (state.format === 'standard' ? Math.max(0, (cardOf(unit).prizeValue ?? 1) - Number(state.stadium?.id !== 'TWM/153' && unit.tool === 'JTG/151' && cardOf(unit).species.startsWith("Lillie's ") && unit.attackDamageKnockoutTurn === state.turn && !state.inCheckup)) : 1), 0);
+    const prizes = losses[1 - player.index].reduce((sum, unit) => sum + (state.format === 'standard' ? Math.max(0, (cardOf(unit).prizeValue ?? 1) + Number(unit.extraPrizeTurn===state.turn&&!state.inCheckup) - Number(state.stadium?.id !== 'TWM/153' && unit.tool === 'JTG/151' && cardOf(unit).species.startsWith("Lillie's ") && unit.attackDamageKnockoutTurn === state.turn && !state.inCheckup)) : 1), 0);
     for (let i = 0; i < prizes && player.prizes.length; i++) {
       const choice = yield* choose(player, 'prize', player.prizes.map((_, index) => ({ kind: 'prize', index })));
       player.hand.push(remove(player.prizes, choice.index));
@@ -516,11 +525,12 @@ function legalActions(r) {
       for (const target of benched(p)) actions.push({ kind: 'retreat', target, payment });
     }
   }
-  if (state.turn !== 1 && canAttackOrRetreat(p.active)) {
-    if(p.active.tool==='PAR/177'&&!miniAttackLocked(p.active,99,state.turn)&&!missingEnergy(p.active,'C',state))
+  if ((state.turn !== 1 || p.active.stack.at(-1)==='BRS/45') && canAttackOrRetreat(p.active)) {
+    if(state.turn!==1&&p.active.tool==='PAR/177'&&!miniAttackLocked(p.active,99,state.turn)&&!missingEnergy(p.active,'C',state))
       actions.push({kind:'attack',card:'PAR/177',copyCard:'PAR/177',attackIndex:0,attack:cards['PAR/177'].attacks[0],target:q.active});
     const id = p.active.stack.at(-1);
     for (const [attackIndex, attack] of cards[id].attacks.entries()) {
+      if(state.turn===1&&!(id==='BRS/45'&&attackIndex===0))continue;
       if (!miniAttackLocked(p.active, attackIndex, state.turn) && (id === 'LOR/50' && p.lostZone.length >= 4 || !missingEnergy(p.active, attack.cost, state)) && (id !== 'FST/114' || attackIndex !== 0 || benched(p).some(u=>cardOf(u).fusionStrike&&cardOf(u).attacks.some(at=>at.name!=='Cross Fusion Strike'))) && (id !== 'LOR/70' || p.lostZone.length >= 10) && (id !== 'LOR/131' || attackIndex !== 1 || (p.lostZone.length >= 10 && !p.vstarUsed))) {
         actions.push({ kind: 'attack', card: id, attackIndex, attack, target: q.active });
       }
