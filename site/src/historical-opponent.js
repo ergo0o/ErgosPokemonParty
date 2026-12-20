@@ -52,6 +52,7 @@ export function historicalDecisionScore(state,decision,a){
  if(['mew-dte','mew-fusion-strike'].includes(p.deckId))return mewScore(state,decision,a,p,q);
  if(['lugia-colorless','arceus-armarouge','iron-valiant-entei'].includes(p.deckId))return setupDeckScore(state,decision,a,p,q);
  if(['gholdengo','palkia-ice-rider'].includes(p.deckId))return waterMetalScore(state,decision,a,p,q);
+ if(['klawf-electrode','regigigas'].includes(p.deckId))return regiKlawfScore(state,decision,a,p,q);
  if(p.deckId==='banette')return banetteScore(state,decision,a,p,q);
  if(p.deckId==='gardevoir')return psychicScore(state,decision,a,p,q);
  if(p.deckId==='roaring-moon')return darkScore(state,decision,a,p,q);
@@ -795,5 +796,94 @@ function banetteScore(state,d,a,p,q){
  if(['switch','promote','forcedSwitch'].includes(pr))return power(u)+prio(cid);
  if(pr==='discard')return basicEnergy(id)&&p.discard.filter(basicEnergy).length<2?90:-prio(id);
  if(['searchHand','searchBench','recover','recoverEnergy','recycle'].includes(pr))return k==='pass'?0:prio(id);
+ return null;
+}
+
+const regiSpecies=id=>({'ASR/118':'dragon','EVS/124':'dragon','ASR/130':'gigas','ASR/75':'rock','EVS/60':'eleki','ASR/108':'steel','ASR/37':'ice'}[id]);
+const countConditions=u=>['poison','burn','asleep','paralyzed','confused'].filter(k=>u?.[k]).length;
+function regiKlawfScore(state,d,a,p,q){
+ const {kind:k,card:id,target:u}=a,pr=d.prompt,cid=top(u),f=field(p),regi=p.deckId==='regigigas';
+ const species=new Set(f.map(v=>regiSpecies(top(v)))),bonnet=f.find(v=>top(v)==='PAR/123'),sneasler=f.some(v=>top(v)==='LOR/123');
+ const priority=x=>{
+  if(regiSpecies(x))return species.has(regiSpecies(x))?25:240;
+  if(x==='PAR/105'||x==='PR-SW/294')return f.filter(v=>['PAR/105','PR-SW/294'].includes(top(v))).length<3?210:40;
+  if(x==='PAR/123')return bonnet?40:230;
+  if(x==='LOR/123')return sneasler?10:185;
+  if(x==='CRZ/111')return f.some(v=>['CRZ/111','BRS/121'].includes(top(v)))?25:155;
+  if(x==='BRS/121')return f.some(v=>top(v)==='CRZ/111')?210:40;
+  if(x==='PAR/159')return bonnet&&!bonnet.tool?250:70;
+  if(x==='ASR/151')return 180;
+  if(x==='BRS/151')return 220;
+  if(energy(x))return regi?120:40;
+  if(x==='FST/225')return p.turns===1?220:0;
+  return 45;
+ };
+ const cost=v=>({'PAR/105':'CC','PR-SW/294':'','ASR/130':'CCCCC','ASR/118':'GRC','EVS/124':'GGR','ASR/75':'FFC','EVS/60':'LLC','ASR/108':'MMC','ASR/37':'WWC'}[top(v)]??'CCC');
+ const hp=q.active?remainingHp(state,q.active):0;
+ function val(v,i,atk){
+  if(!v||!q.active||v.asleep||v.paralyzed||miniAttackLocked(v,i,state.turn)||gap(state,v,atk.cost))return -1;
+  let n=atk.damage,bonus=0;const x=top(v),conditions=countConditions(v);
+  if(x==='PAR/105'&&i===0)n+=conditions?160:0;
+  if(x==='PR-SW/294'&&i===0)n=conditions*100;
+  if(x==='ASR/130'&&cardOf(q.active).name.endsWith(' VMAX'))n+=150;
+  if(x==='EVS/124'&&i===1)n=Math.max(0,n-v.damage*2);
+  if(x==='ASR/108'&&i===1)n=Math.max(0,n-retreatCost(q.active,state)*50);
+  if(x==='EVS/60'&&i===1)bonus=benched(q).length*20;
+  if(atk.name==='Regi Gate')bonus=species.size<6&&f.length<6?160:0;
+  const damage=damageAmount(state,v,q.active,n);
+  const poison=q.active.poison?(sneasler?30:10):0;
+  return damage+poison>=hp?1100+(cardOf(q.active).prizeValue??1)*100:damage+bonus;
+ }
+ const power=v=>v?Math.max(0,...cardOf(v).attacks.map((atk,i)=>val(v,i,atk))):0;
+ function potential(v){
+  if(!v)return 0;
+  if(!regi&&['PAR/105','PR-SW/294'].includes(top(v)))return top(v)==='PAR/105'?(gap(state,v,'CC')?50:170):180;
+  if(regi){const es=p.discard.filter(energy);let tmp={...v,energy:[...v.energy]};for(let i=0;i<3;i++){const best=es.map((e,j)=>({j,e,g:gap(state,tmp,cost(v))-gap(state,{...tmp,energy:[...tmp.energy,e]},cost(v))})).sort((a,b)=>b.g-a.g)[0];if(!best||best.g<=0)break;tmp.energy.push(best.e);es.splice(best.j,1);}
+   return gap(state,tmp,cost(v))===0?150:gap(state,v,'C')===0?40:0;}
+  return 0;
+ }
+ const current=power(p.active);
+ if(pr==='starter')return regi?['ASR/75','ASR/108','ASR/37'].includes(id)?350:id==='ASR/118'?320:100:id==='PR-SW/294'?400:id==='PAR/105'?350:priority(id);
+ if(pr==='openingBench')return k==='pass'?60:priority(id);
+ if(pr==='action'){
+  if(k==='end')return 0;
+  if(k==='bench')return priority(id)>100?1400+priority(id):-20;
+  if(k==='evolve')return 1800;
+  if(k==='ability'){
+   if(id==='PAR/123')return ['PAR/105','PR-SW/294'].includes(top(p.active))?1850: q.active&&!q.active.poison?800:-20;
+   if(id==='ASR/130')return f.some(v=>gap(state,v,cost(v))&&potential(v)>0)?1800:-20;
+   if(id==='ASR/118'||id==='BRS/121')return p.deck.length>3?1600:-20;
+   if(id==='PAL/169')return p.hand.length<3&&p.deck.length>6?1300:-20;
+   if(id==='SIT/156')return 1700;
+  }
+  if(k==='tool')return id==='PAR/159'&&cid==='PAR/123'?1950:id==='SIT/156'&&cid==='PR-SW/294'?1750:-20;
+  if(k==='attach'){
+   const gain=gap(state,u,cost(u))-gap(state,{...u,energy:[...u.energy,id]},cost(u));
+   return gain>0?850+gain*100+(u===p.active?180:0):regi&&u===p.active&&gap(state,u,'C')?900:-20;
+  }
+  if(k==='attack')return 100+val(p.active,a.attackIndex,a.attack);
+  if(k==='retreat')return power(u)>current+50||potential(u)>potential(p.active)+100?600+Math.min(700,power(u)+potential(u)):-20;
+  if(k==='stadium')return id==='CRE/148'&&f.some(v=>top(v)==='LOR/123')?-20:600;
+  if(k==='useStadium')return regi&&species.size<6||!regi&&id==='OBF/196'&&bonnet&&!bonnet.tool?1450:id==='PGO/68'&&p.deck.length>7?800:-20;
+  if(k==='play'){
+   if(id==='ASR/151')return ['PAR/105','PR-SW/294'].includes(top(p.active))&&(!p.active.burn||p.active.damage>=40)?1700:-20;
+   if(['FST/225','SVI/181'].includes(id))return f.length<(regi?6:5)?1650:-20;
+   if(id==='SVI/196')return f.length<(regi?6:4)||!regi&&!f.some(v=>top(v)==='BRS/121')?1500:-20;
+   if(id==='PAR/163')return regi&&p.hand.filter(energy).length<3?1500:-20;
+   if(id==='OBF/186')return !regi&&(!bonnet||!bonnet.tool)?1700:1050;
+   if(['PAL/185','SVI/189','SIT/164'].includes(id))return p.deck.length>5&&p.hand.length<5?1400:-20;
+   if(id==='PAL/188')return p.discard.some(x=>regiSpecies(x)&&!species.has(regiSpecies(x)))||p.deck.length<8||!regi&&p.discard.filter(x=>x==='PAR/105'||x==='PR-SW/294').length>=2?1300:-20;
+   if(['SVI/194','BST/125','ASR/154'].includes(id))return benched(p).some(v=>power(v)>current+60||potential(v)>potential(p.active)+100)||p.active.asleep||p.active.paralyzed?1200:-20;
+  }
+ }
+ if(pr==='serenaMode')return a.mode==='draw'?250:current>=100?300:20;
+ if(pr==='accelerate'&&d.context?.ancientWisdom)return potential(u)*5+(u===p.active?160:0)+gap(state,u,cost(u))*5;
+ if(pr==='recoverEnergy'&&d.context?.ancientWisdom){
+  const t=d.context.target;const gain=k==='pass'?0:gap(state,t,cost(t))-gap(state,{...t,energy:[...t.energy,id]},cost(t));return k==='pass'?10:gain>0?100+gain*100:gap(state,t,'C')?80:0;
+ }
+ if(['searchBench','searchHand','recover','recycle'].includes(pr))return k==='pass'?0:priority(id);
+ if(pr==='discard')return regi&&energy(id)?170:-priority(id);
+ if(['switch','promote','forcedSwitch'].includes(pr))return power(u)+potential(u)+priority(cid)*.2;
+ if(pr==='snipe'||pr==='gust')return (cardOf(u).prizeValue??1)*60-remainingHp(state,u);
  return null;
 }

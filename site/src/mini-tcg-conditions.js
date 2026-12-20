@@ -27,11 +27,12 @@ export function canAttackOrRetreat(unit) {
   return !unit.asleep && !unit.paralyzed;
 }
 
-export function checkMiniConditions(activeUnits, turn, currentPlayer, heads, onDamage = () => {}) {
+export function checkMiniConditions(activeUnits, turn, currentPlayer, heads, onDamage = () => {}, poisonDamage = () => 10) {
   const units = Array.isArray(activeUnits) ? activeUnits : [activeUnits];
   for (const unit of units.filter(unit => unit.poison)) {
-    unit.damage += 10;
-    onDamage('poison', 10, unit);
+    const damage=poisonDamage(unit);
+    unit.damage += damage;
+    onDamage('poison', damage, unit);
   }
   for (const unit of units.filter(unit => unit.burn)) {
     unit.damage += 20;

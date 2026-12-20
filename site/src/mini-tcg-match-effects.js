@@ -76,7 +76,20 @@ const candyPairs = r => r.p.hand.flatMap((id, index) => r.cards[id].stage === 2
   ? r.field(r.p).filter(target => r.candy(target, id)).map(target => ({ kind: 'evolve', target, index, card: id }))
   : []);
 
+const conditions=u=>['poison','burn','asleep','paralyzed','confused'].filter(key=>u[key]).length;
+const ancientCapsule=u=>['PAR/159','TEF/140'].includes(u.tool);
+const regiGate=function* (r){yield* searchBench(r,r.basic,1);};
+const regis=['Regirock','Regice','Registeel','Regieleki','Regidrago'];
+const vPokemon=u=>/ V(?:MAX|STAR)?$/.test(u);
 export const trainers = {
+  'Spicy Seasoned Curry':effect(r=>!r.p.active.burn||r.p.active.damage>0,function* (r){r.inflict(r.p.active,'burn');r.p.active.damage=Math.max(0,r.p.active.damage-40);}),
+  Serena:effect(r=>r.p.hand.length>1&&deckHasCards(r)||r.benched(r.q).some(u=>vPokemon(r.cardOf(u).name)),function* (r){
+    const modes=[];if(r.p.hand.length&&deckHasCards(r))modes.push({kind:'confirm',mode:'draw'});
+    const foes=r.benched(r.q).filter(u=>vPokemon(r.cardOf(u).name));if(foes.length)modes.push({kind:'confirm',mode:'gust'});
+    const mode=yield* r.choose(r.p,'serenaMode',modes);
+    if(mode.mode==='gust'){const {target}=yield* r.pickUnits(r.p,'gust',foes);r.switch(r.q,target);}
+    else{yield* take(r,'hand','discard',any,3,id=>r.p.discard.push(id),{optional:true,firstRequired:true});r.draw(r.p,Math.max(0,5-r.p.hand.length));}
+  }),
   'Energy Retrieval': recovery((r,id)=>r.basicEnergy(id),2,'hand'),
   'Letter of Encouragement': effect(r=>r.p.lastOpponentTurnKnockout===r.state.turn-1&&deckHasCards(r),function* (r){yield* searchHand(r,r.basicEnergy,3);}),
   Melony: effect(r=>r.p.discard.includes('SVE/3')&&r.field(r.p).some(u=>/ V(?:MAX|STAR)?$/.test(r.cardOf(u).name)),function* (r){
@@ -495,6 +508,12 @@ export const stadiums = {
 };
 
 export const abilities = {
+  'PAR/123':effect((r,u)=>ancientCapsule(u)&&(!r.p.active.poison||!r.q.active.poison),function* (r){r.inflict(r.p.active,'poison');r.inflict(r.q.active,'poison');}),
+  'ASR/118':effect((r,u)=>u===r.p.active&&r.p.dragonHoardTurn!==r.state.turn&&r.p.hand.length<4&&deckHasCards(r),function* (r){r.p.dragonHoardTurn=r.state.turn;r.draw(r.p,4-r.p.hand.length);}),
+  'ASR/130':effect(r=>regis.every(name=>r.field(r.p).some(u=>r.cardOf(u).species===name))&&r.p.discard.some(r.energy),function* (r){
+    const {target}=yield* r.pickUnits(r.p,'accelerate',r.field(r.p),false,{ancientWisdom:true});
+    for(let i=0;i<3;i++){const pick=yield* r.pickCards(r.p,'recoverEnergy','discard',r.energy,true,{target,ancientWisdom:true});if(!pick)break;r.attach(target,r.remove(r.p.discard,pick.index),'discard');}
+  }),
   'LOR/73':effect((r,u)=>r.field(r.p).length>1&&r.p.discard.some(id=>r.cards[id].kind==='Supporter'),function* (r,u){
     yield* recycle(r,id=>r.cards[id].kind==='Supporter',1,'hand');
     r.discardAttached(u,u.energy.splice(0));if(u.tool){r.p.discard.push(u.tool);u.tool=null;}r.returnUnit(r.p,u,'lostZone');
@@ -777,6 +796,19 @@ function* trinityCharge(r){
 }
 function* dive(r,a,t,n){r.deal(a,t,n);if(r.state.stadium){const pick=yield* r.choose(r.p,'entryAbility',[{kind:'confirm'}],{optional:true});if(pick){const s=r.state.stadium;r.state.players[s.owner].discard.push(s.id);r.state.stadium=null;}}}
 export const attacks = {
+  'PAR/105':[function* (r,a,t,n){r.deal(a,t,n+(conditions(a)?160:0));},function* (r,a,t,n){r.deal(a,t,n);r.inflict(a,'burn');}],
+  'PR-SW/294':[function* (r,a,t){r.deal(a,t,100*conditions(a));},function* (r,a,t,n){r.deal(a,t,n);r.discardAttached(a,a.energy.splice(0));}],
+  'PAR/123':[function* (r,a,t,n){r.deal(a,t,n);r.affect(a,'attackLock',{turn:r.state.turn+2});}],
+  'LOR/123':[function* (r,a,t,n){r.deal(a,t,n);r.inflict(t,'poison');}],
+  'EVS/124':[null,function* (r,a,t,n){r.deal(a,t,Math.max(0,n-2*a.damage));}],
+  'ASR/130':[function* (r,a,t,n){r.deal(a,t,n+(r.cardOf(t).name.endsWith(' VMAX')?150:0));}],
+  'ASR/75':[regiGate,function* (r,a,t,n){r.deal(a,t,n);r.affect(a,'attackLock',{turn:r.state.turn+2});}],
+  'ASR/108':[regiGate,function* (r,a,t,n){r.deal(a,t,Math.max(0,n-50*r.retreatCost(t)));}],
+  'ASR/37':[regiGate,function* (r,a,t,n){r.deal(a,t,n);if(vPokemon(r.cardOf(t).name))r.affect(t,'attackLock');}],
+  'EVS/60':[null,function* (r,a,t,n){
+    r.deal(a,t,n);const discarded=a.energy.filter(id=>r.providesEnergy(a,id,'L'));a.energy=a.energy.filter(id=>!discarded.includes(id));r.discardAttached(a,discarded);
+    let targets=r.benched(r.q);for(let i=0;i<2&&targets.length;i++){const {target}=yield* r.pickUnits(r.p,'snipe',targets);r.deal(a,target,40);targets=targets.filter(u=>u!==target);}
+  }],
   'SVI/87':[function* (r,a,t,n){r.deal(a,t,n);if(r.coin('attack',a))r.affect(r.q,'itemLock');}],
   'SVI/88':[function* (r,a,t,n){r.deal(a,t,n);r.affect(r.q,'itemLock');},function* (r,a,t){
     yield* r.reveal(r.q,r.q.hand,{zone:'hand',label:'opponentHand'});r.deal(a,t,60*r.q.hand.filter(id=>['Item','Tool','Stadium','Supporter'].includes(r.cards[id].kind)).length);

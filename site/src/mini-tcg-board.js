@@ -460,7 +460,7 @@ function actionName(a, prompt) {
       if (['cyclone', 'evolutionDraw', 'entryAbility'].includes(prompt)) return 'Nein, auslassen';
       if (prompt === 'openingBench') return 'Aufstellung bestätigen';
       return 'Auswahl abschliessen';
-    case 'confirm': return 'Ja, einsetzen';
+    case 'confirm': return a.mode==='draw'?'Karten abwerfen und ziehen':a.mode==='gust'?'Gegnerisches Pokémon V einwechseln':'Ja, einsetzen';
     case 'draw': return a.number ? a.number + (a.number === 1 ? ' Karte ziehen' : ' Karten ziehen') : 'Keine Karte ziehen';
     default:
       if (prompt === 'starter') return 'Als aktives Pokémon aufstellen';

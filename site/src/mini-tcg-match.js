@@ -59,7 +59,7 @@ export function missingEnergy(unit, cost, state, toolAttack=false) {
   return missing + Math.max(0, count([...cost], x => x === 'C') - symbols.length);
 }
 
-export const maxHp = (state, unit) => cardOf(unit).hp + (unit.tool==='TEF/140'&&cardOf(unit).ancient&&state.stadium?.id!=='TWM/153'?60:0) - (state.stadium?.id === 'SSP/177' && cardOf(unit).stage === 2 ? 30 : 0);
+export const maxHp = (state, unit) => cardOf(unit).hp + (['TEF/140','PAR/159'].includes(unit.tool)&&cardOf(unit).ancient&&state.stadium?.id!=='TWM/153'?60:0) - (state.stadium?.id === 'SSP/177' && cardOf(unit).stage === 2 ? 30 : 0);
 export const remainingHp = (state, unit) => maxHp(state, unit) - unit.damage;
 export const active = (state, unit) => state.players[unit.owner].active === unit;
 
@@ -289,7 +289,7 @@ function rulesFor(state) {
   const p = state.players[state.current];
   const q = state.players[1 - state.current];
   const r = {
-    state, p, q, cards, blocked:target=>blocksAttackEffect(state,target,p.index), field, benched, pokemon, basic, energy, basicEnergy, fullName, cardOf, remainingHp:u=>remainingHp(state,u),clearConditions:clearMiniConditions, source: null,
+    state, p, q, cards, blocked:target=>blocksAttackEffect(state,target,p.index), field, benched, pokemon, basic, energy, basicEnergy, fullName, cardOf, remainingHp:u=>remainingHp(state,u),clearConditions:clearMiniConditions, source: null, retreatCost:u=>retreatCost(u,state),
     space: player => openBenchSlots(player).length, shuffle: items => shuffle(state, items),
     shuffleHand: player => shuffleHandIntoDeck(state, player),
     discardHand(player) {
@@ -360,7 +360,7 @@ function rulesFor(state) {
     },
     inflict(target, condition) {
       if (!active(state, target)) return;
-      if(target.tool==='TEF/140'&&cardOf(target).ancient&&state.stadium?.id!=='TWM/153')return;
+      if(['TEF/140','PAR/159'].includes(target.tool)&&cardOf(target).ancient&&state.stadium?.id!=='TWM/153')return;
       if (blocksAttackEffect(state, target, p.index)) return;
       applyMiniCondition(target, condition, state.turn);
       state.motion?.push({ kind: 'condition', condition, unit: target.id, name: cardOf(target).name });
@@ -606,7 +606,7 @@ function* apply(r, action) {
         r.shuffle(p.deck);
       }
       break;
-    case 'tool': target.tool = remove(p.hand, index);if(target.tool==='TEF/140'&&cardOf(target).ancient&&state.stadium?.id!=='TWM/153')clearMiniConditions(target);break;
+    case 'tool': target.tool = remove(p.hand, index);if(['TEF/140','PAR/159'].includes(target.tool)&&cardOf(target).ancient&&state.stadium?.id!=='TWM/153')clearMiniConditions(target);break;
     case 'stadium': {
       const previous = state.stadium;
       if (previous) state.players[previous.owner].discard.push(previous.id);
@@ -812,7 +812,8 @@ function* playMatch(state, openingHands, prepared = false) {
     for(const player of state.players)for(const u of field(player))if(u.tool==='SIT/155'&&state.stadium?.id!=='TWM/153'&&u.damage>0&&remainingHp(state,u)>0&&remainingHp(state,u)<=30){u.damage=Math.max(0,u.damage-120);player.discard.push(u.tool);u.tool=null;}
     state.inCheckup = true;
     checkMiniConditions(state.players.map(player => player.active).filter(Boolean), state.turn, state.current, r.coin,
-      (condition, damage, unit) => state.motion?.push({ kind: 'conditionDamage', condition, damage, unit: unit.id, name: cardOf(unit).name }));
+      (condition, damage, unit) => state.motion?.push({ kind: 'conditionDamage', condition, damage, unit: unit.id, name: cardOf(unit).name }),
+      unit=>10+20*Number(field(state.players[1-unit.owner]).some(u=>u.stack.at(-1)==='LOR/123'&&!historicalAbilityDisabled(state,u))));
     yield* settleKnockouts(state);
     state.inCheckup = false;
     markProgress();

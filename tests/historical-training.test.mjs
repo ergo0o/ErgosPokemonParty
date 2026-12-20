@@ -18,7 +18,7 @@ test('historical training uses exact 60-card lists and cannot enter online or mo
  assert.deepEqual(d.cards,Object.fromEntries(list.cards.map(c=>[c.cardId,c.count])));
  assert.throws(()=>createMiniTcgMatch(decks,{format:'standard'}));
  assert.throws(()=>createMiniTcgMatch(decks,{format:'standard',historical:true,online:true}));
- assert.throws(()=>createMiniTcgMatch(['giratina-lost-zone','regigigas'],{format:'standard',historical:true}));
+ assert.throws(()=>createMiniTcgMatch(['giratina-lost-zone','pidgeot-control'],{format:'standard',historical:true}));
  assert.ok(HISTORICAL_TRAINING_DECKS.some(x=>x.id==='mew-dte'));
  assert.equal(acceptsFormat('tcg','standard','BST-PAF'),false);
 });
