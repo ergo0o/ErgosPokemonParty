@@ -123,7 +123,13 @@ export function animateMiniPublicReveal(root, decision, choice, back, signal) {
 export function animateMiniRecon(root, decision, choice, back, signal) {
   if (decision.prompt !== 'recon' || reduceMotion()) return null;
   const { deck, hand } = deckAndHand(root, decision.player);
-  if (decision.player !== 0) return fly(deck, hand, back, { width: 36, duration: 325 }, signal);
+  if (decision.player !== 0) return (async()=>{
+    const line=root.querySelector('.miniFieldLine');if(!line)return;
+    const [x,y]=center(line),count=decision.options.length;
+    const points=Array.from({length:count},(_,i)=>[x+(i-(count-1)/2)*45,y]);
+    await Promise.all(points.map((point,i)=>fly(deck,point,back,{width:42,delay:i*70,duration:300},signal)));
+    await Promise.all(points.map((point,i)=>fly(point,decision.options[i].index===choice.index?hand:deck,back,{width:42,delay:i*60,duration:350},signal)));
+  })();
   const other = decision.options.find(card => card.index !== choice.index);
   const from = root.querySelector('[data-recon-index="' + choice.index + '"]');
   const remaining = other && root.querySelector('[data-recon-index="' + other.index + '"]');
@@ -238,7 +244,7 @@ export async function animateMiniCoin(root, event, signal) {
 export function animateMiniTransfers(root, events, back, signal, played) {
   const reduced = reduceMotion();
   const moves = events.filter(event => event.kind === 'coin' || ['condition', 'conditionDamage', 'attackLock'].includes(event.kind) ||
-    (!reduced && (['prize', 'attach', 'switch', 'discardHand', 'discardAttached', 'knockout', 'returnUnit'].includes(event.kind) || (['draw', 'shuffleHand'].includes(event.kind) && event.count))));
+    (!reduced && (['prize', 'attach', 'switch', 'discardHand', 'discardAttached', 'knockout', 'returnUnit','lostPeek','lostRoute'].includes(event.kind) || (['draw', 'shuffleHand'].includes(event.kind) && event.count))));
   if (!moves.length) return null;
 
   return (async () => {
@@ -247,7 +253,18 @@ export function animateMiniTransfers(root, events, back, signal, played) {
       const owner = event.player;
       const { deck, hand } = deckAndHand(root, owner);
       const note = root.querySelector('.miniNote');
-      if (event.kind === 'coin') {
+      if(event.kind==='lostPeek'){
+        if(owner===0)continue; // the player's peek dialog already animates its draw
+        const line=root.querySelector('.miniFieldLine');if(!line)continue;
+        const [x,y]=center(line);
+        await Promise.all(Array.from({length:event.count},(_,i)=>fly(deck,[x+(i-(event.count-1)/2)*45,y],back,{width:43,delay:i*60,duration:320},signal)));
+      } else if(event.kind==='lostRoute'){
+        const line=root.querySelector('.miniFieldLine');if(!line)continue;
+        const [x,y]=center(line),zone=root.querySelector('[data-lost-zone="'+owner+'"]');
+        const destination=event.destination==='lostZone'?zone:hand;
+        await Promise.all(event.cards.map((id,i)=>fly([x+(i-(event.cards.length-1)/2)*50,y],destination,owner?back:cards[id].image,{width:owner?43:55,delay:i*80,duration:420},signal)));
+        if(event.destination==='lostZone'&&zone)await move(zone,[{filter:'brightness(1)'},{filter:'brightness(1.7)'},{filter:'brightness(1)'}],{duration:450},signal);
+      } else if (event.kind === 'coin') {
         await animateMiniCoin(root, event, signal);
       } else if (event.kind === 'attackLock') {
         const card = root.querySelector('[data-unit="' + event.unit + '"] .miniSlotCard');

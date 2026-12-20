@@ -12,7 +12,7 @@ import { queueMiniOpponent } from './mini-tcg-opponent-motion.js?v=historical-tr
 import { miniCardActionAreas, miniStadiumEffectArea } from './mini-tcg-card-areas.js?v=historical-training4';
 import { miniSpecialConditions } from './mini-tcg-conditions.js';
 import { miniAttackLocked, miniTurnEffectAmount, miniTurnEffects } from './mini-tcg-turn-effects.js';
-import { animateMiniAction, animateMiniCoin, animateMiniPeek, animateMiniPublicReveal, animateMiniRecon, animateMiniSelection, animateMiniTransfers } from './mini-tcg-table-motion.js?v=historical-training2';
+import { animateMiniAction, animateMiniCoin, animateMiniPeek, animateMiniPublicReveal, animateMiniRecon, animateMiniSelection, animateMiniTransfers } from './mini-tcg-table-motion.js?v=historical-zone1';
 
 const starterPreviews = ['BRS/26', 'BRS/94', 'BRS/8', 'BRS/79', 'DLR/3', 'DLR/75', 'MEG/75', 'MEG/56'];
 const deckLabel = deck => deck.name + (deck.type ? ' (' + deck.type + ')' : '');
@@ -1127,6 +1127,13 @@ function prizeArea(player, decision) {
     player.prizes.length + ' Preiskarten</small></section>';
 }
 
+
+function lostZoneArea(player) {
+  const count=player.lostZone?.length??0;
+  const stack=player.lostZone?.slice(-3).map(id=>player.index?back():image(id,'',true)).join('')||'';
+  return '<button type="button" class="miniLostZone miniLostZonePortal" data-lost-zone="'+player.index+'" aria-label="'+h(seatLabel(player.index))+' · Lost Zone ('+count+')"><span class="miniLostZoneAura" aria-hidden="true"></span><span class="miniLostZoneStack" aria-hidden="true">'+stack+'</span><span class="miniLostZoneCount">'+count+'</span><small>Lost Zone</small></button>';
+}
+
 function piles(player) {
   const label = h(seatLabel(player.index));
   const side = player.index ? 'miniOpponent' : 'miniYour';
@@ -1137,7 +1144,7 @@ function piles(player) {
     '" aria-label="' + label + ' · Ablagestapel (' + player.discard.length + ')"><span class="miniPileFace">' +
     (top ? image(top, '', true) : '<span class="miniEmptyPile"></span>') + '<b>' + player.discard.length +
     '</b></span><small>Ablagestapel</small></button>';
-  return deck + discard + ((player.lostZone?.length || 0) ? '<button type="button" class="miniLostZone" data-lost-zone="'+player.index+'">Lost Zone ('+player.lostZone.length+')</button>' : '');
+  return deck + discard + (!match?.state.historical&&player.lostZone?.length?'<button type="button" class="miniLostZone" data-lost-zone="'+player.index+'">Lost Zone ('+player.lostZone.length+')</button>':'');
 }
 
 // Crop the centre of the illustration from the existing card scan.
@@ -1380,7 +1387,7 @@ function bind(decision) {
   const tiebreak = root.querySelector('[data-mini-tiebreak]');
   if (tiebreak) tiebreak.onclick = () => start(gameSettings.decks, { ...gameSettings, tiebreaker: true });
   bindChoices(root);
-  root.querySelectorAll('[data-lost-zone]').forEach(b=>b.onclick=()=>{const player=match.state.players[Number(b.dataset.lostZone)];info('<h2>Lost Zone</h2><div class="gallery">'+player.lostZone.map(id=>image(id)).join('')+'</div>');});
+  root.querySelectorAll('[data-lost-zone]').forEach(b=>b.onclick=()=>{const player=match.state.players[Number(b.dataset.lostZone)];info('<h2>Lost Zone · '+h(seatLabel(player.index))+'</h2>'+(player.lostZone.length?'<div class="gallery">'+player.lostZone.map(id=>image(id)).join('')+'</div>':'<p>Die Lost Zone ist leer.</p>'));});
   root.querySelectorAll('[data-discard]').forEach(b => b.onclick = () => {
     const player = match.state.players[Number(b.dataset.discard)];
     info('<h2>Ablagestapel</h2>' + (player.discard.length ?
@@ -1521,7 +1528,7 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
     '<span class="miniNote">' + h(note) + '</span></p><div class="miniMessageActions">' +
     basicButtons.map(([a, i]) => button(i, actionName(a, decision.prompt), 'primary')).join('') +
     (pendingRetreat || pendingTarget ? '<button type="button" data-mini-target-cancel>Abbrechen</button>' : '') + finish + '</div></div>' +
-    practiceHint(decision) + '<div class="miniField miniFieldZones' + (state.format === 'standard' ? ' standardTcgField' : '') + '">' +
+    practiceHint(decision) + '<div class="miniField miniFieldZones' + (state.format === 'standard' ? ' standardTcgField' : '') + (state.historical?' historicalTcgField':'') + '">' +
     (state.format === 'standard' ? '<div class="miniFullMat" aria-hidden="true">' + stadiumTexture(state.stadium?.id, true) + '</div>' :
     '<div class="miniZone miniZoneOpponent" aria-hidden="true"></div><div class="miniZone miniZoneShared" aria-hidden="true">' +
     stadiumTexture(state.stadium?.id) +
@@ -1529,9 +1536,9 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
     '<div class="miniOpponentHand" aria-label="Gegnerische Hand"><span class="miniFoeHandCards" aria-hidden="true">' + opponentCards +
     '</span><b class="miniHandCount" aria-label="' + foe.hand.length + ' gegnerische Handkarten">' + foe.hand.length + '</b></div>' +
     benchRow(foe, decision) + '<div class="miniOpponentActive" aria-label="Gegnerisches aktives Pokémon">' +
-    slot(foe, -1, decision) + '</div><div class="miniFieldLine"></div>' + stadiumArea(state, decision) +
+    slot(foe, -1, decision) + (state.historical?lostZoneArea(foe):'') + '</div><div class="miniFieldLine"></div>' + stadiumArea(state, decision) +
     '<div class="miniTrainerSpot" aria-hidden="true"></div><div class="miniTrainerField" aria-hidden="true"></div>' +
-    '<div class="miniYourActive" aria-label="Dein aktives Pokémon">' + slot(own, -1, decision) + '</div>' +
+    '<div class="miniYourActive" aria-label="Dein aktives Pokémon">' + slot(own, -1, decision) + (state.historical?lostZoneArea(own):'') + '</div>' +
     benchRow(own, decision) + piles(foe) + piles(own) +
     '<section class="miniHand" aria-label="Deine Hand"><b class="miniHandCount" aria-label="' + own.hand.length +
     ' eigene Handkarten">' + own.hand.length + '</b><div class="miniOwnHandCards"><div>' + ((online?.snapshot.spectator ? own.hand.map(() => '<span class="miniHandCard">' + back() + '</span>').join('') : hand(own, decision)) ||

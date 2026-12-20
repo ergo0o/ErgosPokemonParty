@@ -34,11 +34,11 @@ test('Giratina training AI completes 40 full seeded games with conserved cards a
  }
  assert.ok(tally.knockout>=10);
 });
-function prepared({active='LOR/130',hand=[],bench=['LOR/79'],energy=[],lost=0,stadium=null,discard=[]}={}){
+function prepared({active='LOR/130',hand=[],bench=['LOR/79'],energy=[],lost=0,stadium=null,discard=[],captureMotion=false}={}){
  const scenario={turn:4,stadium:stadium?{id:stadium,owner:1}:null,players:[
  {active:{stack:[active],energy},bench:bench.map(c=>({stack:[c]})),hand,discard,deck:['SVE/1','SVE/5','SVE/3','LOR/79','LOR/131','SVI/194','PAL/172','LOR/155'],prizes:Array(6).fill('SVE/1'),lostZone:Array(lost).fill('SVE/3')},
  {active:{stack:['LOR/130']},bench:[{stack:['LOR/79']}],hand:[],deck:Array(8).fill('SVE/5'),prizes:Array(6).fill('SVE/5')}]};
- return createMiniTcgMatch(['dragapult-hammers','dragapult-hammers'],{format:'standard',tutorialScenario:scenario,random:seeded(2)});
+ return createMiniTcgMatch(['dragapult-hammers','dragapult-hammers'],{format:'standard',tutorialScenario:scenario,random:seeded(2),captureMotion});
 }
 function select(m,predicate){const n=m.decision.options.findIndex(predicate);assert.ok(n>=0,m.decision.prompt+' missing expected choice');m.dispatch(n);}
 function drain(m,until='action'){for(let i=0;m.decision&&m.decision.prompt!==until&&i<50;i++)m.dispatch(0);}
@@ -288,4 +288,17 @@ test('Psychic Embrace repeats but never knocks out its own target and adds 20 da
  for(let i=0;i<3;i++){select(m,a=>a.kind==='ability'&&a.card==='SVI/86');select(m,a=>a.target===b);drain(m);}
  assert.equal(b.damage,60);assert.equal(b.energy.length,3);
  select(m,a=>a.kind==='ability'&&a.card==='SVI/86');assert.ok(p.active.energy.includes('SVE/5'));assert.equal(b.damage,60);
+});
+test('Flower Selecting and Colress emit exact animated deck-to-hand and Lost Zone routes',()=>{
+ const m=prepared({active:'LOR/79',hand:['LOR/155'],captureMotion:true});m.takeMotion();
+ select(m,a=>a.kind==='ability'&&a.card==='LOR/79');const first=m.takeMotion();
+ assert.deepEqual(first.filter(e=>e.kind==='lostPeek').map(e=>e.count),[2]);
+ const chosen=m.decision.options[0].card;m.dispatch(0);
+ const routes=m.takeMotion().filter(e=>e.kind==='lostRoute');assert.deepEqual(routes.map(e=>e.destination),['hand','lostZone']);
+ assert.deepEqual(routes[0].cards,[chosen]);assert.equal(routes[1].cards.length,1);
+ select(m,a=>a.kind==='play'&&a.card==='LOR/155');const events=m.takeMotion();
+ assert.deepEqual(events.filter(e=>e.kind==='lostPeek').map(e=>e.count),[5]);
+ for(let i=0;i<3;i++){assert.equal(m.decision.prompt,'searchHand');m.dispatch(0);events.push(...m.takeMotion());}
+ assert.equal(events.filter(e=>e.kind==='lostRoute'&&e.destination==='hand').flatMap(e=>e.cards).length,3);
+ assert.equal(events.filter(e=>e.kind==='lostRoute'&&e.destination==='lostZone').flatMap(e=>e.cards).length,2);
 });

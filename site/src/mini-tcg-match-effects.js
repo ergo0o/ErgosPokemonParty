@@ -206,11 +206,12 @@ export const trainers = {
   }),
   "Colress's Experiment": effect(deckHasCards,function* (r){
     const shown=r.takeDeckCards(r.p,5);
+    r.state.motion?.push({kind:'lostPeek',player:r.p.index,count:shown.length});
     for(let i=0,n=Math.min(3,shown.length);i<n;i++){
       const pick=yield* r.pickLookedAtCards(r.p,'searchHand',shown,any);
-      r.p.hand.push(shown.splice(pick.index,1)[0]);
+      const id=shown.splice(pick.index,1)[0];r.p.hand.push(id);r.state.motion?.push({kind:'lostRoute',player:r.p.index,destination:'hand',cards:[id]});
     }
-    r.p.lostZone.push(...shown);
+    r.p.lostZone.push(...shown);r.state.motion?.push({kind:'lostRoute',player:r.p.index,destination:'lostZone',cards:shown.slice()});
   }),
   "Mirage Gate": effect(r=>r.p.lostZone.length>=7&&r.p.deck.some(r.basicEnergy),function* (r){
     const types=new Set();
@@ -526,8 +527,10 @@ export const abilities = {
   }),
   'LOR/79': effect((r,u)=>r.p.active===u&&r.p.deck.length>0,function* (r){
     const shown=r.takeDeckCards(r.p,2);
+    r.state.motion?.push({kind:'lostPeek',player:r.p.index,count:shown.length});
     const pick=yield* r.pickLookedAtCards(r.p,'searchHand',shown,any);
-    r.p.hand.push(shown.splice(pick.index,1)[0]);r.p.lostZone.push(...shown);
+    const id=shown.splice(pick.index,1)[0];r.p.hand.push(id);r.p.lostZone.push(...shown);
+    r.state.motion?.push({kind:'lostRoute',player:r.p.index,destination:'hand',cards:[id]},{kind:'lostRoute',player:r.p.index,destination:'lostZone',cards:shown.slice()});
   }),
   'TEF/114': effect(deckHasCards, function* (r) {
     const top = r.takeDeckCards(r.p, 4);
@@ -774,8 +777,9 @@ export const attacks = {
 
   'LOR/130':[function* (r){
     const shown=r.takeDeckCards(r.p,4);
-    for(let i=0,n=Math.min(2,shown.length);i<n;i++){const pick=yield* r.pickLookedAtCards(r.p,'searchHand',shown,any);r.p.hand.push(shown.splice(pick.index,1)[0]);}
-    r.p.lostZone.push(...shown);
+    r.state.motion?.push({kind:'lostPeek',player:r.p.index,count:shown.length});
+    for(let i=0,n=Math.min(2,shown.length);i<n;i++){const pick=yield* r.pickLookedAtCards(r.p,'searchHand',shown,any);const id=shown.splice(pick.index,1)[0];r.p.hand.push(id);r.state.motion?.push({kind:'lostRoute',player:r.p.index,destination:'hand',cards:[id]});}
+    r.p.lostZone.push(...shown);r.state.motion?.push({kind:'lostRoute',player:r.p.index,destination:'lostZone',cards:shown.slice()});
   },function* (r,a,t,n){r.deal(a,t,n,{ignoreTargetEffects:true});}],
   'ASR/46':[function* (r,a){
     for(let i=0;i<2&&a.energy.length;i++){

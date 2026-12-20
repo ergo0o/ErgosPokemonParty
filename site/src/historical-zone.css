@@ -1,0 +1,17 @@
+/* Historical playmat only: a portal attached to each active slot, not a new grid column. */
+.historicalTcgField .miniOpponentActive,.historicalTcgField .miniYourActive{position:relative;}
+.historicalTcgField .miniLostZonePortal{
+ position:absolute;left:calc(50% + var(--mini-card)*.62);top:0;width:clamp(42px,calc(var(--mini-card)*.92),105px);height:calc(var(--mini-card)*1.24);
+ max-width:29%;padding:3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+ overflow:hidden;isolation:isolate;border:1px solid #ad83ff;border-radius:12px;background:#271a44;color:#f1ffdb;cursor:pointer;box-shadow:0 0 13px #a66bfa66;
+}
+.miniLostZoneAura{position:absolute;inset:-35%;z-index:-1;background:conic-gradient(from 0deg,#6826aa,#a36aff,#3cb983,#7eff7a,#471c82,#6826aa);opacity:.48;animation:miniLostPortal 9s linear infinite;}
+.miniLostZoneStack{height:52%;width:55%;position:relative;display:block;border-radius:4px;background:#14182588;border:1px dashed #c1ffb18c;}
+.miniLostZoneStack img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform:rotate(-8deg);filter:drop-shadow(0 1px 3px #111);}
+.miniLostZoneStack img:nth-child(2){transform:rotate(7deg) translateX(8%);}
+.miniLostZoneStack img:last-child{transform:rotate(0);}
+.miniLostZoneCount{font-weight:800;line-height:1;font-size:clamp(.83rem,2vw,1.23rem);text-shadow:0 1px 3px #13271e;}
+.historicalTcgField .miniLostZonePortal small{font-size:clamp(.48rem,1vw,.72rem);color:#f1ffdb;line-height:1.05;text-shadow:0 1px 3px #141022;}
+.miniLostZonePortal:hover,.miniLostZonePortal:focus-visible{outline:2px solid #94ffaf;outline-offset:2px;}
+@keyframes miniLostPortal{to{transform:rotate(360deg);}}
+@media(prefers-reduced-motion:reduce){.miniLostZoneAura{animation:none;}}

@@ -181,6 +181,13 @@ if(!process.env.PARTY_MODE||process.env.PARTY_MODE==='catch')test('historical lo
    assert.deepEqual(errors,[]);
  }
  await page.locator('.miniNotice').filter({hasText:'Du bist am Zug.'}).waitFor({timeout:30000});
+ const portals=page.locator('.miniLostZonePortal');
+ assert.equal(await portals.count(),2);
+ const activeBox=await page.locator('.miniYourActive .miniSlotCard').boundingBox(),portalBox=await page.locator('[data-lost-zone="0"]').boundingBox();
+ assert.ok(portalBox.x>=activeBox.x+activeBox.width-2,'Lost Zone must be right of active Pokémon');
+ await page.locator('[data-lost-zone="0"]').click();
+ await page.locator('#modal').getByText('Die Lost Zone ist leer.').waitFor();
+ await page.locator('#close').click();
  await page.getByRole('button',{name:'Zug beenden',exact:true}).click();
  await page.locator('.miniNotice').filter({hasText:'Der Computer ist am Zug.'}).waitFor({timeout:20000});
  // Wait until the computer's visible actions are complete (or the game ends).
