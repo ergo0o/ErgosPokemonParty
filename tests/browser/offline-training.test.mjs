@@ -12,13 +12,14 @@ const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=
 test('mobile offline PWA caches the independent shell and card pack, reloads and starts a historical match without network',{timeout:210000},async t=>{
  const png=await readFile(resolve(site,'offline/icon-192.png'));
  const served=[],cdnRequests=[],relayRequests=[];
+ const webp=Buffer.from('UklGRqwBAABXRUJQVlA4IKABAABQCgCdASogACAAPlEkj0WjoiEUBAA4BQSyAFiPmhzHQXIDBAP0A9kn9AMsA/W70qvYrb4HdJxnamVeWbmpf578ue5mjpBjKGzg4mB01PHOnOtdrV38AjhgzyoAAP7/VmL6KMdmul+BLalOw/91ITx4KRl/d+t6DISq7L+TRkdNb/6V/b8dBxXsSsYmywQGH7Ped/49/DiUTH55AFHSzR6/ieZUdZ7wX/O5RIR/160fbVatu/7fUR7vYexRfKOeZQyvMGrqBjCDVcxxE/vu93Bf+jjT+Vplj3+BSN8ADF/6Ewl9VSV/52u/h1YWTu+y+2AOw69KfiVQNg3zfnMYliwan7HH/xgPmXT8258FtkThf3+uPZXPJO9d9HNmnKdOsGPAzwqXK617xBLtsQEZqzowd5/TUrntKZukX2ozV3QXY9CYWUs//4PmKqV+3vve1IxHfjx/1fVFRfN/GWSE7vJKycW2RzW7KbQ3U3vBMuiVM1mtVlCyEpaBmD3Jpi3glLRXIC1+zd2FlX2PeRsnaZ0o7a+BmPP4wtFqQKkY+qAAAA==','base64');
  // Playwright routing does not reliably intercept requests originating inside
  // service workers on the pinned Chromium. Use a real local HTTP image origin
  // instead; only the CDN origin and worker's allowlist are substituted.
  const cdn=createServer((req,res)=>{
   cdnRequests.push(req.url);
   if(!req.url.startsWith('/tpci/')){res.writeHead(404);return res.end();}
-  res.writeHead(200,{'Access-Control-Allow-Origin':'*','Content-Type':'image/png','Cache-Control':'no-store'});res.end(png);
+  res.writeHead(200,{'Access-Control-Allow-Origin':'*','Content-Type':req.url.endsWith('.webp')?'image/webp':'image/png','Cache-Control':'no-store'});res.end(req.url.endsWith('.webp')?webp:png);
  });
  await new Promise(r=>cdn.listen(0,'127.0.0.1',r));
  t.after(()=>{cdn.closeAllConnections();cdn.close();});
@@ -68,11 +69,11 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  await page.locator('#downloadAll').click();
  try{await page.locator('#packState').filter({hasText:'Offline-Paket gespeichert. Du kannst die App jetzt ohne Internet öffnen.'}).waitFor({timeout:45000});}
  catch(err){throw new Error('Offline pack status: '+await page.locator('#packState').innerText()+'; CDN requests: '+cdnRequests.length,{cause:err});}
- const saved=await page.evaluate(async()=>{const media=await caches.open('ergo-offline-media-v2');return (await media.keys()).length;});
+ const saved=await page.evaluate(async()=>{const media=await caches.open('ergo-offline-media-v3');return (await media.keys()).length;});
  assert.equal(saved,349);
  assert.equal(new Set(relayRequests).size,349);
  assert.match(await page.locator('#allPackState').innerText(),/349 \/ 349/);
- assert.equal(await page.evaluate(async()=>{const c=await caches.open('ergo-offline-media-v2');const keys=await c.keys();let n=0;for(const k of keys){const r=await c.match(k);if(r.type!=='opaque'&&(await r.blob()).size>0)n++;}return n;}),349);
+ assert.equal(await page.evaluate(async()=>{const c=await caches.open('ergo-offline-media-v3');const keys=await c.keys();let n=0;for(const k of keys){const r=await c.match(k);if(r.type!=='opaque'&&(await r.blob()).size>0)n++;}return n;}),349);
  assert.ok(!served.some(path=>path.startsWith('/api/')));
  assert.ok(cdnRequests.length>=349,'must exercise real service-worker image downloads');
  // Repeat the download: already stored images must not cause another relay call.
@@ -111,7 +112,7 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  // The worker can have a separate network stack from the emulated page;
  // shut down the actual image server to reproduce a genuinely unavailable CDN.
  cdn.closeAllConnections();await new Promise(resolve=>cdn.close(resolve));
- await page.evaluate(async()=>{const cache=await caches.open('ergo-offline-media-v2');for(const key of await cache.keys())await cache.delete(key);});
+ await page.evaluate(async()=>{const cache=await caches.open('ergo-offline-media-v3');for(const key of await cache.keys())await cache.delete(key);});
  await page.reload({waitUntil:'domcontentloaded'});
  await page.locator('#packState').filter({hasText:'Offline-Spiel mit Textkarten möglich.'}).waitFor();
  await page.locator('[name=own]').selectOption('giratina-lost-zone');

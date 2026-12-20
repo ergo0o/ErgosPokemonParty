@@ -38,7 +38,7 @@ window.addEventListener('error',event=>showTextCard(event.target),true);
 async function checkOfflineImages(){
  if(navigator.onLine)return;
  try{
-  const cache=await caches.open('ergo-offline-media-v2');
+  const cache=await caches.open('ergo-offline-media-v3');
   for(const img of document.querySelectorAll('img[src]')){
    const url=img.src;
    if(cardsByImage.has(url)&&!await cache.match(url,{ignoreVary:true})&&img.src===url)showTextCard(img);
@@ -80,7 +80,7 @@ function request(type,urls,onprogress=()=>{}){
 }
 // Decode the exact cached bytes, never a network or memory-cache substitute.
 async function validateMedia(urls,progress){
- const cache=await caches.open('ergo-offline-media-v2');let failed=0,done=0;
+ const cache=await caches.open('ergo-offline-media-v3');let failed=0,done=0;
  for(let i=0;i<urls.length;i+=8){
   await Promise.all(urls.slice(i,i+8).map(async url=>{
    const cached=await cache.match(url,{ignoreVary:true});

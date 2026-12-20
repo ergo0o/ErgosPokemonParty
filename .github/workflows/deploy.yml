@@ -26,6 +26,8 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
+      - name: Install WebP encoder
+        run: sudo apt-get update -qq && sudo apt-get install -y webp
       - name: Download and verify original Limitless card images
         run: node scripts/download-offline-cards.mjs
       - name: Version offline app cache
@@ -44,3 +46,5 @@ jobs:
         run: |
           curl --fail --silent --show-error --max-time 25 'https://ergos-pokemon-party-private.pages.dev/offline/card-images/tpci/FST/FST_113_R_EN_LG.png' -o /tmp/offline-card-test.png
           node -e "const b=require('node:fs').readFileSync('/tmp/offline-card-test.png');if(b.readUInt32BE(0)!==0x89504e47)throw Error('Expected PNG');console.log('Live Limitless PNG received:',b.length,'bytes')"
+          curl --fail --silent --show-error --max-time 25 'https://ergos-pokemon-party-private.pages.dev/offline/card-images/tpci/FST/FST_113_R_EN_LG.webp' -o /tmp/offline-card-test.webp
+          node -e "const b=require('node:fs').readFileSync('/tmp/offline-card-test.webp');if(b.toString('ascii',8,12)!=='WEBP'||b.length>120000)throw Error('Expected compact WebP');console.log('Live compact artwork received:',b.length,'bytes')"

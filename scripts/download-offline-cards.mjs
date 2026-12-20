@@ -7,7 +7,7 @@ import {dirname,resolve} from 'node:path';
 import {offlineImageURLs} from '../site/src/offline-card-images.js';
 import {imageSourceCandidates,validCardPNG,MAX_IMAGE_BYTES} from '../lib/offline-card-image.js';
 const exec=promisify(execFile),target=new URL('../site/offline/card-images/',import.meta.url);
-const urls=offlineImageURLs(),failed=[];let next=0,done=0,bytes=0;
+const urls=offlineImageURLs(),failed=[];let next=0,done=0,bytes=0,compactBytes=0;
 async function download(href){
  const path=new URL(href).pathname,filename=resolve(target.pathname,'.'+path),tmp=filename+'.partial';
  await mkdir(dirname(filename),{recursive:true});
@@ -17,7 +17,16 @@ async function download(href){
    if(stdout==='404')continue;
    if(stdout!=='200')throw Error('HTTP '+stdout);
    const image=await readFile(tmp);if(!validCardPNG(image))throw Error('Invalid PNG data');
-   await rename(tmp,filename);bytes+=image.length;return;
+   await rename(tmp,filename);bytes+=image.length;
+   const webp=filename.replace(/\.png$/,'.webp');
+   // Preserve artwork and text; only resize/re-encode for local mobile storage.
+   await exec('cwebp',['-quiet','-q','85','-m','4','-resize','640','0',filename,'-o',webp]);
+   let compact=await readFile(webp);
+   if(compact.length>115000){
+    await exec('cwebp',['-quiet','-size','100000','-pass','6','-m','4','-resize','640','0',filename,'-o',webp]);compact=await readFile(webp);
+   }
+   if(compact.toString('ascii',0,4)!=='RIFF'||compact.toString('ascii',8,12)!=='WEBP'||compact.length>120000)throw Error('Invalid or too large offline WebP');
+   compactBytes+=compact.length;return;
   }
   throw Error('Image not found');
  }finally{await rm(tmp,{force:true});}
@@ -30,4 +39,5 @@ async function worker(){
 }
 await Promise.all(Array.from({length:4},worker));
 if(failed.length)throw Error(failed.length+' / '+urls.length+' images unavailable; refusing incomplete offline build.');
-console.log('Complete Limitless offline pack: '+done+' images, '+bytes+' bytes');
+if(compactBytes>40*1024*1024)throw Error('Compact artwork package exceeds 40 MiB');
+console.log('Complete Limitless offline pack: '+done+' images, '+bytes+' original bytes, '+compactBytes+' offline WebP bytes');

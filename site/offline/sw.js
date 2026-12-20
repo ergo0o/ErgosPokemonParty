@@ -1,6 +1,6 @@
 // Scope is /offline/ only. Never intercept account, API or normal website navigations.
 const VERSION='ergo-offline-v1';
-const CORE=VERSION+'-core', MEDIA='ergo-offline-media-v2';
+const CORE=VERSION+'-core', MEDIA='ergo-offline-media-v3';
 const paths=[
  '/offline/','/offline/offline.js','/offline/offline.css','/offline/manifest.webmanifest','/offline/icon-192.png','/offline/icon-512.png',
  '/src/style.css?v=0296','/src/historical-zone.css?v=2','/public/cards/back.webp','/public/heads.webp','/public/tails.webp','/public/energy_symbols.webp',
@@ -14,7 +14,7 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
 })()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const key of await caches.keys())if(key.startsWith('ergo-offline-')&&key.endsWith('-core')&&key!==CORE)await caches.delete(key);
- await caches.delete('ergo-offline-media-v1'); // remove padded opaque media from older installations
+ await caches.delete('ergo-offline-media-v1');await caches.delete('ergo-offline-media-v2'); // remove padded opaque media from older installations
  await self.clients.claim();
 })()));
 self.addEventListener('fetch',e=>{
@@ -44,14 +44,14 @@ self.addEventListener('message',e=>{
      if(!await cache.match(href,{ignoreVary:true})){
       if(m.type==='status'){failed++;return;}
       const source=new URL(href);
-      const path='/offline/card-images'+source.pathname;
+      const path='/offline/card-images'+source.pathname.replace(/\.png$/,'.webp');
       const response=await fetch(path,{credentials:'omit',signal:AbortSignal.timeout(25000)});
-      if(!response.ok||response.headers.get('Content-Type')!=='image/png')throw Error('Bild nicht verfügbar');
+      if(!response.ok||response.headers.get('Content-Type')!=='image/webp')throw Error('Bild nicht verfügbar');
       // Make the cached response readable and independent of the remote origin.
       // Opaque responses have substantial quota padding and cannot be verified.
       const bytes=await response.arrayBuffer();
-      if(bytes.byteLength<45||bytes.byteLength>5*1024*1024)throw Error('Ungültiges Bild');
-      await cache.put(href,new Response(bytes,{headers:{'Content-Type':'image/png'}}));
+      if(bytes.byteLength<20||bytes.byteLength>120000)throw Error('Ungültiges Bild');
+      await cache.put(href,new Response(bytes,{headers:{'Content-Type':'image/webp'}}));
      }complete++;
     }catch{failed++;}
    }));
