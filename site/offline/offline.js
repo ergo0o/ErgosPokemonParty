@@ -4,6 +4,37 @@ import {STANDARD_TCG_DECKS} from '/src/standard-tcg-decks.js';
 import {MINI_DECKS,MINI_DECK_CARDS} from '/src/mini-tcg-catalog.js';
 import {HISTORICAL_ENGINE_CARDS} from '/src/bst-paf-engine-cards.js';
 const cards={...MINI_DECK_CARDS,...HISTORICAL_ENGINE_CARDS};
+const cardsByImage=new Map(Object.values(cards).filter(c=>c.image).map(c=>[c.image,c]));
+const textImages=new Map();
+// An original text-only representation, not a recreation of card artwork.
+// Keep the engine usable when an external image is unavailable or evicted.
+function textCard(card){
+ if(textImages.has(card.image))return textImages.get(card.image);
+ const canvas=document.createElement('canvas');canvas.width=440;canvas.height=620;
+ const ctx=canvas.getContext('2d');if(!ctx)return '';
+ ctx.fillStyle='#152637';ctx.fillRect(0,0,440,620);
+ ctx.strokeStyle='#8bb8bd';ctx.lineWidth=6;ctx.strokeRect(12,12,416,596);
+ const line=(value,y,size=25,color='#e9f4fb',weight='normal')=>{
+  ctx.font=weight+' '+size+'px system-ui, sans-serif';ctx.fillStyle=color;ctx.fillText(String(value),30,y,380);
+ };
+ line('OFFLINE · TEXTKARTE',48,19,'#94d5ba','bold');
+ line(card.name,100,37,'#ffffff','bold');
+ line([card.kind,card.type,card.hp?'KP '+card.hp:''].filter(Boolean).join(' · '),146,23);
+ let y=205;
+ if(card.evolvesFrom){line('Aus: '+card.evolvesFrom,y,23);y+=46;}
+ for(const attack of card.attacks||[]){line(attack.name,y,28,'#ffffff','bold');line([attack.cost?'Energie: '+attack.cost:'',attack.damage?'Schaden: '+attack.damage:''].filter(Boolean).join(' · '),y+34,21);y+=88;}
+ if(card.rule&&y<540)line(card.rule,y,23);
+ line('Kartenbild nicht verfügbar',579,20,'#94d5ba');
+ const data=canvas.toDataURL('image/png');textImages.set(card.image,data);return data;
+}
+window.addEventListener('error',event=>{
+ const img=event.target;
+ if(!(img instanceof HTMLImageElement)||!img.isConnected||img.dataset.offlineTextCard)return;
+ const card=cardsByImage.get(img.currentSrc||img.src);if(!card)return;
+ const fallback=textCard(card);if(!fallback)return;
+ img.dataset.offlineTextCard='true';img.alt=card.name+' (Textkarte)';img.src=fallback;
+},true);
+
 const $=id=>document.getElementById(id);
 // Minimal board host. No authenticated account module, transport, profile or persistence.
 window.$=$;
@@ -53,7 +84,7 @@ async function check(){
  try{
   const result=await request('status',imageURLs(f));
   if(token!==generation)return;
-  setStatus(!result.coreReady?'App-Dateien fehlen. Offline-Paket erneut herunterladen.':result.failed===0?'Paket auf diesem Gerät gespeichert.':result.complete+' / '+result.total+' Kartenbilder gespeichert.');
+  setStatus(!result.coreReady?'App-Dateien fehlen. Offline-Paket erneut herunterladen.':result.failed===0?'Paket auf diesem Gerät gespeichert.':result.complete+' / '+result.total+' Kartenbilder gespeichert. Offline-Spiel mit Textkarten möglich.');
  }catch(err){if(token===generation)setStatus(err.message);}
 }
 $('offlineFormat').onchange=()=>{mount();check();};
@@ -67,7 +98,7 @@ $('download').onclick=async()=>{
   const result=await request('prepare',urls,p=>{progress.value=p.complete+p.failed;setStatus(p.complete+' / '+p.total+' Kartenbilder gespeichert …');});
   if(!navigator.serviceWorker.controller)await new Promise(resolve=>{const timer=setTimeout(resolve,3000);navigator.serviceWorker.addEventListener('controllerchange',()=>{clearTimeout(timer);resolve();},{once:true});});
   const failures=await validateMedia(urls,(done,total)=>setStatus('Kartenbilder prüfen: '+done+' / '+total));
-  setStatus(failures?'Teilweise gespeichert: '+failures+' Bilder fehlen. Erneut versuchen.':'Offline-Paket gespeichert. Du kannst die App jetzt ohne Internet öffnen.');
+  setStatus(failures?'Offline spielbar: '+failures+' Kartenbilder fehlen (Textkarten als Ersatz). Erneut versuchen, um Bilder nachzuladen.':'Offline-Paket gespeichert. Du kannst die App jetzt ohne Internet öffnen.');
  }catch(err){setStatus('Download fehlgeschlagen: '+err.message);}
  finally{preparing=false;$('download').disabled=false;$('offlineFormat').disabled=false;}
 };

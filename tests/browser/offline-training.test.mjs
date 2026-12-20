@@ -89,4 +89,17 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  assert.equal(served.length,requestsBefore,'offline reload and match must not contact local server');
  assert.equal(cdnRequests.length,cdnBefore,'offline reload and match must not contact image origin');
  assert.deepEqual(errors,[]);
+ // Simulate an evicted media cache (but intact app shell); the actual game
+ // still loads and renders an original text card for the missing artwork.
+ await page.evaluate(async()=>{const cache=await caches.open('ergo-offline-media-v1');for(const key of await cache.keys())await cache.delete(key);});
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('#packState').filter({hasText:'Offline-Spiel mit Textkarten möglich.'}).waitFor();
+ await page.locator('[name=own]').selectOption('giratina-lost-zone');
+ const fallback=page.locator('[data-deck-preview=own] img[data-offline-text-card=true]');
+ await fallback.waitFor();
+ assert.match(await fallback.getAttribute('src'),/^data:image\/png/);
+ assert.match(await fallback.getAttribute('alt'),/Textkarte/);
+ assert.ok(await fallback.evaluate(img=>img.decode().then(()=>img.naturalWidth>0)));
+ assert.equal(served.length,requestsBefore);
+ assert.equal(cdnRequests.length,cdnBefore);
 });
