@@ -44,7 +44,7 @@ self.addEventListener('message',e=>{
      if(!await cache.match(href,{ignoreVary:true})){
       if(m.type==='status'){failed++;return;}
       const source=new URL(href);
-      const path='/offline/card-image?path='+encodeURIComponent(source.pathname);
+      const path='/offline/card-images'+source.pathname;
       const response=await fetch(path,{credentials:'omit',signal:AbortSignal.timeout(25000)});
       if(!response.ok||response.headers.get('Content-Type')!=='image/png')throw Error('Bild nicht verfügbar');
       // Make the cached response readable and independent of the remote origin.

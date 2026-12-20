@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
-import {offlineCardImage} from '../../lib/offline-card-image.js';
+
 const {chromium}=createRequire(import.meta.url)('playwright');
 const site=fileURLToPath(new URL('../../site/',import.meta.url));
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp'};
@@ -27,9 +27,10 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  const server=createServer(async(req,res)=>{
   try{
    const url=new URL(req.url,'http://localhost');served.push(url.pathname);
-   if(url.pathname==='/offline/card-image'){
-    relayRequests.push(url.searchParams.get('path'));
-    const result=await offlineCardImage(new Request('http://localhost'+req.url),href=>fetch(cdnOrigin+new URL(href).pathname));
+   if(url.pathname.startsWith('/offline/card-images/')){
+    const cardPath=url.pathname.slice('/offline/card-images'.length);
+    relayRequests.push(cardPath);
+    const result=await fetch(cdnOrigin+cardPath);
     res.writeHead(result.status,Object.fromEntries(result.headers));return res.end(Buffer.from(await result.arrayBuffer()));
    }
    const path=resolve(site,'.'+(url.pathname==='/offline/'?'/offline/index.html':decodeURIComponent(url.pathname)));
