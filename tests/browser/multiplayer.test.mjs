@@ -192,9 +192,11 @@ if(!process.env.PARTY_MODE||process.env.PARTY_MODE==='catch')test('historical lo
  await page.emulateMedia({reducedMotion:'no-preference'});
  await page.locator('.miniYourActive [data-inspect]').click();
  await page.locator('#modal').getByRole('button',{name:/Flower Selecting/}).first().click();
- await page.locator('.miniEffectDialog[open] [data-mini-choice]').first().click();
+ await page.locator('.miniEffectDialog[open] .miniCardPool .miniPoolEligible').first().click();
+ await page.locator('.miniEffectDialog[open] [data-draft-confirm]').click();
  const filled=page.locator('[data-lost-zone="0"]');
  await filled.locator('.miniLostZoneCount').filter({hasText:'1'}).waitFor();
+ await page.locator('.miniNotice').filter({hasText:'Du bist am Zug.'}).waitFor();
  assert.equal(await filled.locator('.miniLostZoneStack img').count(),1);
  assert.equal(await filled.locator('.miniLostZoneAura').evaluate(el=>getComputedStyle(el).animationName),'miniLostPortal');
  const smallActive=await page.locator('.miniYourActive .miniSlotCard').boundingBox(),smallPortal=await filled.boundingBox();
