@@ -5,6 +5,7 @@ import { applyMiniCondition, canAttackOrRetreat, checkMiniConditions, clearMiniC
 import { abilities, attacks, evolutionTriggers, stadiums, trainers } from './mini-tcg-match-effects.js';
 import { applyMiniTurnEffect, expireMiniTurnEffects, hasMiniTurnEffect, miniAttackLocked, miniTurnEffectAmount } from './mini-tcg-turn-effects.js';
 
+import { HISTORICAL_TRAINING_DECKS } from './historical-training.js';
 import { HISTORICAL_ENGINE_CARDS } from './bst-paf-engine-cards.js';
 const cards = {...MINI_DECK_CARDS,...HISTORICAL_ENGINE_CARDS};
 export const STANDARD_TCG_SETUP = Object.freeze({ openingHandSize: 7, prizeCount: 6, benchSlots: 5 });
@@ -15,6 +16,13 @@ export const energy = id => ['Basic Energy', 'Special Energy'].includes(cards[id
 export const basicEnergy = id => cards[id]?.kind === 'Basic Energy';
 export const fullName = id => cards[id]?.rule ?? cards[id]?.species;
 export const cardOf = unit => cards[unit.stack.at(-1)];
+export function historicalAbilityDisabled(state,unit) {
+  if(state.stadium?.id==='CRE/148'&&cardOf(unit).ruleBox)return true;
+  if(cardOf(unit).stage===0&&cardOf(unit).prizeValue===2&&cardOf(unit).name.endsWith(' V')){
+    return state.players.some(p=>field(p).some(u=>u.stack.at(-1)==='PAL/89'&&(p.index===unit.owner||!unit.energy.includes('FST/244'))));
+  }
+  return false;
+}
 export const benched = player => player.bench.filter(Boolean);
 export const field = player => [player.active, ...player.bench].filter(Boolean);
 export const count = (array, test) => array.filter(test).length;
@@ -484,7 +492,7 @@ function legalActions(r) {
   for (const target of field(p)) {
     const id = target.stack.at(-1);
     const ability = abilities[id];
-    if (!(state.stadium?.id === 'DRI/180' && cardOf(target).type === 'Colorless') && ability && !ability.onPlay && target.usedTurn !== state.turn && ability.legal(r, target)) actions.push({ kind: 'ability', card: id, target });
+    if (!(state.stadium?.id === 'DRI/180' && cardOf(target).type === 'Colorless') && !historicalAbilityDisabled(state,target) && ability && !ability.onPlay && target.usedTurn !== state.turn && ability.legal(r, target)) actions.push({ kind: 'ability', card: id, target });
   }
   const stadium = stadiums[state.stadium?.id];
   if (stadium && !state.usedStadium.has(state.stadium.id) && stadium.legal(r)) actions.push({ kind: 'useStadium', card: state.stadium.id });
@@ -531,7 +539,7 @@ function* apply(r, action) {
         }
       }
       const entry = abilities[card];
-      if (!(state.stadium?.id === 'DRI/180' && cards[card].type === 'Colorless') && entry?.onPlay && entry.legal(r, placed)) {
+      if (!(state.stadium?.id === 'DRI/180' && cards[card].type === 'Colorless') && !historicalAbilityDisabled(state,placed) && entry?.onPlay && entry.legal(r, placed)) {
         const use = yield* r.choose(p, 'entryAbility', [{ kind: 'confirm' }], { optional: true });
         if (use) yield* entry.run(r, placed);
       }
@@ -548,6 +556,7 @@ function* apply(r, action) {
     case 'attach':
       state.attached = true;
       r.attach(target, remove(p.hand, index));
+      if (card === 'PAL/190' && target!==p.active) r.switch(p,target);
       if (card === 'SSP/191') r.draw(p, 4);
       if (card === 'POR/88' && cardOf(target).type === 'Psychic') {
         for (let i = 0; i < 2 && r.space(p); i++) {
@@ -759,19 +768,20 @@ function* playMatch(state, openingHands, prepared = false) {
   return state.result;
 }
 
-export function createMiniTcgMatch(deckIds, { random = Math.random, first = 0, tiebreaker = false, captureMotion = false, openingHands, online = false, deckLists, format = 'mini', tutorialScenario = null } = {}) {
+export function createMiniTcgMatch(deckIds, { random = Math.random, first = 0, tiebreaker = false, captureMotion = false, openingHands, online = false, deckLists, format = 'mini', tutorialScenario = null, historical = false } = {}) {
   if (!['mini', 'standard'].includes(format)) throw new Error('Unknown TCG format');
   const normalSetup = format === 'standard' ? STANDARD_TCG_SETUP : MINI_TCG_SETUP;
   const setup = normalSetup;
   const benchSize = setup.benchSlots;
-  const pool = format === 'standard' ? STANDARD_TCG_DECKS : MINI_DECKS;
+  if(historical&&(format!=='standard'||online||tutorialScenario||deckLists||tiebreaker))throw new Error('Historical training is local only');
+  const pool = historical ? HISTORICAL_TRAINING_DECKS : format === 'standard' ? STANDARD_TCG_DECKS : MINI_DECKS;
   const decks = deckIds.map(id => pool.find(deck => deck.id === id));
   if (decks.length !== 2 || decks.some(d => !d) || ![0, 1].includes(first)) throw new Error('Choose two supported decks and a starting player');
   if (format === 'standard' && !deckLists) deckLists = decks.map(deck => Object.entries(deck.cards).flatMap(([id,n]) => Array(n).fill(id)));
   if (format === 'standard' && (!Array.isArray(deckLists) || deckLists.length !== 2 || deckLists.some(list => !Array.isArray(list) || list.length !== 60 || list.some(id => !cards[id]) || !list.some(basic)))) throw new Error('Standard TCG requires two supported 60-card deck lists');
   const state = {
     turn: 0, nextId: 1, current: first, random, tiebreaker, online, result: null, stadium: null, format, setup,
-    motion: captureMotion ? [] : null,
+    motion: captureMotion ? [] : null, ...(historical?{historical:true}:{}),
     players: decks.map((deck, index) => ({
       index, deckId: deck.id, active: null, bench: Array(benchSize).fill(null), hand: [], discard: [], lostZone: [], prizes: [],
       deck: deckLists ? deckLists[index].slice() : Object.entries(deck.cards).flatMap(([id, n]) => Array(n).fill(id)),

@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {HISTORICAL_LISTS} from '../site/src/bst-par-decks.js';
+import {HISTORICAL_TRAINING_DECKS} from '../site/src/historical-training.js';
+import {createMiniTcgMatch,field,historicalAbilityDisabled} from '../site/src/mini-tcg-match.js';
+import {chooseMiniTcgAction} from '../site/src/mini-tcg-opponent.js';
+import {acceptsFormat} from '../site/src/tcg-formats.js';
+const id='giratina-lost-zone';
+const decks=[id,id];
+function seeded(n){return()=>((n=Math.imul(n,1664525)+1013904223|0)>>>0)/2**32}
+function counts(list){const out={};for(const c of list)out[c]=(out[c]??0)+1;return out;}
+function owned(state,p){return [...p.hand,...p.deck,...p.prizes,...p.discard,...p.lostZone,...field(p).flatMap(u=>[...u.stack,...u.energy,...(u.tool?[u.tool]:[])]),...(state.stadium?.owner===p.index?[state.stadium.id]:[])];}
+test('historical training uses exact 60-card lists and cannot enter online or modern format',()=>{
+ assert.equal(HISTORICAL_LISTS.length,23);
+ const list=HISTORICAL_LISTS.find(d=>d.id===id);
+ const d=HISTORICAL_TRAINING_DECKS.find(d=>d.id===id);
+ assert.deepEqual(d.cards,Object.fromEntries(list.cards.map(c=>[c.cardId,c.count])));
+ assert.throws(()=>createMiniTcgMatch(decks,{format:'standard'}));
+ assert.throws(()=>createMiniTcgMatch(decks,{format:'standard',historical:true,online:true}));
+ assert.throws(()=>createMiniTcgMatch(['giratina-lost-zone','mew-dte'],{format:'standard',historical:true}));
+ assert.equal(acceptsFormat('tcg','standard','BST-PAF'),false);
+});
+test('Giratina training AI completes 40 full seeded games with conserved cards and real prize counts',()=>{
+ const tally={};
+ for(let i=0;i<40;i++){
+  const m=createMiniTcgMatch(decks,{format:'standard',historical:true,random:seeded(i+1),first:i%2});
+  assert.equal(m.state.setup.prizeCount,6);
+  let n=0;
+  while(m.decision&&n++<1500){const d=m.decision;m.dispatch(chooseMiniTcgAction(m.state,d,'pro'));}
+  assert.ok(m.state.result,'unfinished game '+i);assert.ok(n<1500);
+  for(const p of m.state.players)assert.deepEqual(counts(owned(m.state,p)),HISTORICAL_TRAINING_DECKS[0].cards);
+  tally[m.state.result.reason]=(tally[m.state.result.reason]??0)+1;
+ }
+ assert.ok(tally.knockout>=10);
+});
+function prepared({active='LOR/130',hand=[],bench=['LOR/79'],energy=[],lost=0,stadium=null}={}){
+ const scenario={turn:4,stadium:stadium?{id:stadium,owner:1}:null,players:[
+ {active:{stack:[active],energy},bench:bench.map(c=>({stack:[c]})),hand,deck:['SVE/1','SVE/5','SVE/3','LOR/79','LOR/131','SVI/194','PAL/172','LOR/155'],prizes:Array(6).fill('SVE/1'),lostZone:Array(lost).fill('SVE/3')},
+ {active:{stack:['LOR/130']},bench:[{stack:['LOR/79']}],hand:[],deck:Array(8).fill('SVE/5'),prizes:Array(6).fill('SVE/5')}]};
+ return createMiniTcgMatch(['dragapult-hammers','dragapult-hammers'],{format:'standard',tutorialScenario:scenario,random:seeded(2)});
+}
+function select(m,predicate){const n=m.decision.options.findIndex(predicate);assert.ok(n>=0,m.decision.prompt+' missing expected choice');m.dispatch(n);}
+function drain(m,until='action'){for(let i=0;m.decision&&m.decision.prompt!==until&&i<50;i++)m.dispatch(0);}
+test('Abyss Seeking moves exactly two of four to Lost Zone and two to hand',()=>{
+ const m=prepared({energy:['SVE/1']});const p=m.state.players[0];const hand=p.hand.length,deck=p.deck.length;
+ select(m,a=>a.kind==='attack'&&a.attackIndex===0);
+ while(m.decision?.player===0&&m.decision.prompt==='searchHand')m.dispatch(0);
+ assert.equal(p.lostZone.length,2);assert.equal(p.hand.length,hand+2);assert.equal(p.deck.length,deck-4);
+});
+test('Jet Energy switches the receiving benched Pokémon into Active once',()=>{
+ const m=prepared({hand:['PAL/190']});const p=m.state.players[0],old=p.active,target=p.bench[0];
+ select(m,a=>a.kind==='attach'&&a.card==='PAL/190'&&a.target===target);
+ assert.equal(p.active,target);assert.equal(p.bench[0],old);assert.deepEqual(target.energy,['PAL/190']);assert.ok(!m.decision.options.some(a=>a.kind==='attach'));
+});
+test('Path to the Peak blocks Radiant Greninja but not Comfey',()=>{
+ const m=prepared({active:'ASR/46',hand:['SVE/3'],stadium:'CRE/148'});assert.equal(historicalAbilityDisabled(m.state,m.state.players[0].active),true);
+ assert.ok(!m.decision.options.some(a=>a.kind==='ability'&&a.card==='ASR/46'));
+ const n=prepared({active:'LOR/79',stadium:'CRE/148'});assert.ok(n.decision.options.some(a=>a.kind==='ability'&&a.card==='LOR/79'));
+});
+test('Battle VIP Pass is only legal during the first personal turn; Mirage Gate needs seven Lost Zone cards',()=>{
+ const m=prepared({hand:['FST/225','LOR/163'],lost:6});assert.ok(!m.decision.options.some(a=>a.kind==='play'&&['FST/225','LOR/163'].includes(a.card)));
+ const n=prepared({hand:['LOR/163'],lost:7});assert.ok(n.decision.options.some(a=>a.kind==='play'&&a.card==='LOR/163'));
+});

@@ -1,3 +1,5 @@
+import { historicalDecisionScore } from './historical-opponent.js';
+import { HISTORICAL_TRAINING_DECKS } from './historical-training.js';
 import { STANDARD_TCG_DECKS } from './standard-tcg-decks.js';
 import { MINI_DECK_CARDS, MINI_DECKS } from './mini-tcg-catalog.js';
 import { HISTORICAL_ENGINE_CARDS } from './bst-paf-engine-cards.js';
@@ -6,7 +8,7 @@ import { active, basic, basicEnergy, benched, cardOf, damageAmount, energy, fiel
 
 import { hasMiniTurnEffect, miniAttackLocked } from './mini-tcg-turn-effects.js';
 
-const deckCards = Object.fromEntries([...MINI_DECKS,...STANDARD_TCG_DECKS].map(deck => [deck.id, Object.keys(deck.cards)]));
+const deckCards = Object.fromEntries([...MINI_DECKS,...STANDARD_TCG_DECKS,...HISTORICAL_TRAINING_DECKS].map(deck => [deck.id, Object.keys(deck.cards)]));
 const signature = {
   'dragapult-hammers':['ASC/160','ASC/159','ASC/158','ASC/99','ASC/16'],
   'alakazam-clefairy':['MEG/56','MEG/55','MEG/54','TEF/129','JTG/56'],
@@ -31,7 +33,7 @@ const candidateId = unit => unit.stack.at(-1);
 
 const bugAttackers = new Set(['DLR/3', 'DLR/6', 'DLR/58', 'PBL/9']);
 const bugReserves = new Set(['DLR/58', 'PBL/9']);
-const deckLists = Object.fromEntries([...MINI_DECKS,...STANDARD_TCG_DECKS].map(({ id, cards }) => [id, cards]));
+const deckLists = Object.fromEntries([...MINI_DECKS,...STANDARD_TCG_DECKS,...HISTORICAL_TRAINING_DECKS].map(({ id, cards }) => [id, cards]));
 
 function estimatedDeckHits(player, size, matches, fromBottom = false) {
   const known = player.knownBottom ?? [];
@@ -2993,7 +2995,7 @@ export function chooseMiniTcgAction(state, decision, strategy = 'tempo') {
   let best = -Infinity;
   let choice = 0;
   for (const [index, option] of decision.options.entries()) {
-    let score = choiceValue(state, p, q, decision.prompt, option, strategy, decision.context);
+    let score = (state.historical&&strategy!=='easy'?historicalDecisionScore(state,decision,option):null) ?? choiceValue(state, p, q, decision.prompt, option, strategy, decision.context);
     if(state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'&&decision.prompt==='action'&&p.active&&q.active&&candidateId(p.active)==='MEG/56'&&!p.active.asleep&&!p.active.paralyzed&&!p.active.confused&&!missingEnergy(p.active,'P',state)&&decision.options.some(a=>a.kind==='attack'&&a.card==='MEG/56')){
       const hp=remainingHp(state,q.active);
       const damage=alakazamCounterDamage(state,p,q.active);
@@ -3042,3 +3044,4 @@ export function chooseMiniTcgAction(state, decision, strategy = 'tempo') {
   }
   return choice;
 }
+

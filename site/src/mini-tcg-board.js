@@ -1,6 +1,7 @@
 import { standardPrefersFirst } from './standard-tcg-start.js';
 import { STANDARD_TCG_DECKS } from './standard-tcg-decks.js';
 import { MINI_DECKS, MINI_DECK_CARDS } from './mini-tcg-catalog.js';
+import { HISTORICAL_TRAINING_DECKS } from './historical-training.js';
 import { HISTORICAL_ENGINE_CARDS } from './bst-paf-engine-cards.js';
 const cards={...MINI_DECK_CARDS,...HISTORICAL_ENGINE_CARDS};
 import { cardOf, createMiniTcgMatch, energyUnits, field, maxHp, miniHandRestriction, miniRetreatLocked, remainingHp, retreatCost } from './mini-tcg-match.js';
@@ -15,7 +16,7 @@ import { animateMiniAction, animateMiniCoin, animateMiniPeek, animateMiniPublicR
 
 const starterPreviews = ['BRS/26', 'BRS/94', 'BRS/8', 'BRS/79', 'DLR/3', 'DLR/75', 'MEG/75', 'MEG/56'];
 const deckLabel = deck => deck.name + (deck.type ? ' (' + deck.type + ')' : '');
-const deckLabels = Object.fromEntries([...MINI_DECKS,...STANDARD_TCG_DECKS].map(deck => [deck.id, deckLabel(deck)]));
+const deckLabels = Object.fromEntries([...MINI_DECKS,...STANDARD_TCG_DECKS,...HISTORICAL_TRAINING_DECKS].map(deck => [deck.id, deckLabel(deck)]));
 const h = value => escapeStat(String(value));
 const backImage = () => path('cards/back.webp');
 const back = () => '<img draggable="false" src="' + h(backImage()) + '" alt="">';
@@ -55,15 +56,15 @@ let root, match, stopOpponent, gameSettings, message, activeDrag;
 let scene, pendingRetreat, pendingTarget, busy = false;
 let rememberedSetup = { own: 'fire', opponent: 'solrock', difficulty: 'normal' };
 
-export function mountMiniTcgSetup(container, onExit, format = 'mini') {
-  const pool = format === 'standard' ? STANDARD_TCG_DECKS : MINI_DECKS;
-  const previews = format === 'standard' ? ['ASC/160','MEG/56','MEG/104','SCR/58','PBL/65','JTG/98','SCR/14','MEG/77'] : starterPreviews;
+export function mountMiniTcgSetup(container, onExit, format = 'mini', historical = false) {
+  const pool = historical ? HISTORICAL_TRAINING_DECKS : format === 'standard' ? STANDARD_TCG_DECKS : MINI_DECKS;
+  const previews = historical ? pool.map(d=>d.preview) : format === 'standard' ? ['ASC/160','MEG/56','MEG/104','SCR/58','PBL/65','JTG/98','SCR/14','MEG/77'] : starterPreviews;
   const options = '<option value="random">Zufälliges Deck</option>' + pool.map(d =>
     '<option value="' + d.id + '">' + h(deckLabel(d)) + '</option>').join('');
   const select = (key, label) => '<div><label>' + label + '<select name="' + key + '">' + options +
     '</select></label><div data-deck-preview="' + key + '" class="miniDeckPreview"></div></div>';
   const levels = miniDifficulties.map(({ id, label }) => '<option value="' + id + '">' + h(label) + '</option>').join('');
-  container.innerHTML = '<form class="miniDecks miniPlaySetup"><div class="miniDeckSelect">' +
+  container.innerHTML = (historical?'<p>Historisches Computertraining · getrennt vom aktuellen Format. Ergebnisse zählen noch nicht zur Rangliste.</p>':'')+'<form class="miniDecks miniPlaySetup"><div class="miniDeckSelect">' +
     select('own', 'Dein Deck') + select('opponent', 'Deck des Computers') + '</div><div class="miniPlaySettings">' +
     '<label>Schwierigkeit<select name="difficulty" aria-describedby="miniDifficultyDescription">' + levels + '</select></label>' +
     '<p id="miniDifficultyDescription"></p><button type="submit" class="primary">Partie starten</button></div></form>';
@@ -85,7 +86,7 @@ export function mountMiniTcgSetup(container, onExit, format = 'mini') {
     const { own, opponent, difficulty } = Object.fromEntries(new FormData(form));
     rememberedSetup = { own, opponent, difficulty };
     const decks = [own,opponent].map(id=>id==='random'?pool[Math.floor(Math.random()*pool.length)].id:id);
-    start(decks, { difficulty, onExit, format });
+    start(decks, { difficulty, onExit, format, historical });
   };
 }
 
@@ -378,9 +379,9 @@ function updateStandardClock(){
   }
 }
 
-async function start(decks, { tiebreaker = false, difficulty, practice = false, onExit, format = 'mini', tutorial = null } = {}) {
+async function start(decks, { tiebreaker = false, difficulty, practice = false, onExit, format = 'mini', tutorial = null, historical = false } = {}) {
   stopStandardClock();
-  gameSettings = { decks, difficulty, practice, onExit, format, tutorial, account:window.TCGAccount?.name, recorded:false, background: typeof ownBackground === 'function' ? ownBackground() : null };
+  gameSettings = { decks, difficulty, practice, onExit, format, tutorial, historical, account:window.TCGAccount?.name, recorded:false, background: typeof ownBackground === 'function' ? ownBackground() : null };
   clearDrag();
   stopOpponent?.();
   stopOpponent = null;
@@ -397,7 +398,7 @@ async function start(decks, { tiebreaker = false, difficulty, practice = false, 
   const openingHands = practice && !tiebreaker ? [['BRS/24', 'BRS/21', 'HS/116', 'BRS/130'], ['BRS/6', 'BRS/120', 'HS/115', 'BRS/130']] : undefined;
   const first = tutorial ? 0 : (format==='standard'||tiebreaker) ? await standardOpeningCoin(signalSource.signal,format) : practice || Math.random()<0.5 ? 0 : 1;
   if(first===null||signalSource.signal.aborted)return;
-  match = createMiniTcgMatch(decks, { first, tiebreaker, captureMotion: true, openingHands, format, tutorialScenario: tutorial?.scenario });
+  match = createMiniTcgMatch(decks, { first, tiebreaker, captureMotion: true, openingHands, format, historical, tutorialScenario: tutorial?.scenario });
   message = '';
 
   render({ scheduleOpponent: false, showDialog: false });
@@ -1484,7 +1485,7 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
   stopOpponent?.();
   stopOpponent = null;
   const state = match.state;
-  if(!online&&!gameSettings.practice&&!gameSettings.tutorial&&!gameSettings.recorded&&state.result&&(state.format==='standard'||state.result.winner!==null)){
+  if(!online&&!state.historical&&!gameSettings.practice&&!gameSettings.tutorial&&!gameSettings.recorded&&state.result&&(state.format==='standard'||state.result.winner!==null)){
     gameSettings.recorded=true;
     if(window.TCGAccount?.name===gameSettings.account&&typeof read==='function'&&typeof recordResult==='function'){
       const profiles=read(),p=profiles[gameSettings.account]??={},format=state.format==='standard'?'standard':'mini',deck=state.players[0].deckId,result=state.result.winner===null?'draws':state.result.winner===0?'wins':'losses';
@@ -1507,7 +1508,7 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
     : '<button type="button" class="primary" data-mini-restart>Neue Partie</button>') : '';
   const opponentCards = Array.from({ length: Math.min(6, foe.hand.length) }, back).join('');
 
-  const title = state.format==='standard' ? (state.tiebreaker?'Grosses TCG · Entscheidungsspiel':'Grosses TCG') : online ? 'Kleines TCG · ' + (online.replay ? 'Spielwiederholung' : online.snapshot.spectator ? 'Zuschauen' : state.tiebreaker ? 'Entscheidungsspiel' : 'Multiplayer') : state.tiebreaker ? 'Kleines TCG · Entscheidungsspiel' : gameSettings.practice ? 'Kleines TCG · Mein erstes Spiel' : 'Kleines TCG';
+  const title = state.historical ? 'Historisches TCG · BST–PAF' : state.format==='standard' ? (state.tiebreaker?'Grosses TCG · Entscheidungsspiel':'Grosses TCG') : online ? 'Kleines TCG · ' + (online.replay ? 'Spielwiederholung' : online.snapshot.spectator ? 'Zuschauen' : state.tiebreaker ? 'Entscheidungsspiel' : 'Multiplayer') : state.tiebreaker ? 'Kleines TCG · Entscheidungsspiel' : gameSettings.practice ? 'Kleines TCG · Mein erstes Spiel' : 'Kleines TCG';
   const level = miniDifficulties.find(entry => entry.id === gameSettings.difficulty);
   root.innerHTML = '<header class="miniHeader"><div><h1>' + title + '</h1>' + (level && !gameSettings.practice ?
     '<small class="miniGameLevel">Computer · ' + h(level.label) + '</small>' : '') +

@@ -1,3 +1,4 @@
+import { historicalTrainingAvailable } from './historical-training.js';
 import {HISTORICAL_GROUPS,HISTORICAL_LISTS,HISTORICAL_CATEGORIES,historicalVariant,historicalPrintsRequiringReview} from './bst-par-decks.js';
 const labels={pokemon:'Pokémon',trainer:'Trainer',energy:'Energie'};
 function element(doc,tag,text){const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;return e;}
@@ -17,7 +18,7 @@ export function mountHistoricalDeckLibrary(mount){
     const deck=historicalVariant(group.select.value,variant.select.value);
     if(!deck)return;
     details.append(element(doc,'h3',deck.name));
-    details.append(element(doc,'p','60 Karten · in Vorbereitung'));
+    details.append(element(doc,'p',historicalTrainingAvailable(deck.id)?'60 Karten · Computertraining verfügbar':'60 Karten · in Vorbereitung'));
     if(historicalPrintsRequiringReview(deck).length)details.append(element(doc,'p','Einzelne Druckversionen liegen nach PAF und müssen noch geprüft werden.'));
     HISTORICAL_CATEGORIES.forEach((category,i)=>{
       const section=element(doc,'details');
@@ -37,4 +38,5 @@ export function mountHistoricalDeckLibrary(mount){
   }
   group.select.addEventListener('change',update);variant.select.addEventListener('change',render);update();
 }
+
 

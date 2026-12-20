@@ -130,3 +130,42 @@ if(!process.env.PARTY_MODE||process.env.PARTY_MODE==='catch')test('real Area Zer
  await b.reload();await b.locator('#tierLogin').waitFor();assert.equal(await b.evaluate(()=>TCGAccount.online),false);
  await login(c,'Pikachu',next);assert.equal(await c.evaluate(()=>TCGAccount.name),'Pikachu');assert.equal(await a.evaluate(()=>TCGAccount.admin),true);
 });
+
+if(!process.env.PARTY_MODE||process.env.PARTY_MODE==='catch')test('historical local training can be selected and started from the actual menu',{timeout:100000},async t=>{
+ const x=setup(t),origin=await localSite(t,x),browser=await chromium.launch({headless:true,args:['--no-sandbox'],...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{})});t.after(()=>browser.close());
+ const page=await browserPage(browser,t,origin);
+ await page.route('https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/**',route=>route.fulfill({status:200,contentType:'image/png',body:png}));
+ await page.locator('[data-nav=guest]').click();
+ await page.locator('.menuTile[data-nav=computer]').click();
+ await page.locator('.menuTile[data-nav=standard]').click();
+ await page.locator('#partyFormat').selectOption('BST-PAF');
+ await page.locator('[data-nav=historicalSetup]').click();
+ const form=page.locator('.miniPlaySetup');await form.waitFor();
+ assert.deepEqual(await form.locator('[name=own] option').evaluateAll(o=>o.map(x=>x.value)),['random','giratina-lost-zone']);
+ await form.locator('[name=own]').selectOption('giratina-lost-zone');
+ await form.locator('[name=opponent]').selectOption('giratina-lost-zone');
+ await form.locator('[name=difficulty]').selectOption('pro');
+ await form.locator('button[type=submit]').click();
+ await page.locator('[data-side=heads]').click();
+ const first=page.locator('[data-first="0"]'),board=page.locator('.standardTcgField');
+ await Promise.race([first.waitFor({timeout:25000}).catch(()=>{}),board.waitFor({timeout:25000}).catch(()=>{})]);
+ if(await first.isVisible())await first.click();
+ await board.waitFor({timeout:25000});
+ assert.match(await page.locator('.miniHeader h1').innerText(),/Historisches TCG/);
+ for(let i=0;i<15;i++){
+   const starter=page.locator('.miniNotice').filter({hasText:'Wähle dein aktives Basis-Pokémon'});
+   if(await starter.isVisible())break;
+   const reveal=page.locator('.miniEffectDialog [data-mini-choice]:visible').first();
+   if(await reveal.isVisible())await reveal.click();
+   else await page.waitForTimeout(500);
+ }
+ await page.locator('.miniNotice').filter({hasText:'Wähle dein aktives Basis-Pokémon'}).waitFor({timeout:35000});
+ // Select a legal basic from the actual opening hand, using the card detail button.
+ const card=page.locator('[data-mini-hand].miniCanPlay').first();
+ await card.waitFor();await card.click();
+ await page.locator('#modal [data-mini-choice]').filter({hasText:'Als aktives Pokémon aufstellen'}).click();
+ await page.locator('.miniYourActive .miniSlotCard').waitFor({timeout:30000});
+ await page.locator('[data-mini-leave]').click();
+ await page.locator('#partyFormat').waitFor();
+ assert.equal(await page.locator('#partyFormat').inputValue(),'TEF-DLR');
+});

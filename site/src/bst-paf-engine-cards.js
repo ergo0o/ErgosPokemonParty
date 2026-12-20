@@ -235,5 +235,164 @@ export const HISTORICAL_ENGINE_CARDS = {
     "kind": "Supporter",
     "source": "https://limitlesstcg.com/cards/FST/233",
     "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/FST/FST_233_R_EN_LG.png"
+  },
+  "LOR/130": {
+    "name": "Giratina V",
+    "species": "Giratina V",
+    "type": "Dragon",
+    "hp": 220,
+    "stage": 0,
+    "weakness": "none",
+    "resistance": "none",
+    "retreat": 2,
+    "attacks": [
+      {
+        "name": "Abyss Seeking",
+        "cost": "C",
+        "damage": 0
+      },
+      {
+        "name": "Shred",
+        "cost": "GPC",
+        "damage": 160
+      }
+    ],
+    "kind": "pokemon",
+    "ruleBox": true,
+    "prizeValue": 2,
+    "source": "https://limitlesstcg.com/cards/LOR/130",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/LOR/LOR_130_R_EN_LG.png"
+  },
+  "ASR/46": {
+    "name": "Radiant Greninja",
+    "species": "Radiant Greninja",
+    "type": "Water",
+    "hp": 130,
+    "stage": 0,
+    "weakness": "Lightning",
+    "resistance": "none",
+    "retreat": 1,
+    "attacks": [
+      {
+        "name": "Moonlight Shuriken",
+        "cost": "WWC",
+        "damage": 90
+      }
+    ],
+    "kind": "pokemon",
+    "ability": "Concealed Cards",
+    "ruleBox": true,
+    "prizeValue": 1,
+    "source": "https://limitlesstcg.com/cards/ASR/46",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/ASR/ASR_046_R_EN_LG.png"
+  },
+  "PAL/89": {
+    "name": "Spiritomb",
+    "species": "Spiritomb",
+    "type": "Psychic",
+    "hp": 60,
+    "stage": 0,
+    "weakness": "Darkness",
+    "resistance": "Fighting",
+    "retreat": 1,
+    "attacks": [
+      {
+        "name": "Fade Out",
+        "cost": "C",
+        "damage": 10
+      }
+    ],
+    "kind": "pokemon",
+    "ability": "Fettered in Misfortune",
+    "source": "https://limitlesstcg.com/cards/PAL/89",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAL/PAL_089_R_EN_LG.png"
+  },
+  "PAL/172": {
+    "name": "Boss's Orders",
+    "rule": "Boss's Orders",
+    "kind": "Supporter",
+    "source": "https://limitlesstcg.com/cards/PAL/172",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAL/PAL_172_R_EN_LG.png"
+  },
+  "ASR/150": {
+    "name": "Roxanne",
+    "rule": "Roxanne",
+    "kind": "Supporter",
+    "source": "https://limitlesstcg.com/cards/ASR/150",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/ASR/ASR_150_R_EN_LG.png"
+  },
+  "FST/225": {
+    "name": "Battle VIP Pass",
+    "rule": "Battle VIP Pass",
+    "kind": "Item",
+    "source": "https://limitlesstcg.com/cards/FST/225",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/FST/FST_225_R_EN_LG.png"
+  },
+  "SVI/181": {
+    "name": "Nest Ball",
+    "rule": "Nest Ball",
+    "kind": "Item",
+    "source": "https://limitlesstcg.com/cards/SVI/181",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVI/SVI_181_R_EN_LG.png"
+  },
+  "PAL/188": {
+    "name": "Super Rod",
+    "rule": "Super Rod",
+    "kind": "Item",
+    "source": "https://limitlesstcg.com/cards/PAL/188",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAL/PAL_188_R_EN_LG.png"
+  },
+  "PAR/160": {
+    "name": "Counter Catcher",
+    "rule": "Counter Catcher",
+    "kind": "Item",
+    "source": "https://limitlesstcg.com/cards/PAR/160",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAR/PAR_160_R_EN_LG.png"
+  },
+  "ASR/154": {
+    "name": "Switch Cart",
+    "rule": "Switch Cart",
+    "kind": "Item",
+    "source": "https://limitlesstcg.com/cards/ASR/154",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/ASR/ASR_154_R_EN_LG.png"
+  },
+  "CRE/148": {
+    "name": "Path to the Peak",
+    "rule": "Path to the Peak",
+    "kind": "Stadium",
+    "source": "https://limitlesstcg.com/cards/CRE/148",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/CRE/CRE_148_R_EN_LG.png"
+  },
+  "SVE/5": {
+    "name": "Psychic Energy",
+    "rule": "Psychic Energy",
+    "kind": "Basic Energy",
+    "type": "Psychic",
+    "source": "https://limitlesstcg.com/cards/SVE/5",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVE/SVE_005_R_EN_LG.png"
+  },
+  "SVE/1": {
+    "name": "Grass Energy",
+    "rule": "Grass Energy",
+    "kind": "Basic Energy",
+    "type": "Grass",
+    "source": "https://limitlesstcg.com/cards/SVE/1",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVE/SVE_001_R_EN_LG.png"
+  },
+  "SVE/3": {
+    "name": "Water Energy",
+    "rule": "Water Energy",
+    "kind": "Basic Energy",
+    "type": "Water",
+    "source": "https://limitlesstcg.com/cards/SVE/3",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/SVE/SVE_003_R_EN_LG.png"
+  },
+  "PAL/190": {
+    "name": "Jet Energy",
+    "rule": "Jet Energy",
+    "kind": "Special Energy",
+    "type": "Colorless",
+    "source": "https://limitlesstcg.com/cards/PAL/190",
+    "image": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/PAL/PAL_190_R_EN_LG.png"
   }
 };
