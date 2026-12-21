@@ -189,3 +189,28 @@ test('30 consecutive server-side match disappearances refresh the directory imme
   }
  }finally{x.ctx.TCGLobby.stop();}
 });
+
+test('two independent sessions handle disappearing initial matches with one immediate retry and bounded polling',async()=>{
+ function device(account){
+  const status={textContent:''},area={textContent:'',children:[]},host={isConnected:true,innerHTML:'',querySelector(s){return s==='#lobbyBody'?area:status}};
+  let available=false,lookup=0,reads=0,renders=0,posts=0;const timers=new Map();let id=0;
+  const x=context({setTimeout(fn,delay){timers.set(++id,{fn,delay});return id;},clearTimeout(i){timers.delete(i);},escapeStat:String,TCGAccount:{online:true,testing:false,name:account},TCGPauseOverlay:{show(){}},TCGOnline:{stop(){},render(a,m){assert.equal(m.id,account);renders++;},status(){}},TCGMESOnline:{stop(){}},TCGTransport:{async request(route,o){
+   assert.equal(o.account,account);
+   if(route==='lobby/current'){reads++;return {lobby:{code:account,matchStarted:true},open:[],running:[],requests:[]};}
+   if(route==='match/current'){lookup++;if(available)return {match:{id:account,mode:'catch',phase:'active',revision:0}};if(lookup%2===0)throw Object.assign(Error('missing'),{status:404});return {match:null};}
+   posts++;throw Error('unexpected write');
+  }}});
+  x.load('lobby.js');x.ctx.TCGLobby.open(host);
+  return {x,area,timers,stats:()=>({reads,lookup,renders,posts}),restore:()=>{available=true;x.listeners.online();}};
+ }
+ const a=device('Alice'),b=device('Bob');
+ try{
+  await tick();await tick();
+  for(const d of [a,b]){assert.deepEqual(d.stats(),{reads:2,lookup:2,renders:0,posts:0});assert.equal(d.timers.size,1);assert.match(d.area.textContent,/nicht mehr verfügbar/);}
+  a.restore();await tick();await tick();
+  assert.deepEqual(a.stats(),{reads:3,lookup:3,renders:1,posts:0});
+  assert.equal(b.stats().renders,0);
+  b.restore();await tick();await tick();
+  assert.deepEqual(b.stats(),{reads:3,lookup:3,renders:1,posts:0});
+ }finally{a.x.ctx.TCGLobby.stop();b.x.ctx.TCGLobby.stop();}
+});
