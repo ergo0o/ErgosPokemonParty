@@ -345,3 +345,59 @@ test('Regigigas avoids Gift Energy deckout on an imminent knockout unless the at
  assert.ok(historicalDecisionScore(m.state,d,{kind:'attach',card:'LOR/171',target:p.active})<0);
  assert.ok(historicalDecisionScore(m.state,{player:0,prompt:'recoverEnergy',context:{ancientWisdom:true,target:p.active}},{kind:'card',card:'LOR/171'})<0);
 });
+
+test('Control preserves Quick Search draws when already trapping and winning the deck race',()=>{
+ const m=fixture('pidgeot-control',mon('PGO/55'),{bench:[mon('OBF/164')],deck:Array(7).fill('SVI/194')},{active:mon('FST/185'),deck:Array(3).fill('SVE/5')});
+ assert.ok(historicalDecisionScore(m.state,{player:0,prompt:'action'},{kind:'ability',card:'OBF/164'})<0);
+});
+test('Control keeps Cyllene and Pal Pad when its own deck is running out',()=>{
+ const m=fixture('pidgeot-control',mon('PGO/55'),{deck:Array(4).fill('SVI/194'),discard:['ASR/138','LOR/164']},{active:mon('FST/185'),deck:Array(9).fill('SVE/5')});
+ const d={player:0,prompt:'recycle',source:'SVI/182'};
+ assert.ok(historicalDecisionScore(m.state,d,{kind:'card',card:'ASR/138'})>historicalDecisionScore(m.state,d,{kind:'card',card:'LOR/164'}));
+});
+test('Control plans the switch to Snorlax before gusting a passive target',()=>{
+ const m=fixture('pidgeot-control',mon('MEW/16',['SVE/2']),{bench:[mon('PGO/55')],hand:['PAL/172']},{active:mon('LOR/130',['SVE/1','SVE/5','SVE/3']),bench:[mon('FST/185')]});
+ const p=m.state.players[0];
+ assert.ok(historicalDecisionScore(m.state,{player:0,prompt:'action'},{kind:'retreat',target:p.bench[0],payment:[0]})>0);
+});
+test('Regigigas preserves the only missing species in hand until Ancient Wisdom can activate',()=>{
+ const m=fixture('regigigas',mon('ASR/130'),{hand:['ASR/37','PAL/188'],bench:[mon('ASR/75'),mon('ASR/108'),mon('EVS/60'),mon('ASR/118')]});
+ const d={player:0,prompt:'discard'};
+ assert.ok(historicalDecisionScore(m.state,d,{kind:'card',card:'ASR/37'})<historicalDecisionScore(m.state,d,{kind:'card',card:'PAL/188'}));
+});
+test('Regigigas does not retreat to an uncharged attacker on the promise of unavailable Ancient Wisdom',()=>{
+ const m=fixture('regigigas',mon('ASR/37',['SVE/8','SVE/8','SVE/6']),{bench:[mon('ASR/118')],discard:['SVE/1','SVE/2','SVE/8']});
+ const p=m.state.players[0];
+ assert.ok(historicalDecisionScore(m.state,{player:0,prompt:'action'},{kind:'retreat',target:p.bench[0],payment:[0,1,2]})<0);
+});
+test('Regigigas uses Iono when it can rescue the final mandatory draw',()=>{
+ const m=fixture('regigigas',mon('ASR/75'),{hand:['PAL/185','SVI/194','SVI/196','ASR/37'],deck:['SVE/6','SVE/6'],prizes:['SVE/5','SVE/5','SVE/5','SVE/5']});
+ const d={player:0,prompt:'action'};
+ assert.ok(historicalDecisionScore(m.state,d,{kind:'play',card:'PAL/185'})>2000);
+});
+test('Toolbox cannot count Reversal Energy to charge a benched transformation that can only enter via Jet Energy',()=>{
+ const m=fixture('zoroark-toolbox',mon('SIT/68'),{bench:[mon('EVS/103')],hand:['PAL/190','PAL/192'],discard:['ASR/85'],prizes:Array(5).fill('SVE/5')},{active:mon('SVI/81'),prizes:Array(3).fill('SVE/5')});
+ const p=m.state.players[0],d={player:0,prompt:'action'};
+ assert.ok(historicalDecisionScore(m.state,d,{kind:'ability',card:'EVS/103',target:p.bench[0]})<0);
+});
+test('Toolbox recycles an extra attacker to avoid deckout when no other recovery target remains',()=>{
+ const m=fixture('zoroark-toolbox',mon('EVS/103'),{discard:['ASR/85'],deck:Array(3).fill('SVI/194')});
+ const d={player:0,prompt:'recycle',source:'PAL/188'};
+ assert.ok(historicalDecisionScore(m.state,d,{kind:'card',card:'ASR/85'})>historicalDecisionScore(m.state,d,{kind:'pass'}));
+});
+test('Banette prioritizes a legal Iono rescue over consuming the last deck card or playing Turo',()=>{
+ const m=fixture('banette',mon('SVI/88',['SVE/5'],{damage:130}),{bench:[mon('SVI/88',['SVE/5'])],hand:['PAL/185','PAR/171','SVI/87','SIT/68','SVI/86','FST/225'],deck:['SVI/194'],prizes:['SVE/5','SVE/5']});
+ const d={player:0,prompt:'action'};
+ const score=card=>historicalDecisionScore(m.state,d,{kind:'play',card});
+ assert.ok(score('PAL/185')>score('PAR/171'));
+ assert.ok(score('CRE/140')<0);
+});
+test('Banette gusts a damaged two-prize Pokémon when Everlasting Darkness wins immediately',()=>{
+ const m=fixture('banette',mon('SVI/88',['SVE/5']),{hand:['PAL/172'],prizes:['SVE/5','SVE/5']},{active:mon('LOR/130'),bench:[mon('FST/185',[],{damage:170})]});
+ const d={player:0,prompt:'action'};
+ assert.ok(historicalDecisionScore(m.state,d,{kind:'play',card:'PAL/172'})>0);
+});
+test('Regigigas uses Boss to take the final two prizes when the active target is not a knockout',()=>{
+ const m=fixture('regigigas',mon('ASR/75',['SVE/6','SVE/6','SVE/8']),{hand:['PAL/172'],prizes:['SVE/5','SVE/5']},{active:mon('LOR/131'),bench:[mon('FST/185',[],{damage:90})]});
+ assert.ok(historicalDecisionScore(m.state,{player:0,prompt:'action'},{kind:'play',card:'PAL/172'})>0);
+});

@@ -550,7 +550,7 @@ export const stadiums = {
 
 export const abilities = {
   'EVS/103':effect(r=>r.p.discard.some(id=>r.pokemon(id)&&r.cards[id].stage===1&&!r.cards[id].name.includes('Zoroark')),function* (r,u){
-    const pick=yield* r.pickCards(r.p,'recover','discard',id=>r.pokemon(id)&&r.cards[id].stage===1&&!r.cards[id].name.includes('Zoroark'));
+    const pick=yield* r.pickCards(r.p,'recover','discard',id=>r.pokemon(id)&&r.cards[id].stage===1&&!r.cards[id].name.includes('Zoroark'),false,{target:u});
     r.transformUnit(r.p,u,r.remove(r.p.discard,pick.index));
   }),
   'ASR/62':search((r,id)=>r.cards[id].kind==='Supporter'),
