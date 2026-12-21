@@ -166,7 +166,12 @@ test('installed offline app activates a fresh shell only after old windows close
  await page.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update();});
  await page.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration())?.waiting);
  assert.match(await page.evaluate(()=>fetch('/src/style.css?v=0296').then(r=>r.text())),/ergo-offline-v1/);
- assert.ok(await page.evaluate(async()=>{const c=await caches.open('ergo-offline-v2-core');return (await c.match('/offline/')).text().then(s=>s.includes('ergo-offline-v2'));}));
+ // Do not create a cache from the test itself. Wait for the new worker's
+ // atomic cache write to be visible in the page's CacheStorage.
+ await page.waitForFunction(async()=>{
+  const r=await caches.match(location.origin+'/offline/',{cacheName:'ergo-offline-v2-core'});
+  return !!r&&(await r.text()).includes('ergo-offline-v2');
+ },null,{timeout:15000});
  await page.close();
  // Use an uncontrolled page to check activation without holding an old client open.
  const next=await context.newPage();await next.goto(origin+'/status');
