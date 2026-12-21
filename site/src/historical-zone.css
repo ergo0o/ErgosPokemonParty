@@ -217,3 +217,14 @@
  [data-arena-motion=full] .historicalFeedback-damageCounters:not(.historicalFeedback-mixed){animation:arenaCounterPulse .7s ease-out both}
  [data-arena-motion=full] .historicalFeedback-power:not(.historicalFeedback-mixed){animation:arenaEvolutionRise .85s ease-out both}
 }
+
+/* Restriction feedback stays inside the status lane and does not obscure HP. */
+@keyframes arenaRestrictionPulse{0%{opacity:0;transform:scale(.94)}30%,65%{opacity:1;transform:scale(1)}100%{opacity:0}}
+@media(prefers-reduced-motion:no-preference){
+ [data-arena-motion=full] .historicalFeedback-lock:not(.historicalFeedback-mixed),
+ [data-arena-motion=full] .historicalFeedback-retreatLock:not(.historicalFeedback-mixed),
+ [data-arena-motion=full] .historicalFeedback-attackLock:not(.historicalFeedback-mixed){animation:arenaRestrictionPulse .85s ease-out both}
+}
+.standardTcgField .historicalFeedback-lock{background:#344523ed;border-color:#cde58c;color:#f1ffd5}
+.standardTcgField .historicalFeedback-retreatLock{background:#493524ed;border-color:#ffc68e;color:#fff0dc}
+.standardTcgField .historicalFeedback-attackLock{background:#492d3ded;border-color:#ffb4c8;color:#ffe9ef}
