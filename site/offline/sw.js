@@ -50,6 +50,7 @@ self.addEventListener('fetch',e=>{
    // response from an old worker to populate the browser HTTP cache.
    const headers=new Headers(cached.headers);
    headers.set('Cache-Control','no-store');
+   headers.set('X-Ergo-Offline-Version',VERSION);
    headers.delete('Content-Length');headers.delete('Content-Encoding');
    return new Response(cached.body,{status:cached.status,statusText:cached.statusText,headers});})());return;
  }
@@ -123,7 +124,9 @@ async function inspectMedia(cache,href,type,hash){
 }
 self.addEventListener('message',e=>{
  const port=e.ports[0],m=e.data;
- if(!port||!e.source?.url||!new URL(e.source.url).pathname.startsWith('/offline/')||!['prepare','status','invalidate'].includes(m?.type))return;
+ if(!port||!e.source?.url||!new URL(e.source.url).pathname.startsWith('/offline/'))return;
+ if(m?.type==='version'){port.postMessage({type:'version',version:VERSION});return;}
+ if(!['prepare','status','invalidate'].includes(m?.type))return;
  const urls=Array.isArray(m.urls)?[...new Set(m.urls)].filter(x=>{try{return typeof x==='string'&&remoteCard(new URL(x));}catch{return false;}}):[];
  if(!Array.isArray(m.urls)||urls.length>500||urls.length!==new Set(m.urls).size||
     (m.type==='invalidate'&&(urls.length!==1||typeof m.hash!=='string'||! /^[0-9a-f]{64}$/.test(m.hash)))){

@@ -4,6 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#172635">
+<meta name="offline-build" content="ergo-offline-v1">
+<script id="offline-shell-guard">
+window.offlineShellReady=(async()=>{
+ const sw=navigator.serviceWorker,expected=document.querySelector('meta[name="offline-build"]').content;
+ if(!sw)return true;
+ let version;
+ try{
+  const reg=await sw.getRegistration('./');
+  const active=reg?.active??sw.controller;
+  if(!active)return true;
+  version=await new Promise(resolve=>{
+   const channel=new MessageChannel(),finish=value=>{clearTimeout(timer);channel.port1.close();resolve(value);};
+   const timer=setTimeout(()=>finish(null),1000);
+   channel.port1.onmessage=e=>finish(e.data?.version);
+   try{active.postMessage({type:'version'},[channel.port2]);}catch{finish(null);}
+  });
+ }catch{return true;}
+ if(!/^ergo-offline-(?:[a-f0-9]{40}|v[0-9]+)$/.test(version??'')||version===expected)return true;
+ const url=new URL(location.href);
+ if(url.searchParams.get('offlineRevision')!==version){
+  url.searchParams.set('offlineRevision',version);location.replace(url.href);
+ }
+ return false; // Never start training with a mismatched, partially updated shell.
+})();
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Ergos Pokémon Party · Offline</title>
 <link rel="manifest" href="./manifest.webmanifest">

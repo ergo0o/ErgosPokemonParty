@@ -55,7 +55,8 @@ jobs:
             if curl --fail --silent --show-error --max-time 25 "$base/sw.js?verify=$GITHUB_SHA" -o /tmp/live-offline-sw.js &&
                grep -Fq "const VERSION='ergo-offline-$GITHUB_SHA';" /tmp/live-offline-sw.js &&
                curl --fail --silent --show-error --max-time 25 "$base/?verify=$GITHUB_SHA" -o /tmp/live-offline-index.html &&
-               grep -Fq 'src="./offline.js"' /tmp/live-offline-index.html; then
+               grep -Fq 'src="./offline.js"' /tmp/live-offline-index.html &&
+               grep -Fq "name=\"offline-build\" content=\"ergo-offline-$GITHUB_SHA\"" /tmp/live-offline-index.html; then
               echo "Live offline shell revision verified: $GITHUB_SHA"
               exit 0
             fi

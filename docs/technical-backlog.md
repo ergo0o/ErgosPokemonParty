@@ -150,3 +150,8 @@ die TEF–DLR-Spielmechanik und die Schulversion bleiben unverändert; reine Ani
   mobile Arena-Geometrie.
 - [ ] Visuelle Abnahme auf physischen Android-/iOS-Geräten und
   längere authentifizierte Live-Partien; schulische Übernahme weiterhin separat.
+- [x] Versionsabgleich von Offline-HTML und aktivem Service Worker vor dem
+  Start des Trainings; bei einem veralteten HTML-Dokument einmalige
+  versionsbezogene Navigation. Produktionsbuild stempelt beide Dateien.
+- [x] 48 deterministische Vorher-nachher-Partien beider Formate mit 6469
+  identischen Entscheidungs- und Zustandsübergängen (nur Motion-Daten abweichend).

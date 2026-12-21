@@ -5,6 +5,10 @@ import {mountMiniTcgSetup} from '/src/mini-tcg-board.js';
 import {MINI_DECK_CARDS} from '/src/mini-tcg-catalog.js';
 import {HISTORICAL_ENGINE_CARDS} from '/src/bst-paf-engine-cards.js';
 import {offlineImageURLs} from '/src/offline-card-images.js';
+if(window.offlineShellReady&&!(await window.offlineShellReady)){
+ document.getElementById('packState').textContent='App-Version wird aktualisiert. Falls nötig, lade die Seite erneut.';
+ await new Promise(()=>{});
+}
 const cards={...MINI_DECK_CARDS,...HISTORICAL_ENGINE_CARDS};
 const cardsByImage=new Map(Object.values(cards).filter(c=>c.image).map(c=>[c.image,c]));
 const textImages=textImageCache();

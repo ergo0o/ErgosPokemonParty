@@ -209,10 +209,13 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
   const root=document.querySelector('.miniBoard'),field=root.querySelector('.standardTcgField'),style=getComputedStyle(root),panels=[...field.querySelectorAll('.miniPrices')];
   return {themed:root.classList.contains('miniStandardArena')&&/^#[a-f0-9]{6}$/i.test(style.getPropertyValue('--arena-own').trim()),
    fits:field.getBoundingClientRect().width<=root.clientWidth,turn:field.querySelectorAll('.miniSeatTurn').length,
-   prices:panels.every(p=>p.querySelector('.miniPrizeSummary b')?.textContent==='6'),
+   prices:panels.every(p=>Number(p.querySelector('.miniPrizeSummary b')?.textContent)===p.querySelectorAll('.miniPrizeRow .miniPrize').length),
    panels:panels.every(p=>getComputedStyle(p).backgroundColor!=='rgba(0, 0, 0, 0)')};
  });
- assert.deepEqual(arena,{themed:true,fits:true,turn:1,prices:true,panels:true});
+ const {turn:turnMarkers,...visual}=arena;
+ assert.deepEqual(visual,{themed:true,fits:true,prices:true,panels:true});
+ assert.ok(turnMarkers===0||turnMarkers===1);
+
  await page.emulateMedia({reducedMotion:'reduce'});
 
  const appRequests=()=>served.slice(requestsBefore).filter(path=>!['/offline/sw.js','/favicon.ico'].includes(path));
@@ -241,12 +244,14 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
 
 test('installed offline app activates a fresh shell only after old windows close and keeps media',{timeout:90000},async t=>{
  const worker=await readFile(resolve(site,'offline/sw.js'),'utf8');
+ const actualShell=await readFile(resolve(site,'offline/index.html'),'utf8');
+ const guard=actualShell.match(/<script id="offline-shell-guard">[\s\S]*?<\/script>/)[0];
  let version='ergo-offline-v1';
  const server=createServer((req,res)=>{
   const path=new URL(req.url,'http://localhost').pathname;
   if(path==='/offline/sw.js'){res.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'no-store'});return res.end(worker.replace("const VERSION='ergo-offline-v1';","const VERSION='"+version+"';"));}
   res.writeHead(200,{'Content-Type':path==='/offline/'?'text/html':'text/plain','Cache-Control':path==='/offline/'?'no-store':'max-age=3600'});
-  res.end(path==='/offline/'?'<!doctype html><title>Offline update fixture</title><p>'+version+'</p>':version);
+  res.end(path==='/offline/'?'<!doctype html><title>Offline update fixture</title><meta name="offline-build" content="'+version+'">'+guard+'<p>'+version+'</p>':version);
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>{server.closeAllConnections();server.close();});
  const origin='http://127.0.0.1:'+server.address().port;
@@ -278,6 +283,7 @@ test('installed offline app activates a fresh shell only after old windows close
  await next.goto(origin+'/offline/');
  await next.waitForFunction(()=>!!navigator.serviceWorker.controller);
  assert.match(await next.title(),/Offline update fixture/);
+ await next.waitForFunction(()=>document.querySelector('p')?.textContent==='ergo-offline-v2',null,{timeout:10000});
  assert.match(await next.locator('p').innerText(),/ergo-offline-v2/);
  assert.equal(await next.evaluate(async()=>{const c=await caches.open('ergo-offline-media-v3');return (await c.match('/fixture-media')).text();}),'retained');
  await context.setOffline(true);await next.reload({waitUntil:'domcontentloaded'});

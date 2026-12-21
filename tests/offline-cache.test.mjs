@@ -153,3 +153,26 @@ test('cached offline HTML is served with no-store while remaining available in v
  const result=await response;assert.equal(result.headers.get('Cache-Control'),'no-store');assert.equal(await result.text(),'<p>current shell</p>');
  assert.equal(await stored.clone().text(),'<p>current shell</p>');
 });
+
+test('offline shell version handshake returns only the worker revision for an offline client',()=>{
+ const callbacks={},origin='https://offline.test';
+ runInNewContext(read('offline/sw.js'),{URL,self:{location:{origin},addEventListener:(n,f)=>callbacks[n]=f}});
+ const messages=[];const send=url=>callbacks.message({ports:[{postMessage:m=>messages.push(m)}],source:{url},data:{type:'version'}});
+ send(origin+'/');assert.equal(messages.length,0);
+ send(origin+'/offline/');assert.equal(messages.length,1);assert.equal(messages[0].version,'ergo-offline-v1');
+});
+
+test('offline shell guard reloads a mismatched document at most once, and allows first use or matching versions',async()=>{
+ const script=read('offline/index.html').match(/<script id="offline-shell-guard">([\s\S]*?)<\/script>/)[1];
+ async function boot(version,href='https://offline.test/offline/',active=true){
+  const window={},navigations=[];
+  class Channel{constructor(){this.port1={close(){}};this.port2={deliver:msg=>this.port1.onmessage({data:msg})};}}
+  const worker={postMessage(m,[port]){assert.equal(m.type,'version');port.deliver({version});}};
+  runInNewContext(script,{window,URL,MessageChannel:Channel,setTimeout,clearTimeout,navigator:{serviceWorker:{getRegistration:async()=>({active:active?worker:null})}},document:{querySelector:()=>({content:'ergo-offline-v1'})},location:{href,replace:u=>navigations.push(u)}});
+  return {ready:await window.offlineShellReady,navigations};
+ }
+ assert.deepEqual(await boot('ergo-offline-v1'),{ready:true,navigations:[]});
+ assert.deepEqual(await boot('ergo-offline-v2'),{ready:false,navigations:['https://offline.test/offline/?offlineRevision=ergo-offline-v2']});
+ assert.deepEqual(await boot('ergo-offline-v2','https://offline.test/offline/?offlineRevision=ergo-offline-v2'),{ready:false,navigations:[]});
+ assert.deepEqual(await boot(null,undefined,false),{ready:true,navigations:[]});
+});
