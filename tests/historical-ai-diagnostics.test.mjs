@@ -193,3 +193,57 @@ test('Regigigas keeps Super Rod in hand as a late-game source of additional draw
  const d={player:0,prompt:'discard'};
  assert.ok(historicalDecisionScore(m.state,d,{kind:'card',card:'PAL/188'})<historicalDecisionScore(m.state,d,{kind:'card',card:'SVI/189'}));
 });
+
+test('Mew copies the actual strongest attack instead of overvaluing a single Fusion Strike Energy',()=>{
+ const m=fixture('mew-fusion-strike',mon('FST/114',['BRS/151']),{bench:[mon('FST/185'),mon('FST/124',['FST/244'])]},{active:mon('LOR/130')});
+ const d={player:0,prompt:'copyAttack'};
+ const score=(name,damage)=>historicalDecisionScore(m.state,d,{kind:'attackChoice',attack:{name,damage}});
+ assert.ok(score('Techno Blast',210)>score('Melodious Echo',0));
+ // Three Fusion Strike Energy yield 210, four yield 280; the copied attack must reflect this.
+ m.state.players[0].bench[1].energy.push('FST/244','FST/244','FST/244');
+ assert.ok(score('Melodious Echo',0)>score('Techno Blast',210));
+});
+test('Mew avoids drawing the entire deck with Fusion Strike System',()=>{
+ const m=fixture('mew-dte',mon('FST/114',['BRS/151']),{bench:[mon('FST/185'),mon('FST/185'),mon('FST/113'),mon('FST/113')],deck:Array(4).fill('SVI/194')});
+ const d={player:0,prompt:'action'};
+ assert.ok(historicalDecisionScore(m.state,d,{kind:'ability',card:'FST/185'})<0);
+});
+test('Banette, Rapid Strike and Toolbox preserve the mandatory draw instead of using Research',()=>{
+ for(const [deck,unit] of [['banette','SVI/88'],['rapid-strike-urshifu-inteleon','FST/79'],['zoroark-toolbox','EVS/103']]){
+  const m=fixture(deck,mon(unit),{hand:['SVI/189'],deck:Array(8).fill('SVI/194')});
+  assert.ok(historicalDecisionScore(m.state,{player:0,prompt:'action'},{kind:'play',card:'SVI/189'})<0,deck);
+ }
+});
+test('Rapid Strike retains a charged Rapid Strike Energy when a basic Energy can be returned instead',()=>{
+ const m=fixture('rapid-strike-urshifu-inteleon',mon('FST/79',['BST/140','SVE/3']));
+ const d={player:0,prompt:'returnAttached'};
+ const score=(card,index)=>historicalDecisionScore(m.state,d,{kind:'card',card,index});
+ assert.ok(score('SVE/3',1)>score('BST/140',0));
+});
+test('Toolbox preserves its last Energy if a transformation still needs an attachment',()=>{
+ const m=fixture('zoroark-toolbox',mon('EVS/103'),{hand:['BRS/151','SIT/68','PAL/185'],discard:['ASR/85'],bench:[mon('ASR/60')]});
+ const d={player:0,prompt:'discard'};
+ assert.ok(historicalDecisionScore(m.state,d,{kind:'card',card:'BRS/151'})<historicalDecisionScore(m.state,d,{kind:'card',card:'SIT/68'}));
+});
+test('Tachyon Bits puts counters on a devolution target to enable the last prize',()=>{
+ const m=fixture('iron-valiant-entei',mon('PAR/89'),{bench:[mon('BRS/22',['SVE/2'])],hand:['PAR/177','SVI/194'],prizes:['SVE/5']},{active:mon('LOR/79',[],{damage:30}),bench:[{stack:['SVI/87','SVI/88'],energy:[],damage:40}]});
+ const q=m.state.players[1],d={player:0,prompt:'tachyon'};
+ const score=target=>historicalDecisionScore(m.state,d,{kind:'target',target});
+ assert.ok(score(q.bench[0])>score(q.active));
+});
+test('Pidgeot Control recognizes Mew VMAX copying a powered attack despite zero printed damage',()=>{
+ const m=fixture('pidgeot-control',mon('PGO/55',['BRS/151','BRS/151']),{bench:[mon('PAL/40',['SVE/2'])]}, {active:mon('FST/114',['BRS/151']),bench:[mon('FST/185')],deck:['SVE/5','SVE/5']});
+ const p=m.state.players[0],d={player:0,prompt:'action'};
+ assert.ok(historicalDecisionScore(m.state,d,{kind:'retreat',target:p.bench[0],payment:[0,1]})>0);
+});
+test('Pidgeot Control uses Magma Basin to supply Chi-Yu with Fire Energy',()=>{
+ const m=fixture('pidgeot-control',mon('PGO/55'),{bench:[mon('PAL/40')],discard:['SVE/2'],hand:['BRS/144']});
+ const d={player:0,prompt:'action'};
+ assert.ok(historicalDecisionScore(m.state,d,{kind:'stadium',card:'BRS/144'})>0);
+});
+test('Mew copies Max Miracle through Safeguard when Techno Blast deals zero damage',()=>{
+ const m=fixture('mew-dte',mon('FST/114',['BRS/151']),{bench:[mon('FST/185'),mon('FST/114')]},{active:mon('PAL/97')});
+ const d={player:0,prompt:'copyAttack'};
+ const score=(name,damage)=>historicalDecisionScore(m.state,d,{kind:'attackChoice',attack:{name,damage}});
+ assert.ok(score('Max Miracle',130)>score('Techno Blast',210));
+});

@@ -197,10 +197,14 @@ function mewScore(state,d,a,p,q){
   if(id==='SIT/156')return p.vstarUsed?5:110;
   return 45;
  };
- const copyDamage=(target,base)=>q.active?damageAmount(state,target,q.active,base):0;
+ const fusionEnergy=field(p).reduce((n,v)=>n+v.energy.filter(e=>e==='FST/244').length,0);
+ const copyDamage=(target,base,ignoreTargetEffects=false)=>q.active?damageAmount(state,target,q.active,base,{ignoreTargetEffects}):0;
+ const copyBase=at=>at.name==='Melodious Echo'?70*fusionEnergy:at.damage;
+ const copies=benched(p).filter(v=>cardOf(v).fusionStrike).flatMap(v=>cardOf(v).attacks.filter(at=>at.name!=='Cross Fusion Strike'));
+ const copiedDamage=(v,bonus=0)=>Math.max(0,...copies.filter(at=>copyBase(at)>0).map(at=>copyDamage(v,copyBase(at)+bonus,at.name==='Max Miracle')));
  const damage=u=>{
   if(!u||!q.active||u.asleep||u.paralyzed)return 0;
-  if(top(u)==='FST/114'&&!gap(state,u,'CC')&&genesects.some(v=>v!==u)&&!miniAttackLocked(u,0,state.turn))return copyDamage(u,210);
+  if(top(u)==='FST/114'&&!gap(state,u,'CC')&&!miniAttackLocked(u,0,state.turn))return copiedDamage(u);
   if(top(u)==='FST/113'&&!gap(state,u,'PC'))return copyDamage(u,70);
   if(top(u)==='FST/185'&&!gap(state,u,'MMC'))return copyDamage(u,210);
   return 0;
@@ -210,15 +214,15 @@ function mewScore(state,d,a,p,q){
  if(prompt==='starter')return id==='FST/113'?300:100;
  if(prompt==='openingBench')return kind==='pass'?15:priority(id);
  if(prompt==='copyAttack'){
-  if(a.attack?.name==='Techno Blast')return 300;
-  if(a.attack?.name==='Melodious Echo')return 70*field(p).reduce((n,v)=>n+v.energy.filter(e=>e==='FST/244').length,0)+100;
-  if(a.attack?.name==='Psychic Leap')return 100;
-  return 0;
+  if(!a.attack)return 0;
+  const n=copyDamage(p.active,copyBase(a.attack),a.attack.name==='Max Miracle');
+  const lethal=q.active&&n>=remainingHp(state,q.active);
+  return n+(lethal?10000:0)+(a.attack.name==='Psychic Leap'&&mews.length>1&&p.active.damage>=100?60:0)-(a.attack.name==='Techno Blast'?5:0);
  }
  if(prompt==='returnUnit')return kind==='pass'?50:mews.length>1&&p.active.damage>=100?200:0;
  if(prompt==='action'){
   if(kind==='end')return 0;
-  if(kind==='ability'&&id==='FST/185')return p.deck.length>2?1500:-10;
+  if(kind==='ability'&&id==='FST/185')return p.deck.length>Math.max(0,field(p).filter(v=>cardOf(v).fusionStrike).length-p.hand.length)?1500:-10;
   if(kind==='ability'&&id==='SIT/156')return p.hand.some(energy)&&p.hand.includes('FST/114')?400:1250;
   if(kind==='bench')return priority(id)>60?900+priority(id):-10;
   if(kind==='evolve')return 1400;
@@ -232,9 +236,7 @@ function mewScore(state,d,a,p,q){
   }
   if(kind==='attack'){
    if(id==='PAR/177')return field(q).filter(v=>v.stack.length>1&&v.damage>=cardOf({...v,stack:v.stack.slice(0,-1)}).hp).length?1800:-20;
-   if(a.attack.name==='Melodious Echo')return 250+70*field(p).reduce((n,v)=>n+v.energy.filter(e=>e==='FST/244').length,0);
-   const raw=a.attack.name==='Cross Fusion Strike'?Math.max(currentDamage,70):a.attack.damage;
-   const power=a.attack.name==='Cross Fusion Strike'?raw:copyDamage(p.active,raw);
+   const power=a.attack.name==='Cross Fusion Strike'?currentDamage:copyDamage(p.active,copyBase(a.attack),a.attack.name==='Max Miracle');
    return power>=remainingHp(state,q.active)?10000:250+power+(a.attack.name==='Energy Mix'?90:0);
   }
   if(kind==='retreat')return damage(u)>currentDamage+50?600+damage(u):-10;
@@ -245,7 +247,12 @@ function mewScore(state,d,a,p,q){
    if(['FST/225','SVI/181'].includes(id))return field(p).length<5?1200:-20;
    if(['SVI/196','ASR/141'].includes(id))return mews.length<2||(!p.hand.includes('FST/114')&&mews.some(v=>top(v)==='FST/113'))?1150:genesects.length<3?500:-20;
    if(id==='LOR/162')return state.stadium?.id==='CRE/148'?1700:field(q).some(v=>v.tool)?600:-20;
-   if(id==='FST/236')return currentDamage>0&&q.active&&!ko&&currentDamage+30>=remainingHp(state,q.active)?1800:currentDamage>0&&!ko&&q.active&&currentDamage+60>=remainingHp(state,q.active)?850:-20;
+   if(id==='FST/236'){
+    if(!q.active||ko||!p.active||p.active.asleep||p.active.paralyzed)return -20;
+    const tablets=p.hand.filter(c=>c===id).length;
+    const improved=Math.max(0,...cardOf(p.active).attacks.filter((at,i)=>!gap(state,p.active,at.cost)&&!miniAttackLocked(p.active,i,state.turn)).map(at=>at.name==='Cross Fusion Strike'?copiedDamage(p.active,30*tablets):copyBase(at)>0?copyDamage(p.active,copyBase(at)+30*tablets,at.name==='Max Miracle'):0));
+    return improved>=remainingHp(state,q.active)&&improved>currentDamage?1800:-20;
+   }
    if(['BST/125','SVI/194','ASR/154'].includes(id))return benched(p).some(v=>damage(v)>currentDamage+50)?800:-20;
    if(['SVI/176','PAL/185'].includes(id))return p.hand.length<4&&p.deck.length>6?850:-20;
    if(id==='FST/233')return mews.some(v=>!ready(v))?950:-20;
@@ -710,6 +717,12 @@ function setupDeckScore(state,d,a,p,q){
   const extra=Math.min(fresh,Math.max(0,moves-(readyEntei?1:0)));
   if(prizes>=p.prizes.length&&hp<=20*(1+Math.min(fresh,moves)))return 9500;
   if(rondo<hp&&rondo+20*(1+extra)>=hp)return 800+prizes*100;
+  // Damage counters persist after devolution. Plan the final entry before returning to a TM attacker.
+  const tm=f.find(v=>(v.tool==='PAR/177'||p.hand.includes('PAR/177')&&!v.tool)&&!missingEnergy(v,'C',state,true)&&!v.asleep&&!v.paralyzed);
+  if(tm&&state.turn>1&&state.stadium?.id!=='TWM/153'&&(tm===p.active||moves>0)&&u.stack.length>1&&!u.energy.includes('TEF/161')&&!hasMiniTurnEffect(u,'attackProtection',state.turn)){
+   const previous=cardOf({...u,stack:u.stack.slice(0,-1)}),need=previous.hp-u.damage;
+   if(need>0&&need<=20*(1+Math.min(fresh,Math.max(0,moves-(tm===p.active?0:1)))))return (previous.prizeValue??1)>=p.prizes.length?9200:900+(previous.prizeValue??1)*100;
+  }
   return 500-hp+prizes*20;
  }
  if(pr==='selfDamage')return remainingHp(state,u)>60?200+(u!==p.active?100:0):-200;
@@ -855,7 +868,8 @@ function banetteScore(state,d,a,p,q){
   if(k==='play'){
    if(['FST/225','CRE/140','BST/129'].includes(id))return sh<2||ralts<2?1500:400;
    if(id==='SVI/196')return f.some(v=>top(v)==='SVI/87'||top(v)==='SIT/68'||top(v)==='SIT/67')?1450:500;
-   if(id==='PAL/185'||id==='SVI/189')return p.deck.length>5&&p.hand.length<5?1300:-20;
+   if(id==='SVI/189')return p.deck.length>7&&p.hand.length<5?1300:-20;
+   if(id==='PAL/185')return p.deck.length+p.hand.length-1>p.prizes.length&&(p.deck.length<=5?p.hand.length-1>p.prizes.length:p.hand.length<5)?1300:-20;
    if(id==='PAR/171')return f.some(v=>v.damage>=100&&(v!==p.active||benched(p).some(w=>power(w)>=50)))?1750:-20;
    if(id==='PAL/188')return p.deck.length<12||p.discard.filter(basicEnergy).length>=4?900:-20;
   }
@@ -990,9 +1004,9 @@ function rapidScore(state,d,a,p,q){
   let raw=at.damage;const x=top(v);
   if(x==='BST/88'&&i===0)raw+=v.movedTurn===state.turn?120:0;
   if(x==='BST/88'&&i===1){const vals=field(q).map(t=>{const n=damageAmount(state,v,t,120),hp=remainingHp(state,t);return n>=hp?750+(cardOf(t).prizeValue??1)*100:n;}).sort((a,b)=>b-a);return vals.slice(0,2).reduce((a,b)=>a+b,0)-60;}
-  if(x==='EVS/83'&&i===0)return p.yogaLoopTurn===p.turns-1?-20:field(q).some(w=>remainingHp(state,w)<=20)?1800:-20;
+  if(x==='EVS/83'&&i===0)return p.yogaLoopTurn===p.turns-1?-20:field(q).some(w=>remainingHp(state,w)<=20&&!lostCounterProtected(state,q,w))?1800:-20;
   if(x==='FST/79')raw+=v.energy.length?70:0;
-  const n=damageAmount(state,v,q.active,raw);return n>=remainingHp(state,q.active)?1200:n+(x==='FST/78'&&i===1?20:0);
+  const n=damageAmount(state,v,q.active,raw);return n>=remainingHp(state,q.active)?((cardOf(q.active).prizeValue??1)>=p.prizes.length?10000:1200):n+(x==='FST/78'&&i===1?20:0);
  }
  const power=v=>v?Math.max(0,...cardOf(v).attacks.map((at,i)=>value(v===p.active?v:{...v,movedTurn:state.turn},i,at))):0,cur=power(p.active);
  const gapGain=(v,e)=>gap(state,v,cost(v))-gap(state,{...v,energy:[...v.energy,e]},cost(v));
@@ -1020,11 +1034,17 @@ function rapidScore(state,d,a,p,q){
    if(['ASR/147','OBF/186'].includes(id))return p.hand.length<7?1500:800;
    if(id==='SVI/171')return p.discard.filter(e=>e==='SVE/3').length>=1&&p.hand.filter(e=>e==='SVE/3').length<2?1550:-20;
    if(id==='CRE/146')return f.some(v=>gapGain(v,'SVE/3')>0&&cardOf(v).name.includes(' V'))?1600:-20;
-   if(['PAL/185','SVI/189','BST/128'].includes(id))return p.deck.length>5&&p.hand.length<5?1250:-20;
+   if(id==='SVI/189')return p.deck.length>7&&p.hand.length<5?1250:-20;
+   if(id==='PAL/185')return p.deck.length+p.hand.length-1>p.prizes.length&&(p.deck.length<=5?p.hand.length-1>p.prizes.length:p.hand.length<5)?1250:-20;
+   if(id==='BST/128')return p.deck.length>5&&p.hand.length<5?1250:-20;
    if(id==='BST/125')return benched(p).some(v=>power(v)>cur+50||top(v)==='BST/88'&&gap(state,v,'F')===0&&cur<150)?1200:-20;
   }
  }
- if(pr==='returnAttached')return k==='pass'?0:id==='BST/140'?300:100;
+ if(pr==='returnAttached'){
+  const v=p.active;if(k==='pass')return 0;
+  const after={...v,energy:v.energy.filter((_,i)=>i!==a.index)};
+  return 300-gap(state,after,cost(v))*100+(id==='BST/140'?10:0);
+ }
  if(pr==='accelerate')return !u?0:gapGain(u,'SVE/3')*200+(u===p.active?100:0);
  if(pr==='moveCountersFrom')return field(q).some(v=>v!==u&&remainingHp(state,v)<=Math.min(20,u.damage))?300+u.damage:u.damage;
  if(pr==='moveCountersTo')return remainingHp(state,u)<=d.context.available?2000+(cardOf(u).prizeValue??1)*100:100-remainingHp(state,u);
@@ -1099,6 +1119,7 @@ function toolboxScore(state,d,a,p,q){
   }
   if(k==='attach'){
    const after={...u,energy:[...u.energy,id]};
+   if(id==='PAL/190'&&u!==p.active&&cur>=1000&&power(after)<cur)return -20;
    // A second attack can require a different type even if the primary cost is met.
    if(cid!=='EVS/103'&&power(u)<1000&&power(after)>=1000&&(u===p.active||id==='PAL/190'&&cur<1000))return 1850;
    const gain=gap(state,u,costFor(cid))-gap(state,after,costFor(cid));
@@ -1114,7 +1135,9 @@ function toolboxScore(state,d,a,p,q){
    if(['FST/225','BST/129'].includes(id))return zor<3||ralts<2?1650:-20;
    if(id==='SVI/196')return zor<2||f.some(v=>top(v)==='EVS/102'||top(v)==='ASR/60')?1500:-20;
    if(id==='LOR/153')return f.some(v=>top(v)==='EVS/102'||top(v)==='ASR/60')?1800:950;
-   if(['PAL/185','SVI/189','BRS/138','EVS/164'].includes(id))return p.deck.length>4&&p.hand.length<5?1300:-20;
+   if(id==='SVI/189')return p.deck.length>7&&p.hand.length<5?1300:-20;
+   if(id==='PAL/185')return p.deck.length+p.hand.length-1>p.prizes.length&&(p.deck.length<=5?p.hand.length-1>p.prizes.length:p.hand.length<5)?1300:-20;
+   if(['BRS/138','EVS/164'].includes(id))return p.deck.length>4&&p.hand.length<5?1300:-20;
    if(id==='PAL/188')return p.deck.length<8||p.discard.filter(x=>['EVS/102','EVS/103'].includes(x)).length>=3?1250:-20;
    if(['PAL/172','PAR/160'].includes(id))return benched(q).some(v=>reachable(v)>=1000&&((cardOf(v).prizeValue??1)>1||reachable(v)>=10000)&&reachable(v)>reachable(q.active)+100)?1850:-20;
    if(id==='LOR/167')return p.discard.includes('EVS/102')&&f.some(v=>top(v)==='ASR/60')&&zor<2?1050:-20;
@@ -1123,7 +1146,10 @@ function toolboxScore(state,d,a,p,q){
  if(pr==='recover'&&d.source==='EVS/103')return transformValue(id);
  if(pr==='discardAttached'&&top(p.active)==='PAF/12')return k==='pass'?0:100;
  if(pr==='recycle'&&d.source==='PAL/188')return k==='pass'?20:attackers.includes(id)?-50:id==='EVS/102'||id==='EVS/103'?220:prio(id);
- if(pr==='discard')return attackers.includes(id)?350+transformValue(id)*.05:-prio(id);
+ if(pr==='discard'){
+  if(energy(id)&&p.hand.filter(energy).length===1&&!state.attached&&p.active&&(top(p.active)==='EVS/103'||gap(state,p.active,costFor(top(p.active)))>0))return -500;
+  return attackers.includes(id)?350+transformValue(id)*.05:-prio(id);
+ }
  if(pr==='thortonTarget')return cid==='EVS/102'?-20:100;
  if(['switch','promote','forcedSwitch'].includes(pr))return power(u)+(cid==='EVS/103'?200:0)+prio(cid);
  if(['searchHand','searchBench','recover','recycle'].includes(pr))return k==='pass'?0:prio(id);
@@ -1141,6 +1167,7 @@ function controlScore(state,d,a,p,q){
   if(gap(state,v,at.cost))return 0;
   if(x==='LOR/70')return q.lostZone.length>=10?120:0;
   if(x==='LOR/131'&&i===1)return q.lostZone.length>=10&&!q.vstarUsed?280:0;
+  if(x==='FST/114'&&i===0)return Math.max(0,...benched(q).filter(w=>cardOf(w).fusionStrike).flatMap(w=>cardOf(w).attacks.filter(a=>a.name!=='Cross Fusion Strike').map(a=>a.name==='Melodious Echo'?70*field(q).reduce((n,z)=>n+z.energy.filter(e=>e==='FST/244').length,0):a.damage)))-20*v.energy.filter(e=>e==='BRS/151').length;
   if(x==='PAR/124'&&i===0)return 300;
   if(x==='PAL/97')return 70;
   if(x==='PAR/139')return q.hand.length>=2?150:50;
@@ -1151,7 +1178,7 @@ function controlScore(state,d,a,p,q){
  })) :0;
  const trap=v=>v?Math.max(0,retreatCost(v,state)*50+(!v.energy.length?150:0)-threat(v)*2-(top(v)==='LOR/79'&&q.lostZone.length<10?100:0)):0;
  const wall=v=>v&&top(v)==='PAL/97'&&q.active&&(/ V(?:MAX|STAR)?$| ex$/.test(cardOf(q.active).name))&&!historicalAbilityDisabled(state,v)
-  &&!(['LOR/130','LOR/131','PAR/124'].includes(top(q.active))&&threat(q.active)>=70)?240:0;
+  &&!(['LOR/130','LOR/131','PAR/124','FST/114'].includes(top(q.active))&&threat(q.active)>=70)?240:0;
  const trapped=active==='PGO/55'&&q.active&&!historicalAbilityDisabled(state,p.active)&&threat(q.active)<60;
  const priority=x=>{
   if(x==='PGO/55')return snorlax?30:300;
@@ -1181,7 +1208,7 @@ function controlScore(state,d,a,p,q){
   if(top(v)==='LOR/71'&&i===0)return trap(q.active)>100?100:10;
   if(top(v)==='ASR/50'&&i===0)return q.hand.length>2?130:35;
   const n=damageAmount(state,v,q.active,at.damage);
-  return n>=remainingHp(state,q.active)?800:n;
+  return n>=remainingHp(state,q.active)?((cardOf(q.active).prizeValue??1)>=p.prizes.length?10000:800):n;
  };
  const power=v=>v?Math.max(0,...cardOf(v).attacks.map((at,i)=>attackValue(v,at,i))):0;
  const promote=v=>!v?0:top(v)==='PGO/55'&&trap(q.active)>70?500:wall(v)+power(v)+(top(v)==='PGO/55'?55:0);
@@ -1201,9 +1228,12 @@ function controlScore(state,d,a,p,q){
    return gain?850+gain*100+(u===p.active?100:0):-20;
   }
   if(k==='retreat')return !trapped&&promote(u)>promote(p.active)+60?800+promote(u):-20;
-  if(k==='attack')return trapped&&q.deck.length>2&&cardOf(q.active).hp<=a.attack.damage?-20:100+attackValue(p.active,a.attack,a.attackIndex);
-  if(k==='stadium')return id==='EVS/161'&&!f.some(v=>top(v)==='ASR/50')?850:id==='PAL/171'&&!snorlax?1000:state.stadium&&state.stadium.owner!==p.index?900:-20;
-  if(k==='useStadium')return f.length<4&&p.deck.length>5?1400:-20;
+  if(k==='attack'){const value=attackValue(p.active,a.attack,a.attackIndex);return value<10000&&trapped&&q.deck.length>2&&damageAmount(state,p.active,q.active,a.attack.damage)>=remainingHp(state,q.active)?-20:100+value;}
+  if(k==='stadium')return id==='BRS/144'&&p.discard.includes('SVE/2')&&benched(p).some(v=>cardOf(v).type==='Fire'&&remainingHp(state,v)>20&&cardOf(v).attacks.some(at=>gap(state,v,at.cost)>0))?1350:id==='EVS/161'&&!f.some(v=>top(v)==='ASR/50')?850:id==='PAL/171'&&!snorlax?1000:state.stadium&&state.stadium.owner!==p.index?900:-20;
+  if(k==='useStadium'){
+   if(id==='BRS/144')return benched(p).some(v=>cardOf(v).type==='Fire'&&remainingHp(state,v)>20&&cardOf(v).attacks.some(at=>gap(state,v,at.cost)>gap(state,{...v,energy:[...v.energy,'SVE/2']},at.cost)))?1450:-20;
+   return f.length<4&&p.deck.length>5?1400:-20;
+  }
   if(k==='play'){
    if(['FST/225','SVI/181','SVI/196'].includes(id))return !snorlax||!pidgey&&!pidgeot?1700:-20;
    if(id==='SVI/191')return 1900;
@@ -1220,11 +1250,12 @@ function controlScore(state,d,a,p,q){
    if(id==='CRE/149'||id==='ASR/146')return !snorlax&&p.prizes.length>0&&!p.hand.includes('PGO/55')?1300:-20;
    if(id==='SVI/186')return !pidgeot&&p.deck.length>4?1200:-20;
    if(id==='ASR/154')return !trapped&&benched(p).some(v=>promote(v)>promote(p.active)+60)?1550:-20;
-   if(id==='PAL/185')return p.deck.length>5&&p.hand.length<4?1200:-20;
+   if(id==='PAL/185')return p.deck.length<=5&&q.deck.length>p.deck.length&&p.hand.length-1>p.prizes.length?1650:p.deck.length>5&&p.hand.length<4?1200:-20;
    if(id==='LOR/162')return state.stadium?.id==='CRE/148'&&pidgeot?1700:-20;
    return -20;
   }
  }
+ if(pr==='accelerate'&&d.source==='BRS/144')return remainingHp(state,u)<=20?-1000:Math.max(0,...cardOf(u).attacks.map(at=>gap(state,u,at.cost)-gap(state,{...u,energy:[...u.energy,'SVE/2']},at.cost)))*250;
  if(pr==='gust')return trap(u);
  if(pr==='erikaTarget')return 200-(cardOf({stack:[id]}).attacks[0]?.damage??0)+cardOf({stack:[id]}).retreat*20;
  if(pr==='foeHand'||pr==='millItems')return k==='pass'?-10:switchOutCards.includes(id)?500:['SVI/196','SVI/181','PAL/188','SVI/182','SVI/191'].includes(id)?200:100;
