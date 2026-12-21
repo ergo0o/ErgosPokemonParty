@@ -171,3 +171,21 @@ test('reconnect while a write is in flight queues exactly one read and never ret
  assert.deepEqual(calls,['lobby/current','match/current','match/play','match/current']);
  x.ctx.TCGLobby.stop();
 });
+
+test('30 consecutive server-side match disappearances refresh the directory immediately and reject stale device callbacks',async()=>{
+ const status={textContent:''},area={textContent:'',children:[]},host={isConnected:true,innerHTML:'',querySelector(s){return s==='#lobbyBody'?area:status}};
+ let id=0,missing=false,action,reads=0,writes=0;
+ const x=context({escapeStat:String,TCGAccount:{online:true,testing:false,name:'Alice'},TCGPauseOverlay:{show(){}},TCGOnline:{stop(){},render(a,m,fn){action=fn},status(){}},TCGMESOnline:{stop(){}},TCGTransport:{async request(route){
+  if(route==='lobby/current'){reads++;return {lobby:{code:'code-'+id,matchStarted:true},open:[],running:[],requests:[]};}
+  if(route==='match/current'){if(missing){missing=false;id++;return {match:null};}return {match:{id:String(id),mode:'catch',phase:'active',revision:0}};}
+  writes++;throw Error('unexpected write');
+ }}});
+ x.load('lobby.js');x.ctx.TCGLobby.open(host);
+ try{
+  await tick();await tick();
+  for(let i=0;i<30;i++){
+   const stale=action;missing=true;x.listeners.online();await tick();await tick();
+   assert.equal(reads,i+2);assert.notEqual(action,stale);await stale('play',{revision:0});assert.equal(writes,0);
+  }
+ }finally{x.ctx.TCGLobby.stop();}
+});
