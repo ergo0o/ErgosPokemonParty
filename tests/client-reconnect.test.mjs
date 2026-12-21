@@ -139,3 +139,19 @@ test('reconnect sends the current match identity and ignores callbacks belonging
  assert.equal(posts[0].gameId,'two');assert.equal(posts[0].lobbyCode,'code-two');
  x.ctx.TCGLobby.stop();
 });
+
+test('stale offline callbacks and timed-out responses cannot send or retry a previous account request',async()=>{
+ let rejectOld,calls=0;
+ const account={online:true,name:'Alice',generation:1,invalidateSession(){throw Error('must not invalidate new account');}};
+ const x=context({TCGAccount:account,fetch:async()=>{calls++;return new Promise((_,reject)=>rejectOld=reject);}});
+ x.load('party-transport.js');
+ const old=x.ctx.TCGTransport.request('lobby/current',{account:'Alice'});
+ account.name='Bob';account.generation++;
+ rejectOld(Error('network lost'));
+ await assert.rejects(old,e=>e.status===401);
+ await assert.rejects(x.ctx.TCGTransport.request('lobby/ready',{method:'POST',body:{ready:true},account:'Alice'}),e=>e.status===401);
+ assert.equal(calls,1);
+ account.online=false;
+ await assert.rejects(x.ctx.TCGTransport.request('lobby/current',{account:'Bob'}),e=>e.status===401);
+ assert.equal(calls,1);
+});

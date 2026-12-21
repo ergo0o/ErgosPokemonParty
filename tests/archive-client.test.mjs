@@ -61,3 +61,16 @@ test('late replay file errors allow selecting the same file again',async()=>{
  await upload.onchange({target:{files:[{size:5,text:async()=>'null'}]}});
  assert.match(nodes['#replayImportStatus'].textContent,/Ungültiges Replay/);assert.equal(upload.value,'');assert.equal(opened.length,0);
 });
+
+test('archive rejects non-progressing pagination without losing loaded rows or duplicating requests',async()=>{
+ const nodes=Object.fromEntries(['matchArchiveList','moreMatches','matchArchiveStatus','replayImport','replayImportStatus'].map(id=>['#'+id,{isConnected:true,querySelectorAll:()=>[]}]));
+ const row=id=>({game_id:id,player0_name:id,player1_name:'Opponent',winner:null,ended_at:1000,score0:0,score1:0,mode:'catch',end_reason:'admin',duration_ms:10});
+ let count=0,resolveSecond;
+ const ctx=vm.createContext({MESEngine:{deckNames:{}},TCGAccount:{admin:true,name:'admin'},info:()=>({querySelector:id=>nodes[id]}),window:{TCGTransport:{request:async()=>{count++;if(count===1)return {results:[row('first')],nextCursor:{endedAt:1000,id:'first'}};if(count===2)return new Promise(r=>resolveSecond=r);return {results:[row('older')],nextCursor:null};}}}});
+ vm.runInContext(script+'\nopenMatchArchive();',ctx);await new Promise(r=>setImmediate(r));
+ const more=nodes['#moreMatches'],list=nodes['#matchArchiveList'],status=nodes['#matchArchiveStatus'];
+ const pending=more.onclick();await more.onclick();assert.equal(count,2);
+ resolveSecond({results:[row('duplicate')],nextCursor:{endedAt:1000,id:'first'}});await pending;
+ assert.match(status.textContent,/Ungültige Archivseite/);assert.match(list.innerHTML,/first/);assert.doesNotMatch(list.innerHTML,/duplicate/);
+ await more.onclick();assert.match(list.innerHTML,/older/);assert.equal(more.hidden,true);assert.equal(count,3);
+});

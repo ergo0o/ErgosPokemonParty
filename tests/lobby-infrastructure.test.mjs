@@ -509,3 +509,14 @@ test('a legitimate password change invalidates an outstanding recovery code',{ti
  assert.equal((await x.call('security/recover',null,{username:'Evoli',code,newPassword:'different-password-now'})).status,403);
  assert.equal((await x.call('login',null,{username:'Evoli',password:'new-legitimate-password'})).status,200);
 });
+
+test('delayed logout revokes only its captured token and never clears a newer browser cookie',async t=>{
+ const x=setup(t),alice=await x.register('Bisasam');
+ const barrier=gate();let stalled=false;
+ x.setBefore(async sql=>{if(!stalled&&sql.startsWith('DELETE FROM party_sessions WHERE token_hash=')){stalled=true;barrier.enter();await barrier.releasePromise;}});
+ const logout=x.call('logout',alice,{},'POST','Bisasam');await barrier.entered;
+ const login=await x.call('login',alice,{username:'Bisasam',password});assert.equal(login.status,200);
+ barrier.release();const old=await logout;assert.equal(old.status,200);assert.equal(old.cookie,undefined);
+ assert.equal((await x.call('profile',alice)).status,401);
+ assert.equal((await x.call('profile',login.cookie)).status,200);
+});
