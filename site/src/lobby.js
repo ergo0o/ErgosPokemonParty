@@ -6,9 +6,9 @@ const badge=n=>window.partyAccountBadge?.(n)||escapeStat(n),esc=escapeStat,goal=
 const modeOptions='<option value="catch">Pokémon Catch</option><option value="mes">Mein erstes Spiel</option><option value="tcg">Kleines TCG · 30 Karten</option><option value="standard-tcg">Grosses TCG · TEF–DLR · 60 Karten</option><option disabled>BST–PAF · in Vorbereitung</option>';
 const variantFor=(mode,goal='short')=>mode==='standard-tcg'?'standard':mode==='tcg'?'mini':mode==='mes'?'standard':goal;
 const modeFor=mode=>mode==='standard-tcg'?'tcg':mode;
-function matchActionFor(id,g){return (action,body)=>{if(g!==generation||match?.id!==id)return;return runMatch(action,body);};}
+function matchActionFor(id,g){return (action,body)=>{if(g!==generation||match?.id!==id)return;if(body?.revision!==undefined&&Number.isSafeInteger(match.revision)&&body.revision!==match.revision){resume();return;}return runMatch(action,body);};}
 function stopViews(){window.TCGOnline?.stop();window.TCGMESOnline?.stop();miniModule?.stopMiniTcgOnline();}
-async function drawMini(area){const id=match.id,g=generation;try{miniModule??=await import('./mini-tcg-board.js?v=feedback5');if(g!==generation||id!==match?.id)return;miniModule.renderMiniTcgOnline(match,matchActionFor(id,g));}catch(e){if(g===generation)area.textContent=e.message;}}
+async function drawMini(area){const id=match.id,g=generation;try{miniModule??=await import('./mini-tcg-board.js?v=feedback6');if(g!==generation||id!==match?.id)return;miniModule.renderMiniTcgOnline(match,matchActionFor(id,g));}catch(e){if(g===generation)area.textContent=e.message;}}
 function stop(){resumeQueued=false;lookupMisses=0;TCGPauseOverlay.show(false);paused=false;sessionEnded=false;stopViews();match=null;generation++;clearTimeout(timer);host=null;pending=false;lobby=null;failures=0;directory={open:[],running:[],requests:[],tournament:null};}
 async function api(action,body,group='lobby'){const j=await window.TCGTransport.request(group+'/'+action,{method:body===undefined?'GET':'POST',body,account:TCGAccount.name});return group==='match'?j.match:j;}
 function endSession(status){resumeQueued=false;sessionEnded=true;match=null;lobby=null;stopViews();TCGPauseOverlay.show(false);host.querySelector('#lobbyBody').textContent='Bitte melde dich über die Startseite erneut an.';status.textContent='Sitzung abgelaufen oder Konto gewechselt.';}

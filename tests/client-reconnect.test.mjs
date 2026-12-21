@@ -214,3 +214,29 @@ test('two independent sessions handle disappearing initial matches with one imme
   assert.deepEqual(b.stats(),{reads:3,lookup:3,renders:1,posts:0});
  }finally{a.x.ctx.TCGLobby.stop();b.x.ctx.TCGLobby.stop();}
 });
+
+test('two independent devices discard stale actions in the same match across 60 revision changes',async()=>{
+ let revision=0,writes=0,reads=0;
+ function device(account){
+  const status={textContent:''},area={textContent:'',children:[]},host={isConnected:true,innerHTML:'',querySelector:s=>s==='#lobbyBody'?area:status};
+  let send;
+  const x=context({escapeStat:String,TCGAccount:{online:true,testing:false,name:account},TCGPauseOverlay:{show(){}},TCGOnline:{stop(){},render(a,m,fn){send=fn;},status(){}},TCGMESOnline:{stop(){}},TCGTransport:{async request(route,o){
+   assert.equal(o.account,account);
+   if(route==='lobby/current')return {lobby:{code:'same',matchStarted:true},open:[],running:[],requests:[]};
+   if(route==='match/current')reads++;
+   else{writes++;assert.equal(o.body.revision,revision);revision++;}
+   return {match:{id:'same',mode:'catch',phase:'active',revision}};
+  }}});
+  x.load('lobby.js');x.ctx.TCGLobby.open(host);return {x,send:(...args)=>send(...args)};
+ }
+ const a=device('Alice'),b=device('Bob');
+ try{
+  await tick();await tick();
+  for(let i=0;i<60;i++){
+   const old=revision;await a.send('play',{revision:old});
+   b.x.listeners.online();await tick();await tick();
+   const before=reads;await b.send('play',{revision:old});await tick();await tick();
+   assert.equal(writes,i+1);assert.equal(reads,before+1);
+  }
+ }finally{a.x.ctx.TCGLobby.stop();b.x.ctx.TCGLobby.stop();}
+});
