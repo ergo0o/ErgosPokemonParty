@@ -144,3 +144,52 @@ test('Pidgeot Control wins rather than spends a turn searching when Chi-Yu can m
  play(m,a=>a.kind==='attack'&&a.card==='PAL/40');
  assert.equal(m.state.result?.winner,0);assert.equal(m.state.result?.reason,'deck');
 });
+
+test('Regigigas refuses Research when it would remove the final mandatory draw',()=>{
+ const m=fixture('regigigas',mon('ASR/75',['SVE/6','SVE/6','SVE/8']),{hand:['SVI/189'],deck:Array(8).fill('SVE/6')});
+ const a=m.decision.options.find(a=>a.card==='SVI/189'&&a.kind==='play');
+ assert.ok(a);assert.ok(historicalDecisionScore(m.state,m.decision,a)<0);
+});
+test('Regigigas uses Iono to rebuild a small deck if a mandatory draw remains',()=>{
+ const m=fixture('regigigas',mon('ASR/75'),{hand:['PAL/185','SVE/6','SVE/8','SVI/194'],deck:Array(3).fill('SVE/6'),prizes:['SVE/5','SVE/5']});
+ const a=m.decision.options.find(a=>a.card==='PAL/185'&&a.kind==='play');
+ assert.ok(a);assert.ok(historicalDecisionScore(m.state,m.decision,a)>0);
+});
+test('Tachyon Bits plans two entries to set up an Entei knockout',()=>{
+ const m=fixture('iron-valiant-entei',mon('PAR/89'),{bench:[mon('PAR/89'),mon('BRS/22',['SVE/2','SVE/2'])],hand:['SVI/194','SVI/194'],deck:Array(10).fill('SVI/189')},{active:mon('LOR/130',[],{damage:100}),bench:[mon('LOR/79',[],{damage:30})]});
+ const q=m.state.players[1],d={player:0,prompt:'tachyon'};
+ const score=target=>historicalDecisionScore(m.state,d,{kind:'target',target});
+ assert.ok(score(q.active)>score(q.bench[0]));
+});
+test('Toolbox gusts the opponent whose weakness enables an immediate transformed knockout',()=>{
+ const m=fixture('zoroark-toolbox',mon('EVS/103'),{discard:['ASR/85'],hand:['PAL/192','PAR/160'],prizes:Array(4).fill('SVE/5')},{active:mon('LOR/130'),bench:[mon('SVI/81'),mon('ASR/46')],prizes:Array(3).fill('SVE/5')});
+ const q=m.state.players[1],d={player:0,prompt:'gust'};
+ const score=target=>historicalDecisionScore(m.state,d,{kind:'target',target});
+ assert.ok(score(q.bench[0])>score(q.bench[1]));
+ assert.equal(ai(m).card,'PAR/160');
+ play(m,a=>a.kind==='play'&&a.card==='PAR/160');assert.equal(ai(m).target,q.bench[0]);
+});
+test('Control prioritizes discarding Cross Switcher over generic search items',()=>{
+ const m=fixture('pidgeot-control',mon('PGO/55'));
+ const d={player:0,prompt:'millItems'};
+ const score=card=>historicalDecisionScore(m.state,d,{kind:'card',card});
+ assert.ok(score('FST/230')>score('SVI/196'));
+});
+test('Gholdengo removes Safeguard with Cologne when Make It Rain would win',()=>{
+ const m=fixture('gholdengo',mon('PAR/139',['SVE/8']),{hand:['ASR/136','SVE/3','SVE/8'],prizes:['SVE/5']},{active:mon('PAL/97')});
+ const a=m.decision.options.find(a=>a.kind==='play'&&a.card==='ASR/136');
+ assert.ok(a);assert.ok(historicalDecisionScore(m.state,m.decision,a)>0);
+ play(m,a=>a.kind==='play'&&a.card==='ASR/136');
+ assert.equal(ai(m).attack?.name,'Make It Rain');
+});
+
+test('Regigigas never activates PokéStop with three or fewer cards just because a species is missing',()=>{
+ const m=fixture('regigigas',mon('ASR/75'),{deck:Array(4).fill('SVE/6')});
+ const d={player:0,prompt:'action'};
+ assert.ok(historicalDecisionScore(m.state,d,{kind:'useStadium',card:'PGO/68'})<0);
+});
+test('Regigigas keeps Super Rod in hand as a late-game source of additional draws',()=>{
+ const m=fixture('regigigas',mon('ASR/75'),{hand:['PAL/188','SVI/189'],deck:Array(8).fill('SVE/6')});
+ const d={player:0,prompt:'discard'};
+ assert.ok(historicalDecisionScore(m.state,d,{kind:'card',card:'PAL/188'})<historicalDecisionScore(m.state,d,{kind:'card',card:'SVI/189'}));
+});
