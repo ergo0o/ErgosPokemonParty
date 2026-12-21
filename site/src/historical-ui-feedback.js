@@ -21,6 +21,26 @@ export function feedbackEnabled(){
 export function setFeedbackEnabled(value){
   preference=Boolean(value);try{globalThis.localStorage?.setItem(feedbackKey,preference?'on':'off');storageWriteFailed=false;}catch{storageWriteFailed=true;}
 }
+export const arenaPreferenceKey='ergo-arena-preferences-v1';
+const arenaDefaults=Object.freeze({colour:'matchup',motion:'full'});
+const allowedArena={colour:['matchup','deck','neutral'],motion:['calm','full']};
+let arenaSaved={...arenaDefaults},arenaWriteFailed=false;
+export function arenaPreferences(){
+  if(!arenaWriteFailed)try{
+    const raw=globalThis.localStorage?.getItem(arenaPreferenceKey);
+    if(raw!==undefined){
+      const saved=raw===null?{}:JSON.parse(raw);
+      for(const k of Object.keys(arenaDefaults))arenaSaved[k]=allowedArena[k].includes(saved?.[k])?saved[k]:arenaDefaults[k];
+    }
+  }catch{}
+  return {...arenaSaved};
+}
+export function setArenaPreference(key,value){
+  if(!Object.hasOwn(allowedArena,key)||!allowedArena[key].includes(value))return false;
+  arenaSaved={...arenaPreferences(),[key]:value};
+  try{globalThis.localStorage?.setItem(arenaPreferenceKey,JSON.stringify(arenaSaved));arenaWriteFailed=false;}catch{arenaWriteFailed=true;}
+  return true;
+}
 export function consecutiveOnlineMotion(previous,next){
   return !!(previous?.id===next.id&&previous.game&&next.game&&previous.you===next.you&&previous.spectator===next.spectator&&previous.sequence+1===next.sequence);
 }
@@ -57,6 +77,25 @@ export function arenaTheme(state,decks,cards,{spectator=false}={}){
   ownType??=state.turn||!spectator?cardType(own.active):null;
   const foeType=state.turn?cardType(foe.active):null;
   return {own:palette[ownType]??'#91c3b8',foe:palette[foeType]??'#93a7c0'};
+}
+
+const patternFor=colour=>({
+  '#79cc8c':'grass','#f5a36b':'fire','#76b9ed':'water','#f0d36f':'lightning',
+  '#c9a2ef':'psychic','#dfaf8a':'fighting','#9ba8ce':'darkness','#b8c9d1':'metal',
+  '#e3c783':'dragon','#b5c5d0':'neutral'
+})[colour]??'neutral';
+export function arenaAppearance(state,decks,cards,options={},prefs=arenaPreferences()){
+  const theme=arenaTheme(state,decks,cards,options);
+  const own=prefs.colour==='neutral'?'#91c3b8':theme.own;
+  const foe=prefs.colour==='matchup'?theme.foe:'#93a7c0';
+  return {own,foe,ownPattern:patternFor(own),foePattern:patternFor(foe),motion:prefs.motion==='calm'?'calm':'full'};
+}
+export function applyArenaAppearance(root,appearance){
+  root.style.setProperty('--arena-own',appearance.own);
+  root.style.setProperty('--arena-foe',appearance.foe);
+  root.dataset.arenaOwnPattern=appearance.ownPattern;
+  root.dataset.arenaFoePattern=appearance.foePattern;
+  root.dataset.arenaMotion=appearance.motion;
 }
 
 // Snapshots contain no hand/deck identities, only public counts and visible field state.
@@ -166,6 +205,7 @@ export function clearFeedback(root){
   batches.delete(root);
   clearTimeout(batch.timer);
   root.classList?.remove('miniArenaPulse');
+  if(root.dataset)delete root.dataset.arenaPulse;
   for(const node of batch.nodes)node.remove();
 }
 // Group by DOM destination and channel before touching the DOM. A card may
@@ -267,13 +307,25 @@ export function paintFeedback(root, events, enabled, reducedMotion) {
     animation.className='historicalFeedback historicalFeedback-'+item.kind+' historicalFeedback-lane-'+item.lane+(lanes.get(target)>1?' historicalFeedback-mixed':'');
     animation.setAttribute('aria-hidden','true');
     animation.textContent=item.labels.join(' · ')+(item.overflow?' +'+item.overflow:'');
-    if(item.kind==='lock')for(let i=0;i<4;i++){const dot=target.ownerDocument.createElement('i');dot.style.setProperty('--dot',String(i));animation.append(dot);}
+    if(item.kind==='lock'&&root.dataset?.arenaMotion!=='calm')for(let i=0;i<4;i++){const dot=target.ownerDocument.createElement('i');dot.style.setProperty('--dot',String(i));animation.append(dot);}
     target.append(animation);
     nodes.push(animation);
     animation.addEventListener('animationend',event=>{if(event.target===animation)animation.remove();});
   }
   if(nodes.length){
-    if(plan.some(item=>['impact','frame'].includes(item.lane)))root.classList?.add('miniArenaPulse');
+    const accents=plan.filter(item=>item.lane==='impact'||item.lane==='frame'&&item.kind!=='move'||item.kind.startsWith('energy'));
+    if(accents.length&&root.dataset?.arenaMotion!=='calm'){
+      const seats=new Set();
+      for(const item of accents){
+        const seat=item.target.closest?.('[data-seat]')?.dataset.seat;
+        if(seat==='0'||seat==='1')seats.add(seat);
+        else if(item.selector.includes('miniYour')||item.selector.includes('miniOwn'))seats.add('0');
+        else if(item.selector.includes('miniOpponent')||item.selector.includes('miniFoe'))seats.add('1');
+        else{seats.add('0');seats.add('1');}
+      }
+      if(root.dataset)root.dataset.arenaPulse=seats.size===2?'both':seats.has('0')?'own':'foe';
+      root.classList?.add('miniArenaPulse');
+    }
     const batch={nodes,timer:null};
     batches.set(root,batch);
     batch.timer=setTimeout(()=>{if(batches.get(root)===batch)clearFeedback(root);},1100);

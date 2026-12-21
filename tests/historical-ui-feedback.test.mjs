@@ -282,3 +282,42 @@ test('real repeatable ability can be used twice and real attack counter placemen
  assert.equal(target.damage,70);
  assert.deepEqual(trace.filter(e=>e.kind==='damageCounters'),[{kind:'damageCounters',unit:target.id,player:1,damage:70}]);
 });
+
+test('arena graphics preferences are validated, independently persisted and survive storage failures',async()=>{
+ const {arenaPreferences,setArenaPreference,arenaPreferenceKey,feedbackEnabled,setFeedbackEnabled,feedbackKey}=await import('../site/src/historical-ui-feedback.js');
+ const original=globalThis.localStorage,store=new Map();
+ let blocked=false;
+ globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>{if(blocked)throw Error('quota');store.set(k,v);}};
+ try{
+  assert.deepEqual(arenaPreferences(),{colour:'matchup',motion:'full'});
+  setFeedbackEnabled(false);assert.equal(setArenaPreference('colour','neutral'),true);
+  assert.equal(setArenaPreference('motion','calm'),true);
+  assert.equal(setArenaPreference('colour','invalid'),false);
+  assert.equal(setArenaPreference('__proto__','invalid'),false);
+  assert.deepEqual(JSON.parse(store.get(arenaPreferenceKey)),{colour:'neutral',motion:'calm'});
+  assert.equal(feedbackEnabled(),false);assert.equal(store.get(feedbackKey),'off');
+  store.set(arenaPreferenceKey,JSON.stringify({colour:'deck',motion:'wrong'}));
+  assert.deepEqual(arenaPreferences(),{colour:'deck',motion:'full'});
+  store.set(arenaPreferenceKey,'{');assert.deepEqual(arenaPreferences(),{colour:'deck',motion:'full'});
+  blocked=true;setArenaPreference('motion','calm');assert.equal(arenaPreferences().motion,'calm');
+  blocked=false;setArenaPreference('colour','matchup');setArenaPreference('motion','full');
+  setFeedbackEnabled(true);
+ }finally{if(original===undefined)delete globalThis.localStorage;else globalThis.localStorage=original;}
+});
+
+test('both formats use public-only type patterns with independent neutral and deck-only modes',async()=>{
+ const {arenaAppearance,applyArenaAppearance}=await import('../site/src/historical-ui-feedback.js');
+ const cards={a:{kind:'pokemon',type:'Water'},b:{kind:'pokemon',type:'Fire'},c:{kind:'pokemon',type:'Psychic'}};
+ const decks=[{id:'mine',cards:{a:4}},{id:'theirs',cards:{b:8}}];
+ for(const historical of [true,false]){
+  const state={historical,format:'standard',turn:0,players:[{deckId:'mine',active:{stack:['a']}},{deckId:'theirs',active:{stack:['b']}}]};
+  const appearance=(colour,motion='full')=>arenaAppearance(state,decks,cards,{}, {colour,motion});
+  assert.equal(appearance('matchup').ownPattern,'water');assert.equal(appearance('matchup').foePattern,'neutral');
+  state.turn=1;assert.equal(appearance('matchup').foePattern,'fire');
+  state.players[1].active.stack=['c'];assert.equal(appearance('matchup').foePattern,'psychic');
+  assert.equal(appearance('deck').foePattern,'neutral');assert.equal(appearance('deck').ownPattern,'water');
+  const neutral=appearance('neutral','calm');assert.equal(neutral.ownPattern,'neutral');assert.equal(neutral.foePattern,'neutral');
+  const props=new Map(),root={style:{setProperty:(k,v)=>props.set(k,v)},dataset:{}};
+  applyArenaAppearance(root,neutral);assert.equal(root.dataset.arenaMotion,'calm');assert.equal(props.get('--arena-own'),'#91c3b8');
+ }
+});
