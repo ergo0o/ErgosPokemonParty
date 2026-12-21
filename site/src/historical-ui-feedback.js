@@ -11,17 +11,31 @@ export function visibleStarter(match, pending) {
   return pending;
 }
 
+const feedbackKey='ergo-historical-feedback';
+let preference=true;
+export function feedbackEnabled(){
+  try{const saved=globalThis.localStorage?.getItem(feedbackKey);if(saved!==null&&saved!==undefined)preference=saved!=='off'&&saved!=='false'&&saved!=='0';}catch{}
+  return preference;
+}
+export function setFeedbackEnabled(value){
+  preference=Boolean(value);try{globalThis.localStorage?.setItem(feedbackKey,preference?'on':'off');}catch{}
+}
+export function onlineFeedbackChanges(previous,next,before,after,motion){
+  return previous?.id===next.id&&previous.game&&next.game&&previous.sequence+1===next.sequence
+    ?feedbackChanges(feedbackSnapshot(before),feedbackSnapshot(after),motion):[];
+}
+
 const conditions=['poison','burn','asleep','paralyzed','confused'];
 const conditionSymbols={poison:'☠',burn:'♨',asleep:'Zz',paralyzed:'ϟ',confused:'?'};
 
 // Snapshots contain no hand/deck identities, only public counts and visible field state.
 export function feedbackSnapshot(state) {
-  if (!state.historical || !state.turn) return null;
+  if (!state?.turn || (!state.historical && state.format!=='standard')) return null;
   return state.players.map(p => ({
     seat:p.index, active:p.active?.id, vstar:!!p.vstarUsed,
-    hand:p.hand.length, discard:p.discard.length,
+    hand:p.hand.length, discard:p.discard.length, prizes:p.prizes?.length??0, lost:p.lostZone?.length??0,
     itemLock: (p.turnEffects??[]).some(e=>e.kind==='itemLock' && e.turn===state.turn),
-    units:[p.active,...p.bench].filter(Boolean).map(u=>({id:u.id,damage:u.damage??0,stage:u.stack?.length??1,conditions:conditions.filter(key=>u[key])}))
+    units:[p.active,...p.bench].filter(Boolean).map(u=>({id:u.id,damage:u.damage??0,stage:u.stack?.length??1,energy:u.energy?.length??0,conditions:conditions.filter(key=>u[key])}))
   }));
 }
 export function feedbackChanges(before, after, motion=[]) {
@@ -35,10 +49,15 @@ export function feedbackChanges(before, after, motion=[]) {
     if (old.active!=null && p.active!=null && old.active!==p.active &&
         old.units.some(u=>u.id===p.active) && p.units.some(u=>u.id===old.active))
       changes.push({kind:'switch',seat:p.seat});
+    const prizes=old.prizes-p.prizes;
+    if(prizes>0&&motion.some(e=>e.kind==='prize'&&e.player===p.seat))changes.push({kind:'prize',seat:p.seat,amount:prizes});
+    if(p.lost>old.lost)changes.push({kind:'lost',seat:p.seat,amount:p.lost-old.lost});
     const knockedOut=new Set(motion.filter(e=>e.kind==='knockout'&&e.player===p.seat&&old.units.some(u=>u.id===e.unit)&&!p.units.some(u=>u.id===e.unit)).map(e=>e.unit));
     if(knockedOut.size)changes.push({kind:'knockout',seat:p.seat,amount:knockedOut.size});
     for(const u of p.units){
       const previous=old.units.find(x=>x.id===u.id);
+      if(previous && u.energy>previous.energy && motion.some(e=>e.kind==='attach'&&e.unit===u.id&&e.player===p.seat))
+        changes.push({kind:'energy',unit:u.id,amount:u.energy-previous.energy});
       if(previous && u.stage>previous.stage)changes.push({kind:'evolution',unit:u.id});
       const added=previous?u.conditions.filter(c=>!previous.conditions.includes(c)):[];
       if(added.length)changes.push({kind:'condition',unit:u.id,conditions:added});
@@ -51,11 +70,13 @@ export function feedbackChanges(before, after, motion=[]) {
   return changes;
 }
 export function paintFeedback(root, events, enabled, reducedMotion) {
-  if (!enabled || reducedMotion) return;
+  if (!enabled || reducedMotion || root.ownerDocument?.hidden) return;
   for(const event of events){
     const side=event.seat===0?'Your':'Opponent';
-    const target=event.kind==='power'?root.querySelector('.mini'+side+'Prices .miniVstarMarker'):
+    const target=event.kind==='power'?(root.querySelector('.mini'+side+'Prices .miniVstarMarker')??root.querySelector('.mini'+side+'Prices .miniPrizeRow')):
       event.kind==='lock'?root.querySelector('.mini'+side+'Prices .miniEffectsList'):
+      event.kind==='prize'?root.querySelector('.mini'+side+'Prices .miniPrizeRow'):
+      event.kind==='lost'?root.querySelector('[data-lost-zone="'+event.seat+'"]'):
       event.kind==='switch'?root.querySelector('.mini'+side+'Active .miniSlotCard'):
       event.kind==='knockout'?root.querySelector('.mini'+side+'Discard'):
       event.kind==='move'?root.querySelector(event.zone==='discard'?'.mini'+side+'Discard':event.seat===0?'.miniOwnHandCards':'.miniOpponentHand'):
@@ -65,14 +86,17 @@ export function paintFeedback(root, events, enabled, reducedMotion) {
     animation.className='historicalFeedback historicalFeedback-'+event.kind;
     animation.setAttribute('aria-hidden','true');
     if(event.kind==='damage'||event.kind==='heal')animation.textContent=(event.kind==='heal'?'+':'−')+event.amount;
+    else if(event.kind==='energy')animation.textContent='+'+event.amount+' ⚡';
+    else if(event.kind==='prize'||event.kind==='lost')animation.textContent='+'+event.amount;
+    else if(event.kind==='power')animation.textContent='✦';
     else if(event.kind==='switch')animation.textContent='↕';
     else if(event.kind==='knockout')animation.textContent=event.amount>1?event.amount+' × K.O.':'K.O.';
     else if(event.kind==='evolution')animation.textContent='✦';
     else if(event.kind==='condition')animation.textContent=event.conditions.map(c=>conditionSymbols[c]).filter(Boolean).join(' ');
     else if(event.kind==='lock')for(let i=0;i<8;i++){const dot=target.ownerDocument.createElement('i');dot.style.setProperty('--dot',String(i));animation.append(dot);}
     target.append(animation);
-    animation.addEventListener('animationend',()=>animation.remove(),{once:true});
     // Also clean up if CSS motion is suppressed or the node is replaced.
-    setTimeout(()=>animation.remove(),1100);
+    const timer=setTimeout(()=>animation.remove(),1100);
+    animation.addEventListener('animationend',()=>{clearTimeout(timer);animation.remove();},{once:true});
   }
 }

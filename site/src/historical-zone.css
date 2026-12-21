@@ -24,23 +24,28 @@
 .miniVstarUsed b{text-decoration:line-through}
 .offlineTrainingLink{display:inline-block;margin:8px 0;color:#a4d9ef;text-decoration:underline;text-underline-offset:3px}
 
-/* Original, non-blocking visual feedback, isolated to the historical board. */
+/* Original, non-blocking visual feedback, shared by standard and historical boards. */
 .historicalTcgField .miniStarterPreview{opacity:.95;outline:2px solid #8edcc5;border-radius:7px}
-.historicalTcgField .historicalFeedback{position:absolute;inset:0;z-index:8;pointer-events:none;display:grid;place-items:center;border-radius:8px;animation:historicalFeedbackFade .75s ease-out both}
-.historicalTcgField .historicalFeedback-damage,.historicalTcgField .historicalFeedback-heal{font-weight:900;font-size:clamp(19px,4vw,36px);color:#fff;text-shadow:0 2px 5px #000,0 0 9px #000;animation:historicalFeedbackNumber .8s ease-out both}
-.historicalTcgField .historicalFeedback-heal{color:#89ffbb}
-.historicalTcgField .historicalFeedback-switch{border:3px solid #c7a4ff;color:#e9dcff;font-size:32px;box-shadow:0 0 16px #c7a4ff}
-.historicalTcgField .historicalFeedback-power{border:2px solid #ffdf86;box-shadow:0 0 18px 5px #ffdf86}
-.historicalTcgField .historicalFeedback-move{border:2px solid #a9e1e5}
-.historicalTcgField .historicalFeedback-lock i{position:absolute;width:6px;height:6px;border-radius:50%;background:#d6e88b;left:calc(8% + var(--dot)*12%);top:20%;animation:historicalPollen .75s ease-out both;animation-delay:calc(var(--dot)*16ms)}
-.historicalTcgField .miniVstarMarker,.historicalTcgField .miniEffectsList,.historicalTcgField .miniOwnHandCards,.historicalTcgField .miniOpponentHand{position:relative}
+.standardTcgField .historicalFeedback{position:absolute;inset:0;z-index:8;pointer-events:none;display:grid;place-items:center;border-radius:8px;animation:historicalFeedbackFade .75s ease-out both}
+.standardTcgField .historicalFeedback-damage,.standardTcgField .historicalFeedback-heal{font-weight:900;font-size:clamp(19px,4vw,36px);color:#fff;text-shadow:0 2px 5px #000,0 0 9px #000;animation:historicalFeedbackNumber .8s ease-out both}
+.standardTcgField .historicalFeedback-heal{color:#89ffbb}
+.standardTcgField .historicalFeedback-switch{border:3px solid #c7a4ff;color:#e9dcff;font-size:32px;box-shadow:0 0 16px #c7a4ff}
+.standardTcgField .historicalFeedback-power{border:2px solid #ffdf86;box-shadow:0 0 18px 5px #ffdf86}
+.standardTcgField .historicalFeedback-move{border:2px solid #a9e1e5}
+.standardTcgField .historicalFeedback-lock i{position:absolute;width:6px;height:6px;border-radius:50%;background:#d6e88b;left:calc(8% + var(--dot)*12%);top:20%;animation:historicalPollen .75s ease-out both;animation-delay:calc(var(--dot)*16ms)}
+.standardTcgField .miniVstarMarker,.standardTcgField .miniEffectsList,.standardTcgField .miniPrizeRow,.standardTcgField .miniOwnHandCards,.standardTcgField .miniOpponentHand{position:relative}
 @keyframes historicalFeedbackFade{0%{opacity:0}25%{opacity:1}100%{opacity:0}}
 @keyframes historicalFeedbackNumber{0%{opacity:0;transform:translateY(8px)}25%{opacity:1}100%{opacity:0;transform:translateY(-16px)}}
 @keyframes historicalPollen{0%{opacity:0;transform:translateY(8px)}30%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
-@media(prefers-reduced-motion:reduce){.historicalTcgField .historicalFeedback{display:none}}
+@media(prefers-reduced-motion:reduce){.standardTcgField .historicalFeedback{display:none}}
 
 /* Independent lanes: condition token above, damage number centrally,
    evolution outline at the edge; knockout feedback stays at the discard pile. */
-.historicalTcgField .historicalFeedback-evolution{border:2px solid #b8f5df;box-shadow:0 0 15px #8de2ba;color:#d7ffed;font-size:24px;justify-items:end;align-items:end;padding:3px}
-.historicalTcgField .historicalFeedback-condition{inset:-4px -4px auto auto;min-width:26px;min-height:26px;padding:2px 5px;color:#fff;background:#473568;border:1px solid #e5c6ff;font-size:14px;font-weight:800;box-shadow:0 2px 8px #0008}
-.historicalTcgField .historicalFeedback-knockout{background:#35262caa;border:2px solid #ff9c88;color:#fff;font-size:clamp(12px,2vw,21px);font-weight:900;text-shadow:0 1px 4px #000;animation:historicalFeedbackNumber .8s ease-out both}
+.standardTcgField .historicalFeedback-evolution{border:2px solid #b8f5df;box-shadow:0 0 15px #8de2ba;color:#d7ffed;font-size:24px;justify-items:end;align-items:end;padding:3px}
+.standardTcgField .historicalFeedback-condition{inset:-4px -4px auto auto;min-width:26px;min-height:26px;padding:2px 5px;color:#fff;background:#473568;border:1px solid #e5c6ff;font-size:14px;font-weight:800;box-shadow:0 2px 8px #0008}
+.standardTcgField .historicalFeedback-knockout{background:#35262caa;border:2px solid #ff9c88;color:#fff;font-size:clamp(12px,2vw,21px);font-weight:900;text-shadow:0 1px 4px #000;animation:historicalFeedbackNumber .8s ease-out both}
+
+.standardTcgField .historicalFeedback-energy{color:#ffe280;font-size:clamp(16px,3vw,28px);font-weight:900;text-shadow:0 2px 5px #000;align-items:end;animation:historicalFeedbackNumber .8s ease-out both}
+.standardTcgField .historicalFeedback-prize{color:#ffe9a1;font-weight:900;font-size:24px;box-shadow:inset 0 0 15px #ffcf70;animation:historicalFeedbackNumber .8s ease-out both}
+.standardTcgField .historicalFeedback-lost{border:2px solid #b8ffad;color:#e1ffd7;background:#4e2578aa;font-weight:900}
+.miniFeedbackOff .miniLostZoneAura{animation:none}

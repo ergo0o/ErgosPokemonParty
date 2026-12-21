@@ -1,7 +1,7 @@
 # Technische To-do-Liste
 
 Stand: 21.12.2026. Die geschützten Spielregeln, KI-Strategien, Originaldecklisten,
-TEF–DLR und die Schulversion bleiben unverändert.
+die TEF–DLR-Spielmechanik und die Schulversion bleiben unverändert; reine Animationen sind formatübergreifend erlaubt.
 
 ## UI-Korrekturen im historischen Offline-Training
 
@@ -46,3 +46,25 @@ TEF–DLR und die Schulversion bleiben unverändert.
   Leseanfrage anschliessend, niemals automatische Wiederholung der Aktion.
 - [ ] Neue Browser-CI und Live-Revision prüfen (siehe zugehörige Actions-Läufe).
 - [ ] Langzeit- und Mehrgeräte-Tests für Sitzungswechsel und Archiv.
+
+## Formatübergreifende Effekte und Langzeitstabilität
+
+- [x] Zusatzanimationen als reine Darstellung für BST–PAF und TEF–DLR der
+  privaten App, lokal und bei aufeinanderfolgenden öffentlichen Online-Zuständen.
+  Schalter während der Partie, alte Offline-Einstellung bleibt kompatibel.
+  Keine Wiederholung historischer Effekte nach Rejoin oder Sequenzsprung.
+- [x] Energie-Anlagen, tatsächliche Preisnahmen und Lost-Zone-Zuwachs als
+  zusätzliche kurze Effekte; keine verdeckten Kartenidentitäten.
+- [x] Leere Match-Antwort lädt unmittelbar die Lobby neu; 30 aufeinanderfolgende
+  Wiederverbindungen mit veralteten Geräte-Callbacks getestet.
+- [x] Offline-Bildprüfung: ein Scan gleichzeitig, URL-Deduplizierung,
+  maximal acht Cache-Prüfungen gleichzeitig; Textkarten-LRU auf 32 Einträge
+  und 2 Millionen Zeichen beschränkt. Tests: 500 Mutationsanforderungen,
+  250 Bildelemente, 2000 Cache-Zugriffe.
+- [x] Wiederaufnahme nach Worker-Prozessneustart und Teil-Download getestet;
+  Statusprüfungen melden Fortschritt und erhalten den gültigen Cache.
+- [ ] Langzeitmessung auf echten Mobilgeräten (Speicher, Energie, Eingabelatenz)
+  und parallele authentifizierte Geräte über längere Zeit.
+- [ ] Übernahme der Zusatzanimationen in die Schulversion erst in einem
+  separaten, ausdrücklich beauftragten Schritt. Spielregeln, KI, Decklisten und
+  Schulversion bleiben von der aktuellen Änderung unberührt.

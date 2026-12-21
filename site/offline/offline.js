@@ -1,15 +1,17 @@
 import '/src/hand-gesture.js';
+import {textImageCache,offlineImageScanner} from '/src/offline-image-runtime.js';
+import {feedbackEnabled,setFeedbackEnabled} from '/src/historical-ui-feedback.js';
 import {mountMiniTcgSetup} from '/src/mini-tcg-board.js';
 import {MINI_DECK_CARDS} from '/src/mini-tcg-catalog.js';
 import {HISTORICAL_ENGINE_CARDS} from '/src/bst-paf-engine-cards.js';
 import {offlineImageURLs} from '/src/offline-card-images.js';
 const cards={...MINI_DECK_CARDS,...HISTORICAL_ENGINE_CARDS};
 const cardsByImage=new Map(Object.values(cards).filter(c=>c.image).map(c=>[c.image,c]));
-const textImages=new Map();
+const textImages=textImageCache();
 // An original text-only representation, not a recreation of card artwork.
 // Keep the engine usable when an external image is unavailable or evicted.
 function textCard(card){
- if(textImages.has(card.image))return textImages.get(card.image);
+ const cached=textImages.get(card.image);if(cached)return cached;
  const canvas=document.createElement('canvas');canvas.width=440;canvas.height=620;
  const ctx=canvas.getContext('2d');if(!ctx)return '';
  ctx.fillStyle='#152637';ctx.fillRect(0,0,440,620);
@@ -31,28 +33,32 @@ function showTextCard(img){
  if(!(img instanceof HTMLImageElement)||!img.isConnected||img.dataset.offlineTextCard)return;
  const card=cardsByImage.get(img.src)||cardsByImage.get(img.currentSrc);if(!card)return;
  const fallback=textCard(card);if(!fallback)return;
- img.dataset.offlineTextCard='true';img.alt=card.name+' (Textkarte)';img.src=fallback;
+ img.dataset.offlineOriginal=card.image;img.dataset.offlineAlt=img.alt;img.dataset.offlineTextCard='true';img.alt=card.name+' (Textkarte)';img.src=fallback;
 }
 window.addEventListener('error',event=>showTextCard(event.target),true);
 // When offline use CacheStorage as the source of truth rather than waiting
 // for browsers to report broken images (or stale memory-cached artwork).
-async function checkOfflineImages(){
- if(navigator.onLine)return;
- try{
-  const cache=await caches.open('ergo-offline-media-v3');
-  for(const img of document.querySelectorAll('img[src]')){
-   const url=img.src;
-   if(cardsByImage.has(url)&&!await cache.match(url,{ignoreVary:true})&&img.src===url)showTextCard(img);
-  }
- }catch{}
+const scanner=offlineImageScanner({
+ isOffline:()=>!navigator.onLine,images:()=>document.querySelectorAll('img[src]'),
+ known:url=>cardsByImage.has(url),openCache:()=>caches.open('ergo-offline-media-v3'),
+ fallback:showTextCard,schedule:callback=>requestAnimationFrame(callback)
+});
+// Only new or changed real card images warrant a scan, not animation particles,
+// counters, text updates, or the fallback data URL we set ourselves.
+new MutationObserver(records=>{
+ if(records.some(r=>r.type==='attributes'?cardsByImage.has(r.target.src):
+   [...r.addedNodes].some(n=>n.nodeType===1&&(cardsByImage.has(n.src)||n.querySelector?.('img[src]')))))scanner.queue();
+}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['src']});
+window.addEventListener('offline',scanner.queue);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)scanner.queue();});
+function restoreTextCards(){
+ for(const img of document.querySelectorAll('img[data-offline-original]')){
+  const original=img.dataset.offlineOriginal,alt=img.dataset.offlineAlt;
+  delete img.dataset.offlineTextCard;delete img.dataset.offlineOriginal;delete img.dataset.offlineAlt;
+  img.alt=alt??'';img.src=original;
+ }
 }
-let imageCheckQueued=false;
-function queueImageCheck(){
- if(navigator.onLine||imageCheckQueued)return;
- imageCheckQueued=true;queueMicrotask(()=>{imageCheckQueued=false;checkOfflineImages();});
-}
-new MutationObserver(queueImageCheck).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['src']});
-window.addEventListener('offline',queueImageCheck);
+window.addEventListener('online',restoreTextCards);
 const $=id=>document.getElementById(id);
 // Minimal board host. No authenticated account module, transport, profile or persistence.
 window.$=$;
@@ -62,16 +68,12 @@ window.applyOwnBackground=()=>{};
 window.info=(html,cls='')=>{const d=document.createElement('div');d.innerHTML=html;$('modalContent').className=cls;$('modalContent').replaceChildren(d);if(!$('modal').open)$('modal').showModal();return d;};
 $('close').onclick=()=>$('modal').close();
 const effectToggle=$('historicalFeedback');
-try{effectToggle.checked=localStorage.getItem('ergo-historical-feedback')!=='off';}catch{effectToggle.checked=true;}
-window.historicalFeedbackEnabled=effectToggle.checked;
-effectToggle.onchange=()=>{
- window.historicalFeedbackEnabled=effectToggle.checked;
- try{localStorage.setItem('ergo-historical-feedback',effectToggle.checked?'on':'off');}catch{}
-};
+effectToggle.checked=feedbackEnabled();
+effectToggle.onchange=()=>setFeedbackEnabled(effectToggle.checked);
 let generation=0,preparing=false,installPrompt;
 function current(){return $('offlineFormat').value;}
 const imageURLs=offlineImageURLs;
-function mount(){const f=current();mountMiniTcgSetup($('miniPageMount'),mount,f==='mini'?'mini':'standard',f==='historical');}
+function mount(){effectToggle.checked=feedbackEnabled();const f=current();mountMiniTcgSetup($('miniPageMount'),mount,f==='mini'?'mini':'standard',f==='historical');}
 function connection(){$('connection').textContent=navigator.onLine?'Internet verbunden':'Offline · lokales Training';}
 window.addEventListener('online',connection);window.addEventListener('offline',connection);connection();mount();
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('install').hidden=false;});
@@ -143,6 +145,7 @@ async function download(format){
   const final=await request('status',urls);
   const all=format==='all'?final:await request('status',imageURLs('all'));$('allPackState').textContent=all.complete+' / '+all.total+' Kartenbilder aller Formate gespeichert.';
   const missing=Math.max(failures,final.failed);
+  if(!missing)restoreTextCards();
   setStatus(missing||!result.coreReady||!final.coreReady?'Download unvollständig: '+missing+' Kartenbilder fehlen. '+(result.quotaFailures?'Nicht genügend Speicherplatz. Gib Speicher frei und versuche es erneut.':'Erneut versuchen, bevor du offline gehst.'):'Offline-Paket gespeichert. Du kannst die App jetzt ohne Internet öffnen.');
  }catch(err){setStatus('Download fehlgeschlagen: '+err.message);}
  finally{preparing=false;$('download').disabled=false;$('downloadAll').disabled=false;$('offlineFormat').disabled=false;}

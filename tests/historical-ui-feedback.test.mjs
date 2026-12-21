@@ -59,3 +59,26 @@ test('evolution, newly applied conditions, damage and explicit knockouts coexist
  assert.deepEqual(feedbackChanges(before,after,[]).filter(e=>e.kind==='knockout'),[]);
  assert.ok(!JSON.stringify(after).includes('evolved'));
 });
+
+test('standard-format animation differences expose only counts, skip old or missing online revisions',async()=>{
+ const {onlineFeedbackChanges}=await import('../site/src/historical-ui-feedback.js');
+ const before={format:'standard',turn:2,players:[{index:0,active:{id:7,energy:['hidden']},bench:[],hand:[],discard:[],prizes:['private','secret'],lostZone:[]}]};
+ const after=structuredClone(before);after.players[0].active.energy.push('energy2');after.players[0].prizes.pop();after.players[0].lostZone.push('card');
+ const motion=[{kind:'attach',player:0,unit:7,card:'energy2'},{kind:'prize',player:0,index:0}];
+ const old={id:'a',game:{},sequence:7},next={...old,sequence:8};
+ const effects=onlineFeedbackChanges(old,next,before,after,motion);
+ assert.deepEqual(effects,[{kind:'prize',seat:0,amount:1},{kind:'lost',seat:0,amount:1},{kind:'energy',unit:7,amount:1}]);
+ for(const other of [{...next,sequence:9},{...next,sequence:7},{...next,id:'b'}])assert.deepEqual(onlineFeedbackChanges(old,other,before,after,motion),[]);
+ assert.deepEqual(onlineFeedbackChanges(null,next,before,after,motion),[]);
+ assert.ok(!JSON.stringify(feedbackSnapshot(after)).includes('energy2'));
+});
+test('offline and online preference retain the old off value and survive inaccessible storage',async()=>{
+ const {feedbackEnabled,setFeedbackEnabled}=await import('../site/src/historical-ui-feedback.js');
+ let value='off';
+ try{
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>value,setItem:(k,v)=>value=v}});
+  assert.equal(feedbackEnabled(),false);setFeedbackEnabled(true);assert.equal(value,'on');assert.equal(feedbackEnabled(),true);
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,get(){throw Error('blocked')}});
+  setFeedbackEnabled(false);assert.equal(feedbackEnabled(),false);
+ }finally{delete globalThis.localStorage;setFeedbackEnabled(true);}
+});

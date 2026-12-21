@@ -127,3 +127,21 @@ test('a delayed decode invalidation cannot delete a newer image repaired by anot
  assert.equal((await send('invalidate',await hash(fresh))).complete,1);
  assert.equal(entry,null);
 });
+
+test('worker process restart preserves completed images and status reports progress during revalidation',async()=>{
+ const origin='https://offline.test',urls=Array.from({length:9},(_,i)=>'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/test/'+i+'.png');
+ const bytes=Buffer.alloc(24);bytes.write('RIFF');bytes.writeUInt32LE(16,4);bytes.write('WEBPVP8 ',8);bytes.writeUInt32LE(4,16);
+ const valid=()=>new Response(bytes,{headers:{'Content-Type':'image/webp'}});
+ const entries=new Map(),requested=[];let interrupted=true;
+ const media={match:async k=>entries.get(k)?.clone(),delete:async k=>entries.delete(k),put:async(k,r)=>entries.set(k,r)};
+ function boot(){
+  const callbacks={};
+  runInNewContext(read('offline/sw.js'),{URL,Response,AbortSignal,self:{location:{origin},addEventListener:(n,f)=>callbacks[n]=f},caches:{open:async name=>name.endsWith('-core')?{match:async()=>new Response('shell')}:media},
+  fetch:async path=>{requested.push(path);if(interrupted&&Number(path.match(/(\d+)\.webp$/)[1])>=4)throw Error('offline');return valid();}});
+  return async(type)=>{let task;const messages=[];callbacks.message({ports:[{postMessage:m=>messages.push(m)}],data:{type,urls},source:{url:origin+'/offline/'},waitUntil:p=>task=p});await task;return messages;};
+ }
+ const first=await boot()('prepare');assert.equal(first.at(-1).complete,4);assert.equal(entries.size,4);
+ interrupted=false;requested.length=0;const send=boot();
+ const status=await send('status');assert.equal(status.at(-1).complete,4);assert.equal(status.filter(m=>m.type==='progress').length,3);
+ const prepared=await send('prepare');assert.equal(prepared.at(-1).complete,9);assert.equal(requested.length,5);
+});

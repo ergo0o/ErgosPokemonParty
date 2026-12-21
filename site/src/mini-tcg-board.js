@@ -14,7 +14,7 @@ import { miniSpecialConditions } from './mini-tcg-conditions.js';
 import { miniAttackLocked, miniTurnEffectAmount, miniTurnEffects } from './mini-tcg-turn-effects.js';
 import { animateMiniAction, animateMiniCoin, animateMiniPeek, animateMiniPublicReveal, animateMiniRecon, animateMiniSelection, animateMiniTransfers } from './mini-tcg-table-motion.js?v=historical-zone1';
 
-import {pendingStarter, visibleStarter, feedbackSnapshot, feedbackChanges, paintFeedback} from './historical-ui-feedback.js';
+import {pendingStarter, visibleStarter, feedbackSnapshot, feedbackChanges, paintFeedback, feedbackEnabled, setFeedbackEnabled, onlineFeedbackChanges} from './historical-ui-feedback.js';
 
 let starterPreview = null;
 const localHistorical = () => !online && Boolean(match?.state.historical);
@@ -271,6 +271,7 @@ export function renderMiniTcgOnline(snapshot, send) {
   const local = projectMiniOnline(snapshot);
   const events = wasPlaying && previous.sequence < snapshot.sequence
     ? snapshot.motion.map(event => event.player === undefined ? event : { ...event, player: event.player ^ snapshot.you }) : [];
+  const feedback = onlineFeedbackChanges(previous,snapshot,before,local.state,events);
   match = local;
   const last = snapshot.last && { ...snapshot.last, player: snapshot.last.player ^ snapshot.you };
   const card = last && cards[last.card];
@@ -281,6 +282,7 @@ export function renderMiniTcgOnline(snapshot, send) {
     if (signal.aborted || online.snapshot.revision !== snapshot.revision) return;
     busy = false;
     render({ evolved: events.filter(event => event.kind === 'evolve').map(event => event.unit) });
+    paintFeedback(root,feedback,feedbackEnabled(),window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   };
   if (!wasPlaying && previous?.phase === 'coin' && onlineTime(snapshot) < snapshot.startAt) {
     render({ showDialog: false });
@@ -683,7 +685,7 @@ async function play(index, announcement) {
   const { options, player, prompt } = decision;
   const a = options[index];
   if (!a) return;
-  const beforeFeedback = localHistorical() ? feedbackSnapshot(match.state) : null;
+  const beforeFeedback = feedbackSnapshot(match.state);
   const selectedStarter = localHistorical() ? pendingStarter(match, decision, a) : null;
   const signal = scene.signal;
   pendingRetreat = pendingTarget = null;
@@ -749,7 +751,7 @@ async function play(index, announcement) {
   root.classList.remove('miniResolving');
   render({ evolved: actions.filter(action => action.kind === 'evolve').map(action => action.unit) });
   if (beforeFeedback) paintFeedback(root, feedbackChanges(beforeFeedback, feedbackSnapshot(match.state), actions),
-    window.historicalFeedbackEnabled === true, window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    feedbackEnabled(), window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
 
 function promptText(decision) {
@@ -1419,6 +1421,13 @@ function bindCounterTray(d){
   root.querySelector('.miniMessage').after(tray);paint();
 }
 function bind(decision) {
+  const toggle=root.querySelector('[data-feedback-toggle]');
+  if(toggle)toggle.onclick=()=>{
+    const enabled=!feedbackEnabled();setFeedbackEnabled(enabled);
+    toggle.setAttribute('aria-pressed',String(enabled));toggle.textContent=enabled?'Effekte: An':'Effekte: Aus';
+    root.classList.toggle('miniFeedbackOff',!enabled);
+    if(!enabled)root.querySelectorAll('.historicalFeedback').forEach(el=>el.remove());
+  };
   root.querySelector('[data-mini-leave]').onclick = online ? onlineExit : () => leave('back');
   const restart = root.querySelector('[data-mini-restart]');
   if (restart) restart.onclick = () => {
@@ -1547,6 +1556,8 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
     }
   }
   applyOwnBackground(root,state.format==='standard'&&state.stadium?null:gameSettings.background??null);
+  const effectsOn=feedbackEnabled();
+  root.classList.toggle('miniFeedbackOff',!effectsOn);
   const [own, foe] = state.players;
   const d = state.result ? null : match.decision;
   const decision = d?.player === 0 && !pendingRetreat && !pendingTarget ? d : null;
@@ -1568,6 +1579,7 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
     (online?.replay ? 'Schliessen' : online ? (online.snapshot.spectator ? 'Zuschauen beenden' : 'Verlassen') : (state.format==='standard'?'Zurück zum grossen TCG':'Zurück zum kleinen TCG')) + '</button></header>' +
     '<div class="miniMessage"><p role="status"><strong class="miniNotice">' + h(status()) + '</strong>' +
     '<span class="miniNote">' + h(note) + '</span></p><div class="miniMessageActions">' +
+    (state.format==='standard'&&!online?.replay?'<button type="button" data-feedback-toggle aria-pressed="'+effectsOn+'">Effekte: '+(effectsOn?'An':'Aus')+'</button>':'') +
     basicButtons.map(([a, i]) => button(i, actionName(a, decision.prompt), 'primary')).join('') +
     (pendingRetreat || pendingTarget ? '<button type="button" data-mini-target-cancel>Abbrechen</button>' : '') + finish + '</div></div>' +
     practiceHint(decision) + '<div class="miniField miniFieldZones' + (state.format === 'standard' ? ' standardTcgField' : '') + (state.historical?' historicalTcgField':'') + '">' +
