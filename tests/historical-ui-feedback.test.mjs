@@ -321,3 +321,19 @@ test('both formats use public-only type patterns with independent neutral and de
   applyArenaAppearance(root,neutral);assert.equal(root.dataset.arenaMotion,'calm');assert.equal(props.get('--arena-own'),'#91c3b8');
  }
 });
+
+test('own archetype accents respect neutral mode and never expose hidden opponent archetypes',async()=>{
+ const {arenaAppearance}=await import('../site/src/historical-ui-feedback.js');
+ const cards={a:{kind:'pokemon',type:'Psychic'}};
+ const profiles={'charizard-pidgeot':'#ff9859','giratina-lost-zone':'#d5b46e','dragapult-hammers':'#a6b7f5','mew-fusion-strike':'#f0a7d7','banette':'#b39bdb'};
+ const decks=Object.keys(profiles).map(id=>({id,cards:{a:4}}));
+ for(const historical of [true,false])for(const [id,colour] of Object.entries(profiles)){
+  const state={historical,format:'standard',turn:0,players:[{deckId:id},{deckId:'mew-fusion-strike'}]};
+  const appearance=(mode,options={})=>arenaAppearance(state,decks,cards,options,{colour:mode,motion:'full'});
+  assert.equal(appearance('matchup').own,colour);
+  assert.equal(appearance('matchup').foe,'#93a7c0');
+  assert.equal(appearance('neutral').own,'#91c3b8');
+  assert.equal(appearance('matchup',{spectator:true}).own,'#91c3b8');
+  state.players[1].deckId='charizard-pidgeot';assert.equal(appearance('matchup').foe,'#93a7c0');
+ }
+});
