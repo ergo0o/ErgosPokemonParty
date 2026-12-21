@@ -240,3 +240,22 @@ test('two independent devices discard stale actions in the same match across 60 
   }
  }finally{a.x.ctx.TCGLobby.stop();b.x.ctx.TCGLobby.stop();}
 });
+
+test('stale same-match responses after reconnect cannot rewind the lobby revision or reject a valid subsequent action',async()=>{
+ const status={textContent:''},area={textContent:'',children:[]},host={isConnected:true,innerHTML:'',querySelector:s=>s==='#lobbyBody'?area:status};
+ let revision=5,send,writes=0,reads=0;const rendered=[];
+ const x=context({escapeStat:String,TCGAccount:{online:true,testing:false,name:'Alice'},TCGPauseOverlay:{show(){}},TCGOnline:{stop(){},render(a,m,fn){rendered.push(m.revision);send=fn;},status(){}},TCGMESOnline:{stop(){}},TCGTransport:{async request(route,o){
+   if(route==='lobby/current')return {lobby:{code:'same',matchStarted:true},open:[],running:[],requests:[]};
+   if(route==='match/current')reads++;
+   else{writes++;assert.equal(o.body.revision,5);revision=6;}
+   return {match:{id:'same',mode:'catch',phase:'active',revision}};
+ }}});
+ x.load('lobby.js');x.ctx.TCGLobby.open(host);
+ try{
+  await tick();await tick();
+  assert.deepEqual(rendered,[5]);
+  revision=4;x.listeners.online();await tick();await tick();
+  assert.deepEqual(rendered,[5]);assert.equal(reads,2);
+  await send('play',{revision:5});assert.equal(writes,1);assert.deepEqual(rendered,[5,6]);
+ }finally{x.ctx.TCGLobby.stop();}
+});
