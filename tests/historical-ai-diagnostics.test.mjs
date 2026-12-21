@@ -249,7 +249,7 @@ test('Mew copies Max Miracle through Safeguard when Techno Blast deals zero dama
 });
 
 test('Banette plays Trekking Shoes to find missing energy while retaining a mandatory draw',()=>{
- const m=fixture('banette',mon('SVI/88'),{hand:['ASR/156','SVI/86'],deck:Array(9).fill('SVE/5')});
+ const m=fixture('banette',mon('SVI/88'),{hand:['ASR/156','SVI/86'],deck:Array(10).fill('SVI/194')});
  const d={player:0,prompt:'action'};
  assert.ok(historicalDecisionScore(m.state,d,{kind:'play',card:'ASR/156'})>0);
  m.state.players[0].deck.splice(2);
@@ -331,4 +331,17 @@ test('Iron Valiant takes two final prizes via Tachyon Bits rather than a one-pri
  const sw=historicalDecisionScore(m.state,d,{kind:'play',card:'SVI/194'});
  const atk=m.decision.options.find(a=>a.kind==='attack'&&a.card==='BRS/22');
  assert.ok(atk);assert.ok(sw>historicalDecisionScore(m.state,d,atk));
+});
+test('Banette and Toolbox conserve remaining draws with a powered attacker in the late game',()=>{
+ for(const [deck,unit,es] of [['banette','SVI/88',['SVE/5']],['zoroark-toolbox','ASR/85',['BRS/151']]]){
+  const m=fixture(deck,mon(unit,es),{bench:[mon('SIT/68')],hand:['SVE/5','SVI/194'],deck:Array(8).fill('SVI/194')},{active:mon('LOR/79'),bench:[mon('LOR/130'),mon('LOR/130'),mon('LOR/130')]});
+  const d={player:0,prompt:'action'};
+  assert.ok(historicalDecisionScore(m.state,d,{kind:'ability',card:'SIT/68'})<0,deck);
+ }
+});
+test('Regigigas avoids Gift Energy deckout on an imminent knockout unless the attachment wins immediately',()=>{
+ const m=fixture('regigigas',mon('ASR/75',['SVE/6','SVE/6']),{hand:['LOR/171'],deck:Array(4).fill('SVE/6'),discard:['LOR/171']},{active:mon('LOR/130')});
+ const p=m.state.players[0],d={player:0,prompt:'action'};
+ assert.ok(historicalDecisionScore(m.state,d,{kind:'attach',card:'LOR/171',target:p.active})<0);
+ assert.ok(historicalDecisionScore(m.state,{player:0,prompt:'recoverEnergy',context:{ancientWisdom:true,target:p.active}},{kind:'card',card:'LOR/171'})<0);
 });
