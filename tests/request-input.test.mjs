@@ -49,17 +49,19 @@ test('JSON input must be an object and limits count bytes, not characters',async
   await assert.rejects(readJsonObject(req('login',{body:'{}',headers:{'Content-Length':'99999'}}),1024),e=>e instanceof RequestInputError&&e.status===413);
 });
 
-test('damaged session cookie returns 401 and logout still clears the cookie',async()=>{
+test('damaged session cookie returns 401 and logout cannot overwrite a newer cookie',async()=>{
   const invalid='party_session=%E0%A4%A';
   const profile=await call('profile',{method:'GET',cookie:invalid});
   assert.equal(profile.response.status,401);
   assert.deepEqual(profile.env.writes,[]);
   const logout=await call('logout',{cookie:invalid});
   assert.equal(logout.response.status,200);
-  assert.match(logout.response.headers.get('Set-Cookie'),/Max-Age=0/);
+  // A delayed response may arrive after another tab has set a newer session.
+  assert.equal(logout.response.headers.get('Set-Cookie'),null);
   assert.deepEqual(logout.env.writes,[]);
   const valid=await call('logout');
   assert.equal(valid.response.status,200);
+  assert.equal(valid.response.headers.get('Set-Cookie'),null);
   assert.deepEqual(valid.env.writes.map(x=>x.binds),[[tokenHash]]);
 });
 
