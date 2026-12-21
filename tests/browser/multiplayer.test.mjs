@@ -89,6 +89,21 @@ for(const mode of modes)test('real two-player browser lifecycle: '+mode,{timeout
   const paths=await p.locator(badgeSelector).evaluateAll(imgs=>imgs.map(i=>i.getAttribute('src')));
   assert.ok(paths.some(v=>v.includes('/25.png')));assert.ok(paths.some(v=>v.includes('/6.png')));
  }
+ if(mode==='standard-tcg'){
+  for(const p of [a,b]){
+   assert.equal(await p.locator('.miniArenaPattern').count(),2);
+   assert.equal(await p.locator('.miniBoard').getAttribute('data-arena-motion'),'full');
+  }
+  await a.locator('.miniArenaSettings summary').click();
+  await a.locator('[data-arena-colour]').selectOption('neutral');
+  await a.locator('[data-arena-motion]').selectOption('calm');
+  assert.equal(await a.locator('.miniBoard').getAttribute('data-arena-own-pattern'),'neutral');
+  assert.equal(await a.locator('.miniBoard').getAttribute('data-arena-motion'),'calm');
+  assert.equal(await b.locator('.miniBoard').getAttribute('data-arena-motion'),'full');
+  await a.locator('[data-arena-colour]').selectOption('matchup');
+  await a.locator('[data-arena-motion]').selectOption('full');
+  await a.locator('.miniArenaSettings summary').click();
+ }
  state=await eventually(()=>snapshot(a),s=>s?.serverNow>=s.startAt);
  let actor=state.turn===0?a:b,turn=await snapshot(actor);
  if(mode!=='catch'&&mode!=='mes'&&!turn.decision?.options?.length){actor=actor===a?b:a;turn=await snapshot(actor);}

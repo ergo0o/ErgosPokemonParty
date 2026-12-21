@@ -149,3 +149,51 @@
 }
 .miniFeedbackOff .standardTcgField .miniFullMat::before{animation:none}
 @media(prefers-reduced-motion:reduce){.standardTcgField .miniFullMat::before{animation:none!important}}
+
+/* Optional independent colour and effect controls; do not displace cards. */
+.miniArenaSettings{position:relative;z-index:15;flex:0 0 auto}
+.miniArenaSettings summary{cursor:pointer;min-height:36px;display:flex;align-items:center;padding:5px 8px;border:1px solid #65788e;border-radius:7px;background:#243345;color:#f1f5fa;font-size:.78rem;font-weight:700}
+.miniArenaSettings summary::-webkit-details-marker{display:none}
+.miniArenaSettings summary::after{content:'▾';margin-left:5px}
+.miniArenaSettings[open] summary::after{content:'▴'}
+.miniArenaOptions{position:absolute;right:0;top:calc(100% + 4px);width:min(230px,calc(100vw - 24px));padding:10px;display:grid;gap:7px;border:1px solid #7b90aa;border-radius:9px;background:#172332;box-shadow:0 8px 18px #0007}
+.miniArenaOptions label{display:grid;gap:3px;font-size:.75rem;color:#e8eef7}
+.miniArenaOptions select{width:100%;min-width:0;min-height:36px;font-size:.83rem}
+.standardTcgField .miniPokemonName{display:block;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(.61rem,1.1vw,.82rem);line-height:1.13;color:#eef4fb;font-weight:750}
+.standardTcgField .miniActive .miniPokemonName{font-size:clamp(.69rem,1.35vw,.95rem)}
+.standardTcgField .miniSlot{gap:2px}
+.standardTcgField .miniBench .miniPokemonName{max-width:100%}
+/* Two preallocated, non-interactive effect planes; each type has its own original geometry.
+   Only opacity/transform animate, and never when reduced motion or calm mode is set. */
+.standardTcgField .miniFullMat::before{animation:none!important}
+.miniArenaPattern{position:absolute;inset-inline:0;height:50%;z-index:2;pointer-events:none;opacity:0;--arena-pattern:radial-gradient(ellipse at center,var(--arena-accent),transparent 65%);background:var(--arena-pattern)}
+.miniArenaPatternFoe{top:0;--arena-accent:var(--arena-foe);transform-origin:50% 100%}
+.miniArenaPatternOwn{bottom:0;--arena-accent:var(--arena-own);transform-origin:50% 0%}
+[data-arena-own-pattern=fire] .miniArenaPatternOwn,[data-arena-foe-pattern=fire] .miniArenaPatternFoe{--arena-pattern:repeating-linear-gradient(65deg,transparent 0 32px,color-mix(in srgb,var(--arena-accent) 70%,transparent) 34px 37px,transparent 42px 75px)}
+[data-arena-own-pattern=water] .miniArenaPatternOwn,[data-arena-foe-pattern=water] .miniArenaPatternFoe{--arena-pattern:repeating-radial-gradient(ellipse at 50% 110%,transparent 0 30px,color-mix(in srgb,var(--arena-accent) 65%,transparent) 32px 35px,transparent 39px 60px)}
+[data-arena-own-pattern=lightning] .miniArenaPatternOwn,[data-arena-foe-pattern=lightning] .miniArenaPatternFoe{--arena-pattern:repeating-linear-gradient(117deg,transparent 0 48px,color-mix(in srgb,var(--arena-accent) 85%,transparent) 50px 52px,transparent 55px 88px),repeating-linear-gradient(40deg,transparent 0 68px,color-mix(in srgb,var(--arena-accent) 55%,transparent) 70px 72px,transparent 74px 98px)}
+[data-arena-own-pattern=psychic] .miniArenaPatternOwn,[data-arena-foe-pattern=psychic] .miniArenaPatternFoe{--arena-pattern:repeating-radial-gradient(ellipse at 50% 50%,transparent 0 23px,color-mix(in srgb,var(--arena-accent) 65%,transparent) 26px 29px,transparent 33px 48px)}
+[data-arena-own-pattern=grass] .miniArenaPatternOwn,[data-arena-foe-pattern=grass] .miniArenaPatternFoe{--arena-pattern:radial-gradient(ellipse at 20% 70%,var(--arena-accent) 0 1px,transparent 8px),radial-gradient(ellipse at 70% 20%,var(--arena-accent) 0 2px,transparent 8px),radial-gradient(ellipse at 40% 40%,var(--arena-accent) 0 1px,transparent 7px);background-size:65px 65px,90px 90px,115px 115px}
+[data-arena-own-pattern=fighting] .miniArenaPatternOwn,[data-arena-foe-pattern=fighting] .miniArenaPatternFoe{--arena-pattern:repeating-linear-gradient(15deg,transparent 0 46px,color-mix(in srgb,var(--arena-accent) 60%,transparent) 49px 53px,transparent 58px 82px)}
+[data-arena-own-pattern=darkness] .miniArenaPatternOwn,[data-arena-foe-pattern=darkness] .miniArenaPatternFoe{--arena-pattern:radial-gradient(ellipse at 50% 50%,transparent 15%,var(--arena-accent) 55%,transparent 80%)}
+[data-arena-own-pattern=metal] .miniArenaPatternOwn,[data-arena-foe-pattern=metal] .miniArenaPatternFoe{--arena-pattern:repeating-linear-gradient(90deg,transparent 0 39px,color-mix(in srgb,var(--arena-accent) 65%,transparent) 40px 43px,transparent 46px 69px)}
+[data-arena-own-pattern=dragon] .miniArenaPatternOwn,[data-arena-foe-pattern=dragon] .miniArenaPatternFoe{--arena-pattern:repeating-conic-gradient(from 45deg at 50% 50%,transparent 0deg 12deg,color-mix(in srgb,var(--arena-accent) 40%,transparent) 15deg 17deg,transparent 19deg 36deg)}
+.miniArenaPulse[data-arena-pulse=own] .miniArenaPatternOwn,.miniArenaPulse[data-arena-pulse=foe] .miniArenaPatternFoe,.miniArenaPulse[data-arena-pulse=both] .miniArenaPattern{animation:miniTypePulse .68s ease-out both}
+@keyframes miniTypePulse{0%,100%{opacity:0;transform:scale(.98)}32%{opacity:.42;transform:scale(1.035)}}
+[data-arena-motion=calm] .historicalFeedback{animation:historicalFeedbackFade .5s ease-out both!important;box-shadow:none!important}
+[data-arena-motion=calm] .miniArenaPattern,.miniFeedbackOff .miniArenaPattern{animation:none!important}
+@media(prefers-reduced-motion:reduce){.miniArenaPattern{animation:none!important}}
+@media(max-width:480px) and (orientation:portrait){
+ .miniStandardArena .miniHeader h1{font-size:.89rem}
+ .miniStandardArena .miniMessageActions{gap:4px}
+ .miniArenaSettings summary{min-height:36px;padding-inline:6px;font-size:.73rem}
+ .standardTcgField .miniActive .miniPokemonName{font-size:.7rem}
+ .standardTcgField .miniBench .miniPokemonName{font-size:.55rem}
+}
+@media(orientation:landscape) and (max-height:560px){
+ .miniStandardArena .miniHeader{padding-block:3px}
+ .miniStandardArena .miniMessage{padding-block:4px;margin-block:3px}
+ .standardTcgField .miniPokemonName{font-size:.6rem}
+ .standardTcgField .miniSlot{gap:1px}
+ .standardTcgField .miniEnergyCounts{padding:1px 2px}
+}

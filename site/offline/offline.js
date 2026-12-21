@@ -1,6 +1,6 @@
 import '/src/hand-gesture.js';
 import {textImageCache,offlineImageScanner} from '/src/offline-image-runtime.js';
-import {feedbackEnabled,setFeedbackEnabled,feedbackKey} from '/src/historical-ui-feedback.js';
+import {feedbackEnabled,setFeedbackEnabled,feedbackKey,arenaPreferences,arenaPreferenceKey,setArenaPreference} from '/src/historical-ui-feedback.js';
 import {mountMiniTcgSetup} from '/src/mini-tcg-board.js';
 import {MINI_DECK_CARDS} from '/src/mini-tcg-catalog.js';
 import {HISTORICAL_ENGINE_CARDS} from '/src/bst-paf-engine-cards.js';
@@ -74,11 +74,16 @@ $('close').onclick=()=>$('modal').close();
 const effectToggle=$('historicalFeedback');
 effectToggle.checked=feedbackEnabled();
 effectToggle.onchange=()=>setFeedbackEnabled(effectToggle.checked);
-window.addEventListener('storage',event=>{if(event.key===feedbackKey||event.key===null)effectToggle.checked=feedbackEnabled();});
+function syncArenaControls(){
+ const prefs=arenaPreferences();$('offlineArenaColour').value=prefs.colour;$('offlineArenaMotion').value=prefs.motion;
+}
+$('offlineArenaColour').onchange=e=>setArenaPreference('colour',e.target.value);
+$('offlineArenaMotion').onchange=e=>setArenaPreference('motion',e.target.value);
+window.addEventListener('storage',event=>{if(event.key===feedbackKey||event.key===null)effectToggle.checked=feedbackEnabled();if(event.key===arenaPreferenceKey||event.key===null)syncArenaControls();});
 let generation=0,preparing=false,installPrompt;
 function current(){return $('offlineFormat').value;}
 const imageURLs=offlineImageURLs;
-function mount(){effectToggle.checked=feedbackEnabled();const f=current();mountMiniTcgSetup($('miniPageMount'),mount,f==='mini'?'mini':'standard',f==='historical');}
+function mount(){effectToggle.checked=feedbackEnabled();syncArenaControls();const f=current();mountMiniTcgSetup($('miniPageMount'),mount,f==='mini'?'mini':'standard',f==='historical');}
 function connection(){$('connection').textContent=navigator.onLine?'Internet verbunden':'Offline · lokales Training';}
 window.addEventListener('online',connection);window.addEventListener('offline',connection);connection();mount();
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('install').hidden=false;});

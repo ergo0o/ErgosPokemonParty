@@ -147,6 +147,16 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  await feedbackToggle.click();
  assert.equal(await feedbackToggle.getAttribute('aria-pressed'),'true');
  await peer.waitForFunction(()=>document.querySelector('#historicalFeedback').checked);
+ await peer.evaluate(()=>localStorage.setItem('ergo-arena-preferences-v1',JSON.stringify({colour:'neutral',motion:'calm'})));
+ await page.waitForFunction(()=>document.querySelector('.miniBoard')?.dataset.arenaMotion==='calm');
+ assert.equal(await page.locator('.miniBoard').getAttribute('data-arena-own-pattern'),'neutral');
+ assert.equal(await feedbackToggle.getAttribute('aria-pressed'),'true');
+ await page.locator('.miniArenaSettings summary').click();
+ await page.locator('[data-arena-colour]').selectOption('matchup');
+ await page.locator('[data-arena-motion]').selectOption('full');
+ await peer.waitForFunction(()=>document.querySelector('#offlineArenaColour')?.value==='matchup'&&document.querySelector('#offlineArenaMotion')?.value==='full');
+ await page.locator('.miniArenaSettings summary').click();
+ assert.equal(await page.locator('.miniArenaPattern').count(),2);
  await peer.close();
  // Exercise the actual CSS/DOM feedback on the offline board; temporary
  // overlays do not intercept pointer input or survive explicit cleanup.
@@ -200,11 +210,11 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
   paintFeedback(root,[{kind:'damageCounters',unit,amount:30},{kind:'damageCounters',unit,amount:30},{kind:'heal',unit,amount:10},{kind:'attackLock',unit},{kind:'retreatLock',unit},{kind:'energyTransfer',unit,amount:2},{kind:'tool',unit,placed:true},{kind:'evolution',unit},{kind:'switch',seat:0}],true,false);
   const overlays=[...card.querySelectorAll('.historicalFeedback')],bounds=card.getBoundingClientRect();
   const lanes=['status','impact','resource'].map(lane=>card.querySelector('.historicalFeedback-lane-'+lane).getBoundingClientRect());
-  const result={arenaPulse:root.classList.contains('miniArenaPulse'),count:overlays.length,nonOverlapping:lanes[0].bottom<=lanes[1].top+1&&lanes[1].bottom<=lanes[2].top+1,inside:lanes.every(r=>r.top>=bounds.top-1&&r.bottom<=bounds.bottom+1),pointerSafe:overlays.every(n=>getComputedStyle(n).pointerEvents==='none')};
+  const result={arenaPulse:root.classList.contains('miniArenaPulse'),pulseSide:root.dataset.arenaPulse,count:overlays.length,nonOverlapping:lanes[0].bottom<=lanes[1].top+1&&lanes[1].bottom<=lanes[2].top+1,inside:lanes.every(r=>r.top>=bounds.top-1&&r.bottom<=bounds.bottom+1),pointerSafe:overlays.every(n=>getComputedStyle(n).pointerEvents==='none')};
   clearFeedback(root);result.remaining=card.querySelectorAll('.historicalFeedback').length;result.pulseCleared=!root.classList.contains('miniArenaPulse');
   return result;
  });
- assert.deepEqual(compact,{arenaPulse:true,count:4,nonOverlapping:true,inside:true,pointerSafe:true,remaining:0,pulseCleared:true});
+ assert.deepEqual(compact,{arenaPulse:true,pulseSide:'own',count:4,nonOverlapping:true,inside:true,pointerSafe:true,remaining:0,pulseCleared:true});
  const arena=await page.evaluate(()=>{
   const root=document.querySelector('.miniBoard'),field=root.querySelector('.standardTcgField'),style=getComputedStyle(root),panels=[...field.querySelectorAll('.miniPrices')];
   return {themed:root.classList.contains('miniStandardArena')&&/^#[a-f0-9]{6}$/i.test(style.getPropertyValue('--arena-own').trim()),
@@ -215,6 +225,14 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  const {turn:turnMarkers,...visual}=arena;
  assert.deepEqual(visual,{themed:true,fits:true,prices:true,panels:true});
  assert.ok(turnMarkers===0||turnMarkers===1);
+ for(const [width,height] of [[360,780],[844,390],[768,1024],[390,844]]){
+  await page.setViewportSize({width,height});
+  const fits=await page.evaluate(()=>{
+   const root=document.querySelector('.miniBoard'),field=root.querySelector('.standardTcgField'),r=field.getBoundingClientRect();
+   return r.width<=root.clientWidth+1&&[...field.querySelectorAll('.miniPrices')].every(p=>{const b=p.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1;})&&!!field.querySelector('.miniPokemonName')?.textContent.trim();
+  });
+  assert.ok(fits,'arena fits '+width+'×'+height);
+ }
 
  await page.emulateMedia({reducedMotion:'reduce'});
 

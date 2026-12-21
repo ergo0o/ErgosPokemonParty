@@ -155,3 +155,22 @@ die TEF–DLR-Spielmechanik und die Schulversion bleiben unverändert; reine Ani
   versionsbezogene Navigation. Produktionsbuild stempelt beide Dateien.
 - [x] 48 deterministische Vorher-nachher-Partien beider Formate mit 6469
   identischen Entscheidungs- und Zustandsübergängen (nur Motion-Daten abweichend).
+
+## Arena-Darstellung für beide TCG-Formate (BST–PAF und TEF–DLR)
+
+- [x] Unabhängige Wahl von Deck/Matchup-Farben, eigener Deckfarbe oder
+  neutraler Arena; Einstellung ohne Änderung des Spiels möglich.
+- [x] Originale abstrakte Flächeneffekte je Pokémon-Typ, ausschliesslich
+  auf bestätigte Effekte und betroffene Spielfeldhälften begrenzt.
+- [x] Zusätzlicher dezenter Modus ohne Flächenpulse; bisheriger
+  Effekt-Hauptschalter und Systempräferenz für reduzierte Bewegung bleiben.
+- [x] Namen auf Bank/Aktivplatz sowie kompakte Darstellungseinstellungen,
+  in der Offline-App vor der Partie und in beiden TCG-Formaten verfügbar.
+- [x] Regressionen für unabhängige Speicherung, fehlerhafte Werte,
+  Speicherfehler, verborgenes Gegnerdeck sowie Browser-Synchronisierung
+  und verschiedene Bildschirmgrössen ergänzt.
+- [ ] Weitere manuelle Abnahme auf physischen Geräten, mit langen Namen,
+  realen Touchgesten und längeren Live-Partien.
+- [ ] Nächster Ausbau: typbezogene Trefferanimationen von Flächenpulsen
+  unterscheiden, Auswahlmenüs gegen Überdeckung absichern und weitere
+  Effekte pro Format prüfen. Schulversion unverändert.

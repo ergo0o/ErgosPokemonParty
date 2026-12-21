@@ -36,22 +36,22 @@ async function renderMiniPage(page, mount, resume){
     if(page==='standardDeckTutorial') {
       const {mountStandardDeckLearning}=await import('./standard-tcg-learning.js?v=0300');
       const who=TCGAccount.name;
-      if(mount.isConnected&&TCGAccount.name===who)mountStandardDeckLearning(mount,{load:()=>read()[who]?.standardDeckTutorial||[],save:ids=>{if(TCGAccount.name!==who)return;const profiles=read();const p=profiles[who]??={};p.standardDeckTutorial=ids;TCGStore.setItem('tcg-v21-profiles',JSON.stringify(profiles));},onPractice:async (mission,onExit)=>{const {startStandardTutorial}=await import('./mini-tcg-board.js?v=feedback7');if(mount.isConnected&&TCGAccount.name===who)await startStandardTutorial(mission,onExit);}});
+      if(mount.isConnected&&TCGAccount.name===who)mountStandardDeckLearning(mount,{load:()=>read()[who]?.standardDeckTutorial||[],save:ids=>{if(TCGAccount.name!==who)return;const profiles=read();const p=profiles[who]??={};p.standardDeckTutorial=ids;TCGStore.setItem('tcg-v21-profiles',JSON.stringify(profiles));},onPractice:async (mission,onExit)=>{const {startStandardTutorial}=await import('./mini-tcg-board.js?v=feedback8');if(mount.isConnected&&TCGAccount.name===who)await startStandardTutorial(mission,onExit);}});
     } else if(page==='standardTutorial') {
       const {mountStandardLearning}=await import('./standard-tcg-learning.js?v=0300');
       const who=TCGAccount.name;
-      if(mount.isConnected&&TCGAccount.name===who)mountStandardLearning(mount,{load:()=>read()[who]?.standardTutorial||[],save:ids=>{if(TCGAccount.name!==who)return;const profiles=read();const p=profiles[who]??={};p.standardTutorial=ids;TCGStore.setItem('tcg-v21-profiles',JSON.stringify(profiles));},practicalIds:['optional','counters','rulebox','energy','conditions','interaction','exam'],onPractice:async (done,id)=>{const {STANDARD_PRACTICAL_MISSIONS}=await import('./standard-tcg-scenarios.js');const {startStandardTutorial}=await import('./mini-tcg-board.js?v=feedback7');if(mount.isConnected&&TCGAccount.name===who)await startStandardTutorial(STANDARD_PRACTICAL_MISSIONS[id](done),()=>{});}});
+      if(mount.isConnected&&TCGAccount.name===who)mountStandardLearning(mount,{load:()=>read()[who]?.standardTutorial||[],save:ids=>{if(TCGAccount.name!==who)return;const profiles=read();const p=profiles[who]??={};p.standardTutorial=ids;TCGStore.setItem('tcg-v21-profiles',JSON.stringify(profiles));},practicalIds:['optional','counters','rulebox','energy','conditions','interaction','exam'],onPractice:async (done,id)=>{const {STANDARD_PRACTICAL_MISSIONS}=await import('./standard-tcg-scenarios.js');const {startStandardTutorial}=await import('./mini-tcg-board.js?v=feedback8');if(mount.isConnected&&TCGAccount.name===who)await startStandardTutorial(STANDARD_PRACTICAL_MISSIONS[id](done),()=>{});}});
     } else if(page==='standardDecks') {
       const {mountStandardDeckLibrary}=await import('./standard-tcg-library.js');
       if(mount.isConnected)mountStandardDeckLibrary(mount);
     } else if(page==='miniSetup'||page==='standardSetup'||page==='historicalSetup') {
-      const {mountMiniTcgSetup}=await import('./mini-tcg-board.js?v=feedback7');
+      const {mountMiniTcgSetup}=await import('./mini-tcg-board.js?v=feedback8');
       const standard=page!=='miniSetup';
       if(mount.isConnected)mountMiniTcgSetup(mount, direction=>show(direction==='restart'?page:standard?'standard':'mini'),standard?'standard':'mini',page==='historicalSetup');
     } else {
       const {mountMiniLearning}=await import('./mini-tcg-learning.js?v=0300');
       if(mount.isConnected)mountMiniLearning(mount, ['miniRules','standardRules'].includes(page)?'rules':'tutorial', { format:page==='standardRules'?'standard':'mini',resume, onPractice:async()=>{
-        const {startMiniTcgPractice}=await import('./mini-tcg-board.js?v=feedback7');
+        const {startMiniTcgPractice}=await import('./mini-tcg-board.js?v=feedback8');
         if(mount.isConnected)startMiniTcgPractice(()=>show('miniTutorial',true));
       }});
     }

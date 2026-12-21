@@ -34,7 +34,7 @@ window.offlineShellReady=(async()=>{
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="stylesheet" href="/src/style.css?v=0296">
-<link rel="stylesheet" href="/src/historical-zone.css?v=7">
+<link rel="stylesheet" href="/src/historical-zone.css?v=8">
 <link rel="stylesheet" href="./offline.css">
 </head>
 <body>
@@ -52,6 +52,10 @@ window.offlineShellReady=(async()=>{
 <div class="offlineDownload"><button id="downloadAll" type="button" class="primary">Alle Kartenbilder herunterladen</button><button id="download" type="button">Bilder des gewählten Formats herunterladen</button><span id="allPackState" role="status"></span><span id="packState" role="status">Offline-Paket wird geprüft …</span><progress id="downloadProgress" max="1" value="0" hidden></progress></div>
 <p class="offlineHint">Die Spielregeln werden lokal gespeichert. Lade die Original-Kartenbilder von Limitless für alle Formate in einer speicheroptimierten Auflösung herunter. Erst nach erfolgreicher Prüfung aller Bilder ist das vollständige Paket bereit. Bei Speicherverlust können Bilder erneut geladen werden. Der Download kann je nach Browser viel Speicher benötigen. Multiplayer, Konten, Fortschrittssynchronisierung und Turniere sind nicht Teil der Offline-App.</p>
 <label class="offlineFeedback"><span>Zusätzliche Effektanimationen (BST–PAF und TEF–DLR)</span><input type="checkbox" id="historicalFeedback" checked></label>
+<div class="offlineArenaOptions">
+<label>Arena-Farben<select id="offlineArenaColour"><option value="matchup">Deck &amp; Matchup</option><option value="deck">Eigenes Deck</option><option value="neutral">Neutral</option></select></label>
+<label>Zusatzanimationen<select id="offlineArenaMotion"><option value="full">Voll</option><option value="calm">Dezent</option></select></label>
+</div>
 <div id="miniPageMount"></div>
 </section>
 </main>

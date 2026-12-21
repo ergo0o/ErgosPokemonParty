@@ -14,7 +14,7 @@ import { miniSpecialConditions } from './mini-tcg-conditions.js';
 import { miniAttackLocked, miniTurnEffectAmount, miniTurnEffects } from './mini-tcg-turn-effects.js';
 import { animateMiniAction, animateMiniCoin, animateMiniPeek, animateMiniPublicReveal, animateMiniRecon, animateMiniSelection, animateMiniTransfers } from './mini-tcg-table-motion.js?v=historical-zone2';
 
-import {pendingStarter, visibleStarter, feedbackSnapshot, feedbackChanges, paintFeedback, clearFeedback, feedbackKey, feedbackEnabled, setFeedbackEnabled, onlineFeedbackChanges, consecutiveOnlineMotion, arenaTheme} from './historical-ui-feedback.js';
+import {pendingStarter, visibleStarter, feedbackSnapshot, feedbackChanges, paintFeedback, clearFeedback, feedbackKey, feedbackEnabled, setFeedbackEnabled, onlineFeedbackChanges, consecutiveOnlineMotion, arenaAppearance, applyArenaAppearance, arenaPreferences, arenaPreferenceKey, setArenaPreference} from './historical-ui-feedback.js';
 
 let starterPreview = null;
 const localHistorical = () => !online && Boolean(match?.state.historical);
@@ -192,7 +192,7 @@ function coinTable() {
   const s = online.snapshot;
   if(s.phase==='startChoice'){
     root.innerHTML='<header class="miniHeader"><h1>Grosses TCG · Multiplayer</h1>'+timerMarkup()+'<button data-mini-leave>Verlassen</button></header><section class="miniOnlineCoin panel"><h2>Wer beginnt?</h2><p>'+s.names.map(n=>window.partyAccountBadge?.(n)??h(n)).join(' – ')+'</p><p>'+h((s.coin.result==='heads'?'Kopf':'Zahl')+' · '+s.names[s.turn]+' gewinnt den Münzwurf.')+'</p><p role="status">'+h(s.you===s.turn&&!s.spectator?'Du entscheidest, wer beginnt.':s.names[s.turn]+' entscheidet, wer beginnt.')+'</p><button class="primary" data-mini-first="'+s.you+'">Ich beginne</button> <button class="primary" data-mini-first="'+(1-s.you)+'">Gegner beginnt</button><p class="miniNote"></p></section>';
-    root.querySelector('[data-mini-leave]').onclick=onlineExit;
+  root.querySelector('[data-mini-leave]').onclick=onlineExit;
     root.querySelectorAll('[data-mini-first]').forEach(b=>{b.hidden=s.spectator||s.you!==s.turn;b.onclick=()=>{if(onlineAllowed())sendOnline('first',{first:Number(b.dataset.miniFirst)});};});
     updateOnlineClock();
     return;
@@ -1151,7 +1151,7 @@ function slot(player, index, decision) {
     (pick ? ' data-mini-choice="' + pick[1] + '"' :
       retreatTarget ? ' data-mini-retreat-target="' + index + '"' : ' data-inspect') +
     ' aria-label="' + h(stackLabel) + '" title="' + h(pokemonDetails(unit)) + '">' + image(id) + '</button>' +
-    pokemonMarkers(unit) + '</div>' + energyBadges(unit) + '</div>';
+    pokemonMarkers(unit) + '</div>' + (match.state.format==='standard'?'<span class="miniPokemonName" title="'+h(cards[id].name)+'">'+h(cards[id].name)+'</span>':'') + energyBadges(unit) + '</div>';
 }
 
 function benchRow(player, decision) {
@@ -1435,6 +1435,19 @@ function bindCounterTray(d){
   if(undo)tray.insertBefore(undo,confirm);
   root.querySelector('.miniMessage').after(tray);paint();
 }
+function arenaSettingsMarkup(){
+  const p=arenaPreferences();
+  const options=(values,selected)=>values.map(([value,label])=>'<option value="'+value+'"'+(value===selected?' selected':'')+'>'+label+'</option>').join('');
+  return '<details class="miniArenaSettings"><summary>Darstellung</summary><div class="miniArenaOptions"><label>Arena-Farben<select data-arena-colour>'+options([['matchup','Deck & Matchup'],['deck','Eigenes Deck'],['neutral','Neutral']],p.colour)+'</select></label><label>Zusatzanimationen<select data-arena-motion>'+options([['full','Voll'],['calm','Dezent']],p.motion)+'</select></label></div></details>';
+}
+function syncArenaPreferences(){
+  if(!root?.isConnected||match?.state?.format!=='standard')return;
+  const p=arenaPreferences();
+  clearFeedback(root);
+  applyArenaAppearance(root,arenaAppearance(match.state,arenaDecks,cards,{spectator:Boolean(online?.snapshot.spectator)},p));
+  const colour=root.querySelector('[data-arena-colour]'),motion=root.querySelector('[data-arena-motion]');
+  if(colour)colour.value=p.colour;if(motion)motion.value=p.motion;
+}
 function syncFeedbackPreference(){
   if(!root?.isConnected)return;
   const enabled=feedbackEnabled(),toggle=root.querySelector('[data-feedback-toggle]');
@@ -1445,6 +1458,7 @@ function syncFeedbackPreference(){
 }
 globalThis.window?.addEventListener('storage',event=>{
   if(event.key===feedbackKey||event.key===null)syncFeedbackPreference();
+  if(event.key===arenaPreferenceKey||event.key===null)syncArenaPreferences();
 });
 globalThis.document?.addEventListener('visibilitychange',()=>{if(document.hidden)clearFeedback(root);});
 function bind(decision) {
@@ -1452,6 +1466,10 @@ function bind(decision) {
   if(toggle)toggle.onclick=()=>{
     setFeedbackEnabled(!feedbackEnabled());syncFeedbackPreference();
   };
+  for(const [selector,key] of [['[data-arena-colour]','colour'],['[data-arena-motion]','motion']]){
+    const select=root.querySelector(selector);
+    if(select)select.onchange=()=>{setArenaPreference(key,select.value);syncArenaPreferences();};
+  }
   root.querySelector('[data-mini-leave]').onclick = online ? onlineExit : () => leave('back');
   const restart = root.querySelector('[data-mini-restart]');
   if (restart) restart.onclick = () => {
@@ -1586,8 +1604,7 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
   const [own, foe] = state.players;
   root.classList.toggle('miniStandardArena',state.format==='standard');
   if(state.format==='standard'){
-    const theme=arenaTheme(state,arenaDecks,cards,{spectator:Boolean(online?.snapshot.spectator)});
-    root.style.setProperty('--arena-own',theme.own);root.style.setProperty('--arena-foe',theme.foe);
+    applyArenaAppearance(root,arenaAppearance(state,arenaDecks,cards,{spectator:Boolean(online?.snapshot.spectator)}));
   }
   const d = state.result ? null : match.decision;
   const decision = d?.player === 0 && !pendingRetreat && !pendingTarget ? d : null;
@@ -1609,11 +1626,11 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
     (online?.replay ? 'Schliessen' : online ? (online.snapshot.spectator ? 'Zuschauen beenden' : 'Verlassen') : (state.format==='standard'?'Zurück zum grossen TCG':'Zurück zum kleinen TCG')) + '</button></header>' +
     '<div class="miniMessage"><p role="status"><strong class="miniNotice">' + h(status()) + '</strong>' +
     '<span class="miniNote">' + h(note) + '</span></p><div class="miniMessageActions">' +
-    (state.format==='standard'&&!online?.replay?'<button type="button" data-feedback-toggle aria-pressed="'+effectsOn+'">Effekte: '+(effectsOn?'An':'Aus')+'</button>':'') +
+    (state.format==='standard'&&!online?.replay?'<button type="button" data-feedback-toggle aria-pressed="'+effectsOn+'">Effekte: '+(effectsOn?'An':'Aus')+'</button>'+arenaSettingsMarkup():'') +
     basicButtons.map(([a, i]) => button(i, actionName(a, decision.prompt), 'primary')).join('') +
     (pendingRetreat || pendingTarget ? '<button type="button" data-mini-target-cancel>Abbrechen</button>' : '') + finish + '</div></div>' +
     practiceHint(decision) + '<div class="miniField miniFieldZones' + (state.format === 'standard' ? ' standardTcgField' : '') + (state.historical?' historicalTcgField':'') + '">' +
-    (state.format === 'standard' ? '<div class="miniFullMat" aria-hidden="true">' + stadiumTexture(state.stadium?.id, true) + '</div>' :
+    (state.format === 'standard' ? '<div class="miniFullMat" aria-hidden="true">' + stadiumTexture(state.stadium?.id, true) + '<span class="miniArenaPattern miniArenaPatternFoe"></span><span class="miniArenaPattern miniArenaPatternOwn"></span></div>' :
     '<div class="miniZone miniZoneOpponent" aria-hidden="true"></div><div class="miniZone miniZoneShared" aria-hidden="true">' +
     stadiumTexture(state.stadium?.id) +
     '</div><div class="miniZone miniZoneOwn" aria-hidden="true"></div>') + prizeArea(foe, decision) + prizeArea(own, decision) +
