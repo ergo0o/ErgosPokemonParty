@@ -242,7 +242,7 @@ export async function animateMiniCoin(root, event, signal) {
 }
 
 export function animateMiniTransfers(root, events, back, signal, played) {
-  const reduced = reduceMotion();
+  const reduced = reduceMotion() || Boolean(root.matches('[data-arena-motion="calm"]') || root.querySelector('[data-arena-motion="calm"]'));
   const moves = events.filter(event => event.kind === 'coin' || ['condition', 'conditionDamage', 'attackLock'].includes(event.kind) ||
     (!reduced && (['prize', 'attach', 'switch', 'discardHand', 'discardAttached', 'knockout', 'returnUnit','lostPeek','lostRoute'].includes(event.kind) || (['draw', 'shuffleHand'].includes(event.kind) && event.count))));
   if (!moves.length) return null;
