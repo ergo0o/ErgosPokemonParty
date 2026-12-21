@@ -9,6 +9,24 @@ const paths=[
 ];
 const coreURLs=new Set(paths.map(p=>new URL(p,self.location.origin).href));
 const remoteCard=url=>url.protocol==='https:'&&url.hostname==='limitlesstcg.nyc3.cdn.digitaloceanspaces.com'&&url.pathname.startsWith('/tpci/');
+// CacheStorage presence alone is not proof that an image survived intact.
+// Check the readable WebP container before counting it or skipping a repair.
+async function readableWebP(response){
+ if(!response?.ok||response.headers.get('Content-Type')!=='image/webp')return null;
+ let bytes;try{bytes=await response.arrayBuffer();}catch{return null;}
+ if(bytes.byteLength<20||bytes.byteLength>120000)return null;
+ const data=new Uint8Array(bytes),tag=(offset)=>String.fromCharCode(...data.subarray(offset,offset+4));
+ const view=new DataView(bytes);
+ if(tag(0)!=='RIFF'||tag(8)!=='WEBP'||view.getUint32(4,true)!==bytes.byteLength-8)return null;
+ if(!['VP8 ','VP8L','VP8X'].includes(tag(12)))return null;
+ for(let offset=12;offset<bytes.byteLength;){
+  if(offset+8>bytes.byteLength)return null;
+  const size=view.getUint32(offset+4,true);
+  offset+=8+size+(size%2); // RIFF chunks are padded to an even length.
+  if(offset>bytes.byteLength)return null;
+ }
+ return bytes;
+}
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const cache=await caches.open(CORE);await cache.addAll(paths);await self.skipWaiting();
 })()));
@@ -41,16 +59,18 @@ self.addEventListener('message',e=>{
   for(let i=0;i<urls.length;i+=4){
    await Promise.all(urls.slice(i,i+4).map(async href=>{
     try{
-     if(!await cache.match(href,{ignoreVary:true})){
-      if(m.type==='status'){failed++;return;}
+     const cached=await cache.match(href,{ignoreVary:true});
+     if(cached&&await readableWebP(cached)){complete++;return;}
+     if(cached)await cache.delete(href,{ignoreVary:true});
+     if(m.type==='status'){failed++;return;}
+     {
       const source=new URL(href);
       const path='/offline/card-images'+source.pathname.replace(/\.png$/,'.webp');
       const response=await fetch(path,{credentials:'omit',signal:AbortSignal.timeout(25000)});
-      if(!response.ok||response.headers.get('Content-Type')!=='image/webp')throw Error('Bild nicht verfügbar');
-      // Make the cached response readable and independent of the remote origin.
-      // Opaque responses have substantial quota padding and cannot be verified.
-      const bytes=await response.arrayBuffer();
-      if(bytes.byteLength<20||bytes.byteLength>120000)throw Error('Ungültiges Bild');
+      // Store only a complete, readable image response independent of the remote origin.
+      // The page additionally decodes the actual cached image after downloading.
+      const bytes=await readableWebP(response);
+      if(!bytes)throw Error('Ungültiges oder nicht verfügbares Bild');
       await cache.put(href,new Response(bytes,{headers:{'Content-Type':'image/webp'}}));
      }complete++;
     }catch{failed++;}

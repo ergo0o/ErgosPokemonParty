@@ -80,6 +80,22 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  await page.locator('#download').click();
  await page.locator('#packState').filter({hasText:'Offline-Paket gespeichert. Du kannst die App jetzt ohne Internet öffnen.'}).waitFor();
  assert.equal(relayRequests.length,424);
+ // A cache entry that exists but contains a damaged response must not be
+ // advertised as ready. Repair only the affected entries, preserving the rest.
+ const damaged=await page.evaluate(async()=>{
+  const cache=await caches.open('ergo-offline-media-v3'),keys=await cache.keys();
+  const key=keys[0],second=keys[1],bytes=await (await cache.match(second)).arrayBuffer();
+  await cache.put(key,new Response('not a WebP image',{headers:{'Content-Type':'image/webp'}}));
+  await cache.put(second,new Response(bytes.slice(0,24),{headers:{'Content-Type':'image/webp'}}));
+  return [key.url,second.url];
+ });
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('#allPackState').filter({hasText:'422 / 424'}).waitFor();
+ assert.equal(await page.evaluate(async keys=>{const c=await caches.open('ergo-offline-media-v3');return (await Promise.all(keys.map(key=>c.match(key)))).filter(Boolean).length;},damaged),0);
+ await page.locator('#downloadAll').click();
+ await page.locator('#packState').filter({hasText:'Offline-Paket gespeichert. Du kannst die App jetzt ohne Internet öffnen.'}).waitFor({timeout:45000});
+ assert.equal(relayRequests.length,426);
+ assert.match(await page.locator('#allPackState').innerText(),/424 \/ 424/);
  // Disable the connection. Fresh navigation and image rendering must use the SW.
  await context.setOffline(true);const requestsBefore=served.length,cdnBefore=cdnRequests.length;
  await page.reload({waitUntil:'domcontentloaded'});
