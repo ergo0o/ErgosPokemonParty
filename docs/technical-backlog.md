@@ -13,8 +13,8 @@ TEF–DLR und die Schulversion bleiben unverändert.
   Service-Worker-Cache aufgenommen; Pointer-Abbruch räumt die Vorschau auf.
 - [x] Regressionen für Starter-Zwischenzustand und Feedback-Differenzen;
   Browser-Test für Touch-Start, Abbruch und Drop im Offline-Modus ergänzt.
-- [ ] Browser-CI und Produktionsrevision prüfen; physisches Android-Gerät
-  separat testen.
+- [x] Browser-CI und Produktionsrevision 388f4a3 bestätigt.
+- [ ] Physisches Android-Gerät separat testen.
 
 ## Eigene Effektanimationen
 
@@ -27,13 +27,22 @@ TEF–DLR und die Schulversion bleiben unverändert.
 - [x] Goldener Impuls bei Verbrauch des einmaligen Fähigkeitsmarkers.
 - [x] Numerische Schadens- und Heilungsänderung für verbleibende sichtbare
   Einheiten; dezente Hand-/Ablagestapel-Rückmeldung anhand öffentlicher Zähler.
+- [x] Zusätzliche Entwicklungs-, Spezialzustands- und Knockout-Rückmeldung.
+  Gleichzeitige Effekte nutzen unterschiedliche visuelle Ebenen; nur explizite
+  Knockout-Ereignisse werden als solche angezeigt.
 - [ ] Visuelle Feinarbeit und Geräteprüfung; keine neuen Bilder/Sounds,
-  keine Änderungen an Regeln, KI oder Decklisten. Zusätzliche Effekte für
-  weitere Zustände und Knockouts nach praktischen Rückmeldungen.
+  keine Änderungen an Regeln, KI oder Decklisten.
 
 ## Nächste technische Prüfungen
 
 - [ ] Offline-App auf einem echten Android-Gerät prüfen (Pointer/Touch, Updates,
   Download bei beschränktem Speicher, Flugmodus).
-- [ ] Gleichzeitige Offline-Downloads aus mehreren Tabs sowie Browser-Eviction.
+- [x] Parallele Offline-Downloads: gemeinsame Bildanfragen pro URL, global
+  maximal vier Transfers, keine doppelten Downloads in Tests.
+- [x] Speicherverlust: fehlende Bilder erneut laden; verzögerte Dekodierfehler
+  invalidieren nur identische Byte-Versionen; Zeitüberschreitungen löschen
+  keine Bilder. Status beim Wiederöffnen/Verbindungswechsel neu prüfen.
+- [x] Wiederverbindung während eines Schreibzugriffs: zusammengefasste
+  Leseanfrage anschliessend, niemals automatische Wiederholung der Aktion.
+- [ ] Neue Browser-CI und Live-Revision prüfen (siehe zugehörige Actions-Läufe).
 - [ ] Langzeit- und Mehrgeräte-Tests für Sitzungswechsel und Archiv.

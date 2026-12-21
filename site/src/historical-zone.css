@@ -38,3 +38,9 @@
 @keyframes historicalFeedbackNumber{0%{opacity:0;transform:translateY(8px)}25%{opacity:1}100%{opacity:0;transform:translateY(-16px)}}
 @keyframes historicalPollen{0%{opacity:0;transform:translateY(8px)}30%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
 @media(prefers-reduced-motion:reduce){.historicalTcgField .historicalFeedback{display:none}}
+
+/* Independent lanes: condition token above, damage number centrally,
+   evolution outline at the edge; knockout feedback stays at the discard pile. */
+.historicalTcgField .historicalFeedback-evolution{border:2px solid #b8f5df;box-shadow:0 0 15px #8de2ba;color:#d7ffed;font-size:24px;justify-items:end;align-items:end;padding:3px}
+.historicalTcgField .historicalFeedback-condition{inset:-4px -4px auto auto;min-width:26px;min-height:26px;padding:2px 5px;color:#fff;background:#473568;border:1px solid #e5c6ff;font-size:14px;font-weight:800;box-shadow:0 2px 8px #0008}
+.historicalTcgField .historicalFeedback-knockout{background:#35262caa;border:2px solid #ff9c88;color:#fff;font-size:clamp(12px,2vw,21px);font-weight:900;text-shadow:0 1px 4px #000;animation:historicalFeedbackNumber .8s ease-out both}

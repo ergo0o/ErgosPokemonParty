@@ -44,3 +44,18 @@ test('presentation snapshots only identify public field changes, and never repla
   paintFeedback(noDom,feedbackChanges(before,after),false,false);
   paintFeedback(noDom,feedbackChanges(before,after),true,true);
 });
+
+test('evolution, newly applied conditions, damage and explicit knockouts coexist without mistaking returned units for knockouts',()=>{
+ const a={id:1,damage:0,stack:['base']},b={id:2,damage:10,stack:['base']},c={id:3,damage:0,stack:['base']};
+ const state={historical:true,turn:3,players:[{index:0,active:a,bench:[b,c],hand:[],discard:[]},{index:1,active:null,bench:[],hand:[],discard:[]}]};
+ const before=feedbackSnapshot(state);
+ a.stack.push('evolved');a.poison=true;a.burn=true;a.damage=20;
+ state.players[0].bench=[];state.players[0].discard.push('one');
+ const after=feedbackSnapshot(state);
+ const motion=[{kind:'knockout',player:0,unit:2,card:'ignored'},{kind:'knockout',player:0,unit:2},{kind:'returnUnit',player:0,unit:3}];
+ const changes=feedbackChanges(before,after,motion);
+ assert.deepEqual(changes,[{kind:'knockout',seat:0,amount:1},{kind:'evolution',unit:1},{kind:'condition',unit:1,conditions:['poison','burn']},{kind:'damage',unit:1,amount:20}]);
+ assert.deepEqual(feedbackChanges(after,after,motion),[]);
+ assert.deepEqual(feedbackChanges(before,after,[]).filter(e=>e.kind==='knockout'),[]);
+ assert.ok(!JSON.stringify(after).includes('evolved'));
+});

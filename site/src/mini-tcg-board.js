@@ -748,7 +748,7 @@ async function play(index, announcement) {
   busy = false;
   root.classList.remove('miniResolving');
   render({ evolved: actions.filter(action => action.kind === 'evolve').map(action => action.unit) });
-  if (beforeFeedback) paintFeedback(root, feedbackChanges(beforeFeedback, feedbackSnapshot(match.state)),
+  if (beforeFeedback) paintFeedback(root, feedbackChanges(beforeFeedback, feedbackSnapshot(match.state), actions),
     window.historicalFeedbackEnabled === true, window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
 
