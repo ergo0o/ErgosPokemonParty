@@ -129,3 +129,24 @@ die TEF–DLR-Spielmechanik und die Schulversion bleiben unverändert; reine Ani
 - [x] Offline-Browser-Update zusätzlich gegen alte HTTP-Cache-Antworten
   absichern: CacheStorage bleibt massgeblich, HTML-Navigation und
   Shell-Installationen verwenden no-store. Regression für Cache-Header.
+
+## Lesbare, deckbezogene Spielfläche und öffentliche Effektspuren
+
+- [x] Beide grossen TCG-Formate: kontrastreiche Spieler-/Preisbereiche,
+  getrennte Namen und Decknamen, klare Zuganzeige, stärkere Status-,
+  Schadens- und Energieanzeigen; Kartengrafiken bleiben sichtbar.
+- [x] Eigene Deckpalette und Farbe des sichtbaren gegnerischen aktiven
+  Pokémon; keine Ableitung versteckter Gegnerkarten. Kurzer optionaler
+  Arena-Puls bei bestätigten Ereignissen, ohne dauerhaft animierte Flächen.
+- [x] Bestätigte Energiequellen (Deck, Ablage, Hand, Spielfeld mit
+  tatsächlicher Quell-ID), Schadensmarken und aktivierte Fähigkeiten
+  inklusive wiederholbarer Nutzung. Nur Präsentationsdaten ergänzt.
+- [x] Unabhängige Energieflüge in Gruppen von maximal drei; keine
+  dauerhaften grossen Zustandssymbole über den Karten.
+- [x] Nach Wiederverbindung ältere Revision derselben Partie im Lobby-Client
+  verwerfen; regulären Polling-Abstand beibehalten.
+- [x] Regressionen für Farbwahl ohne verdeckte Informationen, reale
+  Energieübertragung, Effektdifferenzierung, Revisionsrücklauf und
+  mobile Arena-Geometrie.
+- [ ] Visuelle Abnahme auf physischen Android-/iOS-Geräten und
+  längere authentifizierte Live-Partien; schulische Übernahme weiterhin separat.

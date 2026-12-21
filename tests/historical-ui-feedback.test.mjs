@@ -203,3 +203,82 @@ test('same physical card and fallback prize row never receive two same-lane over
  }finally{clearFeedback(root);}
  assert.equal(nodes.size,0);
 });
+
+test('energy transfers identify both public endpoints and distinguish recovered, deck and hand energy',()=>{
+ for(const historical of [true,false]){
+  const a={id:1,energy:['hidden-energy','hidden-energy2']},b={id:2,energy:[]},c={id:3,energy:[]},d={id:4,energy:[]};
+  const state={format:'standard',historical,turn:4,players:[{index:0,active:a,bench:[b,c,d],hand:[],discard:[]}]};
+  const before=feedbackSnapshot(state);
+  a.energy.pop();b.energy.push('hidden-energy2');c.energy.push('secret1','secret2');d.energy.push('secret3');
+  const motion=[{kind:'attach',player:0,unit:2,source:1,card:'hidden-energy2'},{kind:'attach',player:0,unit:3,source:'discard',card:'secret1'},{kind:'attach',player:0,unit:3,source:'deck',card:'secret2'},{kind:'energyAttach',player:0,unit:4}];
+  const changes=feedbackChanges(before,feedbackSnapshot(state),motion);
+  assert.deepEqual(changes,[{kind:'energyTransferOut',unit:1,amount:1},{kind:'energyTransfer',unit:2,amount:1},{kind:'energyRecover',unit:3,amount:1},{kind:'energyDeck',unit:3,amount:1},{kind:'energy',unit:4,amount:1}]);
+  assert.doesNotMatch(JSON.stringify(changes),/hidden|secret/);
+ }
+});
+
+test('repeatable confirmed abilities and counter placement are distinct from normal damage, without duplicate markers',()=>{
+ const a={id:1,damage:0,usedTurn:3},b={id:2,damage:0};
+ const state={format:'standard',turn:4,players:[{index:0,active:a,bench:[b],hand:[],discard:[]}]};
+ const before=feedbackSnapshot(state);a.usedTurn=4;b.damage=50;
+ const motion=[{kind:'abilityUsed',player:0,unit:1},{kind:'abilityUsed',player:0,unit:1},{kind:'damageCounters',player:0,unit:2,damage:30}];
+ const after=feedbackSnapshot(state);
+ assert.deepEqual(feedbackChanges(before,after,motion),[{kind:'ability',unit:1},{kind:'damageCounters',unit:2,amount:30},{kind:'damage',unit:2,amount:20}]);
+ assert.deepEqual(feedbackChanges(after,after,motion),[]);
+ const repeat=feedbackSnapshot(state);
+ assert.deepEqual(feedbackChanges(after,repeat,[{kind:'abilityUsed',player:0,unit:1}]),[{kind:'ability',unit:1}]);
+ assert.deepEqual(feedbackChanges(after,repeat,[{kind:'abilityUsed',player:1,unit:1}]),[]);
+});
+
+test('arena palette follows own selected deck and only visible opposing active card, not hidden deck identities',async()=>{
+ const {arenaTheme,planFeedback}=await import('../site/src/historical-ui-feedback.js');
+ const cards={a:{kind:'pokemon',type:'Water'},b:{kind:'pokemon',type:'Fire'},c:{kind:'pokemon',type:'Psychic'}};
+ const decks=[{id:'mine',cards:{a:4,c:1}},{id:'theirs',cards:{b:8}}];
+ const state={turn:0,players:[{deckId:'mine',active:{stack:['a']}},{deckId:'theirs',active:{stack:['b']}}]};
+ const setup=arenaTheme(state,decks,cards);
+ assert.equal(setup.own,'#76b9ed');assert.equal(setup.foe,'#93a7c0');
+ state.players[1].deckId='unknown';assert.deepEqual(arenaTheme(state,decks,cards),setup);
+ state.turn=1;assert.equal(arenaTheme(state,decks,cards).foe,'#f5a36b');
+ state.players[1].active={stack:['c']};assert.equal(arenaTheme(state,decks,cards).foe,'#c9a2ef');
+ state.turn=0;assert.equal(arenaTheme(state,decks,cards,{spectator:true}).own,'#91c3b8');
+ assert.equal(planFeedback([{kind:'draw',seat:1,amount:2}])[0].selector,'.miniFoeHandCards');
+});
+
+test('real energy-switch action emits exact source and destination while only transferring one energy',()=>{
+ const mon=(id,energy=[])=>({stack:[id],energy});
+ const game=createMiniTcgMatch(['dragapult-hammers','dragapult-hammers'],{format:'standard',captureMotion:true,random:()=>.1,tutorialScenario:{turn:4,players:[
+  {active:mon('LOR/130',['SVE/5']),bench:[mon('LOR/79')],hand:['MEG/115'],discard:[],deck:['SVE/5','SVE/5'],prizes:Array(6).fill('SVE/5'),lostZone:[]},
+  {active:mon('LOR/130'),bench:[],hand:[],discard:[],deck:['SVE/5','SVE/5'],prizes:Array(6).fill('SVE/5'),lostZone:[]}
+ ]}});
+ game.takeMotion();const p=game.state.players[0],from=p.active,to=p.bench[0];
+ game.dispatch(game.decision.options.findIndex(a=>a.kind==='play'&&a.card==='MEG/115'));
+ const motion=game.takeMotion();
+ for(let i=0;i<5&&game.decision?.prompt!=='action';i++){
+  game.dispatch(game.decision.options.findIndex(a=>a.kind!=='pass'));motion.push(...game.takeMotion());
+ }
+ assert.deepEqual(from.energy,[]);assert.deepEqual(to.energy,['SVE/5']);
+ assert.deepEqual(motion.filter(e=>e.kind==='attach'),[{kind:'attach',player:0,unit:to.id,card:'SVE/5',source:from.id}]);
+});
+
+test('real repeatable ability can be used twice and real attack counter placement is traced after the rules accept it',()=>{
+ const mon=(id,energy=[])=>({stack:[id],energy});
+ function mk(active,bench=[]){
+  const g=createMiniTcgMatch(['dragapult-hammers','dragapult-hammers'],{format:'standard',captureMotion:true,random:()=>.1,tutorialScenario:{turn:4,players:[
+    {active,bench,hand:[],discard:[],deck:['SVE/5','SVE/5'],prizes:Array(6).fill('SVE/5'),lostZone:[]},
+    {active:mon('LOR/130'),bench:[],hand:[],discard:[],deck:['SVE/5','SVE/5'],prizes:Array(6).fill('SVE/5'),lostZone:[]}
+  ]}});g.takeMotion();return g;
+ }
+ const g=mk(mon('LOR/130'),[mon('SVI/41',['SVE/2','SVE/2'])]);
+ for(let n=0;n<2;n++){
+  const selected=g.decision.options.findIndex(a=>a.kind==='ability'&&a.card==='SVI/41');assert.ok(selected>=0);
+  g.dispatch(selected);const trace=g.takeMotion();
+  for(let i=0;i<6&&g.decision?.prompt!=='action';i++){g.dispatch(g.decision.options.findIndex(a=>a.kind!=='pass'));trace.push(...g.takeMotion());}
+  assert.equal(trace.filter(e=>e.kind==='abilityUsed').length,1);
+  assert.equal(g.state.players[0].active.energy.length,n+1);
+ }
+ const m=mk(mon('PAL/97',['SVE/5','SVE/5']));const target=m.state.players[1].active;
+ const attack=m.decision.options.findIndex(a=>a.kind==='attack');assert.ok(attack>=0);
+ m.dispatch(attack);const trace=m.takeMotion();
+ assert.equal(target.damage,70);
+ assert.deepEqual(trace.filter(e=>e.kind==='damageCounters'),[{kind:'damageCounters',unit:target.id,player:1,damage:70}]);
+});

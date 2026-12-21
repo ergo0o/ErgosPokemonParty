@@ -175,7 +175,7 @@ export const trainers = {
     const {target:from}=yield* r.pickUnits(r.p,'discardEnergyTarget',r.field(r.p).filter(u=>u.energy.some(r.basicEnergy)));
     const pick=yield* r.choose(r.p,'transferAttached',from.energy.flatMap((card,index)=>r.basicEnergy(card)?[{kind:'card',card,index,zone:'attached'}]:[]));
     const {target}=yield* r.pickUnits(r.p,'accelerate',r.field(r.p).filter(u=>u!==from),false,{energy:pick.card});
-    r.attach(target,r.remove(from.energy,pick.index),'field');
+    r.attach(target,r.remove(from.energy,pick.index),from.id);
   }),
   'Pokémon Catcher': effect(r=>r.benched(r.q).length>0,function* (r){if(r.coin('trainer')){const {target}=yield* r.pickUnits(r.p,'gust',r.benched(r.q));r.switch(r.q,target);}}),
   'Trekking Shoes': effect(deckHasCards,function* (r){
@@ -458,7 +458,7 @@ export const trainers = {
     const { target: from } = yield* r.pickUnits(r.p, 'energySwitchFrom', r.field(r.p).filter(u => u.energy.some(r.basicEnergy)));
     const chosen = yield* r.choose(r.p, 'transferAttached', from.energy.flatMap((card, index) => r.basicEnergy(card) ? [{ kind: 'card', card, index, zone: 'attached' }] : []), { force: true, context:{energySwitch:true,from} });
     const { target: to } = yield* r.choose(r.p,'energySwitchTo',r.field(r.p).filter(u=>u!==from).map(target=>({kind:'target',target})),{context:{energySwitch:true,from,index:chosen.index}});
-    r.attach(to, r.remove(from.energy, chosen.index), 'field');
+    r.attach(to, r.remove(from.energy, chosen.index), from.id);
   }),
   Copycat: effect(canRefresh, function* (r) {
     r.shuffleHand(r.p);
@@ -597,7 +597,7 @@ export const abilities = {
   'SVI/41':{...effect(r=>r.benched(r.p).some(u=>u.energy.some(id=>r.providesEnergy(u,id,'R'))),function* (r){
     const pick=yield* r.pickUnits(r.p,'transferSource',r.benched(r.p).filter(u=>u.energy.some(id=>r.providesEnergy(u,id,'R'))));
     const e=yield* r.choose(r.p,'transferAttached',pick.target.energy.flatMap((card,index)=>r.providesEnergy(pick.target,card,'R')?[{kind:'card',card,index,zone:'attached'}]:[]));
-    r.attach(r.p.active,r.remove(pick.target.energy,e.index),'field');
+    r.attach(r.p.active,r.remove(pick.target.energy,e.index),pick.target.id);
   }),repeatable:true},
   'BRS/22':effect((r,u)=>u===r.p.active&&deckHasCards(r),draw(1)),
   'LOR/137': effect((r,u)=>r.benched(r.p).includes(u),function* (r,u){r.returnUnit(r.p,u,'deck');r.shuffle(r.p.deck);}),
@@ -695,7 +695,7 @@ export const abilities = {
       const from=yield* r.choose(r.p,'energySwitchFrom',r.field(r.p).filter(v=>v!==u&&v.energy.length).map(target=>({kind:'target',target})),{optional:true,context:{ironLeaves:true,target:u}});
       if(!from)break;
       const pick=yield* r.choose(r.p,'transferAttached',from.target.energy.map((card,index)=>({kind:'card',card,index,zone:'attached'})),{context:{ironLeaves:true,target:u,from:from.target}});
-      r.attach(u,r.remove(from.target.energy,pick.index),'field');
+      r.attach(u,r.remove(from.target.energy,pick.index),from.target.id);
     }
   }),onPlay:true},
   'TWM/80': effect((r, unit) => r.p.active === unit, function* (r, unit) {
@@ -851,7 +851,7 @@ export const attacks = {
   'ASR/50':[function* (r,a,t,n){r.deal(a,t,n);yield* revealHandChoice(r,id=>['Item','Tool','Supporter','Stadium'].includes(r.cards[id].kind),1);},function* (r,a,t,n){r.deal(a,t,n);for(let i=0;i<2&&a.energy.length;i++){const pick=yield* r.choose(r.p,'discardAttached',a.energy.map((card,index)=>({kind:'card',card,index,zone:'attached'})));r.discardAttached(a,[r.remove(a.energy,pick.index)]);}r.inflict(t,'paralyzed');}],
   'PAL/40':[function* (r){const milled=r.takeDeckCards(r.q,2);yield* r.reveal(r.q,milled,{label:'mill',destinations:milled.map(()=> 'discard')});r.q.discard.push(...milled);},function* (r,a,t,n){r.deal(a,t,n);let targets=r.benched(r.p);for(let i=0;i<3&&targets.length;i++){const pick=yield* r.pickUnits(r.p,'accelerate',targets,true);if(!pick)break;targets=targets.filter(u=>u!==pick.target);const e=yield* r.pickCards(r.p,'searchEnergyAttach','deck',id=>r.basicEnergy(id)&&r.cards[id].type==='Fire',true);if(e)r.attach(pick.target,r.takeDeckCard(r.p,e.index),'deck');}r.shuffle(r.p.deck);}],
   'PAL/97':[function* (r,a,t){r.placeCounters(t,70);}],
-  'ASR/62':[function* (r,a,t,n){r.deal(a,t,n);if(r.benched(r.p).length&&a.energy.length){const {target}=yield* r.pickUnits(r.p,'accelerate',r.benched(r.p));const pick=yield* r.choose(r.p,'transferAttached',a.energy.map((card,index)=>({kind:'card',card,index,zone:'attached'})));r.attach(target,r.remove(a.energy,pick.index),'field');}}],
+  'ASR/62':[function* (r,a,t,n){r.deal(a,t,n);if(r.benched(r.p).length&&a.energy.length){const {target}=yield* r.pickUnits(r.p,'accelerate',r.benched(r.p));const pick=yield* r.choose(r.p,'transferAttached',a.energy.map((card,index)=>({kind:'card',card,index,zone:'attached'})));r.attach(target,r.remove(a.energy,pick.index),a.id);}}],
   'PAF/12':[function* (r,a,t){r.inflict(t,'burn');},function* (r,a,t,n){const pick=yield* r.choose(r.p,'discardAttached',a.energy.flatMap((card,index)=>r.providesEnergy(a,card,'F')?[{kind:'card',card,index,zone:'attached'}]:[]),{optional:true});if(pick){r.discardAttached(a,[r.remove(a.energy,pick.index)]);n+=120;}r.deal(a,t,n);}],
   'EVS/120':[function* (r,a,t){r.deal(a,t,50*r.field(r.q).filter(u=>r.cardOf(u).ability).length);},function* (r,a,t,n){r.deal(a,t,n+(vPokemon(r.cardOf(t).name)?80:0));}],
   'ASR/85':[function* (r,a,t,n){r.deal(a,t,n+30*r.benched(r.q).length);},function* (r,a,t,n){r.deal(a,t,n);a.damage+=50;}],
@@ -949,7 +949,7 @@ export const attacks = {
   }],
   'CRE/97':[recoil(30)],
   'PAR/121':[function* (r,a,t,n){r.deal(a,t,n);if(!r.benched(r.p).length)return;const {target}=yield* r.pickUnits(r.p,'accelerate',r.benched(r.p));
-    for(let i=0;i<2;i++){const options=a.energy.flatMap((card,index)=>r.providesEnergy(a,card,'D')?[{kind:'card',card,index,zone:'attached'}]:[]);if(!options.length)break;const pick=yield* r.choose(r.p,'transferAttached',options);r.attach(target,r.remove(a.energy,pick.index),'field');}
+    for(let i=0;i<2;i++){const options=a.energy.flatMap((card,index)=>r.providesEnergy(a,card,'D')?[{kind:'card',card,index,zone:'attached'}]:[]);if(!options.length)break;const pick=yield* r.choose(r.p,'transferAttached',options);r.attach(target,r.remove(a.energy,pick.index),a.id);}
   }],
 
   'SVI/81':[function* (r,a,t,n){r.deal(a,t,n);r.affect(a,'attackLock',{turn:r.state.turn+2});}],

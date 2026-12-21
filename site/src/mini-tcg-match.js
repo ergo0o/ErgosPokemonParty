@@ -405,11 +405,13 @@ function rulesFor(state) {
           (state.stadium?.id === 'PFL/85' && !active(state, target)) || (!active(state,target)&&state.resolvingAttack&&cardOf(p.active).stage===0&&field(state.players[target.owner]).some(u=>u.stack.at(-1)==='PAR/126'&&!historicalAbilityDisabled(state,u))))) return false;
       target.damage += points;
       state.attackResult = { counters: points / 10, target: cardOf(target).name };
+      state.motion?.push({kind:'damageCounters',unit:target.id,player:target.owner,damage:points});
       return true;
     },
     attach(target, id, source) {
       if(id==='BST/140'&&!cardOf(target).rapidStrike){state.players[target.owner].discard.push(id);return;}
-      if (source) state.motion?.push({ kind: 'attach', player: target.owner, unit: target.id, card: id, source });
+      if (source!=null) state.motion?.push({ kind: 'attach', player: target.owner, unit: target.id, card: id, source });
+      else state.motion?.push({kind:'energyAttach',player:target.owner,unit:target.id});
       target.energy.push(id);
     },
     oldEnough: target => oldEnough(state, p, target),
@@ -589,6 +591,7 @@ function* apply(r, action) {
       if(card==='SSP/56' && state.stadium){
         const use=yield* r.choose(p,'entryAbility',[{kind:'confirm'}],{optional:true});
         if(use){
+          state.motion?.push({kind:'abilityUsed',player:placed.owner,unit:placed.id});
           const previous=state.stadium;
           state.players[previous.owner].discard.push(previous.id);
           state.stadium=null;
@@ -598,11 +601,12 @@ function* apply(r, action) {
       const entry = abilities[card];
       if (!(state.stadium?.id === 'DRI/180' && cards[card].type === 'Colorless') && !historicalAbilityDisabled(state,placed) && entry?.onPlay && entry.legal(r, placed)) {
         const use = yield* r.choose(p, 'entryAbility', [{ kind: 'confirm' }], { optional: true });
-        if (use) yield* entry.run(r, placed);
+        if (use) {state.motion?.push({kind:'abilityUsed',player:placed.owner,unit:placed.id});yield* entry.run(r, placed);}
       }
       if (card === 'BRS/126' && state.stadium?.id !== 'DRI/180' && benched(q).length) {
         const use = yield* r.choose(p, 'cyclone', [{ kind: 'confirm' }], { optional: true });
         if (use) {
+          state.motion?.push({kind:'abilityUsed',player:placed.owner,unit:placed.id});
           const pick = yield* r.pickUnits(q, 'forcedSwitch', benched(q));
           r.switch(q, pick.target);
         }
@@ -641,6 +645,7 @@ function* apply(r, action) {
       if(!r.skipTrainerDiscard)p.discard.push(card);
       break;
     case 'ability':
+      state.motion?.push({kind:'abilityUsed',player:target.owner,unit:target.id});
       if(card!=='SIT/156'&&!abilities[card].repeatable)target.usedTurn = state.turn;
       yield* abilities[card].run(r, target);
       break;
@@ -680,7 +685,7 @@ function* apply(r, action) {
             const picked = yield* choose(owner, 'transferAttached', attacker.energy.map((card,index)=>({kind:'card',card,index,zone:'attached'})), {source:'TWM/150',from:attacker});
             if (!picked) continue;
             const destination = yield* choose(owner, 'accelerate', benched(opponent).map(unit=>unitChoice(unit)), {source:'TWM/150',from:attacker,index:picked.index,energy:attacker.energy[picked.index]});
-            if (destination) r.attach(destination.target, remove(attacker.energy,picked.index), 'field');
+            if (destination) r.attach(destination.target, remove(attacker.energy,picked.index), attacker.id);
           }
         } finally {
           state.resolvingAttack = false;

@@ -248,7 +248,8 @@ export function animateMiniTransfers(root, events, back, signal, played) {
   if (!moves.length) return null;
 
   return (async () => {
-    for (const event of moves) {
+    for (let i=0;i<moves.length;i++) {
+      const event=moves[i];
       if (signal.aborted) return;
       const owner = event.player;
       const { deck, hand } = deckAndHand(root, owner);
@@ -296,10 +297,17 @@ export function animateMiniTransfers(root, events, back, signal, played) {
           { width: 50, delay: i * 60, duration: 440, flipTo: event.zone === 'deck' || owner ? back : null }, signal)));
         if (event.zone === 'deck') await shuffleCards(deck, signal);
       } else if (event.kind === 'attach') {
-        const slot = root.querySelector('[data-unit="' + event.unit + '"] .miniSlotCard');
-        const from = event.source === 'discard' ? discardPile(root, owner) : event.source === 'deck' ? deck :
-          root.querySelector('[data-unit="' + event.source + '"] .miniEnergyCounts');
-        await fly(from, slot, cards[event.card].image, { width: 53, duration: 420 }, signal);
+        const batch=[event],targets=new Set([event.unit]);
+        while(batch.length<3&&moves[i+1]?.kind==='attach'&&!targets.has(moves[i+1].unit)){
+          const next=moves[++i];batch.push(next);targets.add(next.unit);
+        }
+        await Promise.all(batch.map(e=>{
+          const {deck,hand}=deckAndHand(root,e.player);
+          const slot=root.querySelector('[data-unit="' + e.unit + '"] .miniSlotCard');
+          const from=e.source==='discard'?discardPile(root,e.player):e.source==='deck'?deck:e.source==='hand'?hand:
+            Number.isSafeInteger(e.source)?root.querySelector('[data-unit="'+e.source+'"] .miniEnergyCounts'):null;
+          return fly(from,slot,cards[e.card].image,{width:53,duration:420},signal);
+        }));
       } else if (event.kind === 'switch') {
         const next = root.querySelector('[data-unit="' + event.target + '"] .miniSlotCard');
         const previous = root.querySelector('[data-unit="' + event.active + '"] .miniSlotCard');

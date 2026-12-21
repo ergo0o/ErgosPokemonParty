@@ -78,3 +78,74 @@
 .standardTcgField .historicalFeedback-conditionDamage{color:#ffdc9f;font-weight:900;text-shadow:0 2px 5px #000;animation:historicalFeedbackNumber .8s ease-out both}
 .standardTcgField .historicalFeedback-ability.historicalFeedback-mixed{font-size:0}
 @media(prefers-reduced-motion:reduce){.standardTcgField .historicalFeedback{display:none}}
+
+.standardTcgField .historicalFeedback-damageCounters{color:#ffd2f0;font-weight:900;text-shadow:0 1px 4px #000}
+.standardTcgField .historicalFeedback-energyDeck{background:#20394fdd;border-color:#93ceff}
+.standardTcgField .historicalFeedback-energyRecover{background:#47355cdd;border-color:#d3b4ff}
+.standardTcgField .historicalFeedback-energyTransfer,.standardTcgField .historicalFeedback-energyTransferOut{background:#25483bdd;border-color:#a5f4c6}
+@media(max-width:480px){
+ .standardTcgField .historicalFeedback-lane-frame{box-shadow:none}
+ .standardTcgField .historicalFeedback-lane-impact{white-space:normal;line-height:1.05;text-align:center;overflow-wrap:anywhere}
+}
+@media(prefers-reduced-motion:reduce){.standardTcgField .historicalFeedback{display:none}}
+
+/* Arena: semantic contrast first, deck/visible matchup tint second.
+   Colours never encode legality, turn status or damage by themselves. */
+.miniStandardArena{background:#101722;color:#f1f5fa;--arena-own:#91c3b8;--arena-foe:#93a7c0}
+.miniStandardArena .miniHeader,.miniStandardArena .miniMessage{max-width:1320px}
+.miniStandardArena .miniHeader{border-color:#536272;padding-block:7px}
+.miniStandardArena .miniHeader h1{font-size:clamp(.9rem,2.5vw,1.15rem);font-weight:850}
+.miniStandardArena .miniMessage{background:#1b2635;border:1px solid #56677b;padding:7px 9px;border-radius:10px}
+.miniStandardArena .miniMessage p{min-width:0;flex:1 1 140px;color:#f4f7fc;line-height:1.25}
+.miniStandardArena .miniNotice{color:#ffe0a0}
+.miniStandardArena .miniNote{color:#d5e0ef;font-size:clamp(.73rem,1.5vw,.88rem);overflow-wrap:anywhere}
+.miniStandardArena .miniMessageActions{justify-content:flex-end;flex:0 1 auto}
+.miniStandardArena .miniMessageActions button{min-height:36px}
+.standardTcgField{--seat-accent:var(--arena-own);border:1px solid #596779;border-radius:14px;background:#162231;padding:5px;box-sizing:border-box}
+.standardTcgField .miniFullMat::after{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:linear-gradient(180deg,color-mix(in srgb,var(--arena-foe) 23%,#162231) 0%,#172332df 46%,#172332df 54%,color-mix(in srgb,var(--arena-own) 24%,#162231) 100%);
+ opacity:.84;
+}
+.standardTcgField .miniFullMat::before{
+ content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
+ background:linear-gradient(180deg,transparent 10%,color-mix(in srgb,var(--arena-foe) 25%,transparent) 40%,color-mix(in srgb,var(--arena-own) 28%,transparent) 60%,transparent 90%);
+ opacity:0;
+}
+.miniArenaPulse .standardTcgField .miniFullMat::before{animation:miniArenaPulse .65s ease-out both}
+@keyframes miniArenaPulse{0%,100%{opacity:0;transform:scale(.98)}30%{opacity:.7;transform:scale(1)}}
+.standardTcgField .miniFieldLine{height:2px;background:linear-gradient(90deg,var(--arena-foe),#d4d9e2,var(--arena-own));opacity:.65;border-radius:2px}
+.standardTcgField .miniOpponentPrices,.standardTcgField .miniOpponentActive,.standardTcgField .miniOpponentBench{--seat-accent:var(--arena-foe)}
+.standardTcgField .miniYourPrices,.standardTcgField .miniYourActive,.standardTcgField .miniYourBench{--seat-accent:var(--arena-own)}
+.standardTcgField .miniPrices{background:#121d2be6;border:1px solid #657183;border-top:3px solid var(--seat-accent);border-radius:9px;padding:5px 4px;gap:4px;align-self:center;width:100%;box-sizing:border-box}
+.standardTcgField .miniPrices h2{font-size:clamp(.76rem,1.5vw,1.05rem);color:#f7f9fd;max-width:100%;overflow-wrap:anywhere;hyphens:none}
+.standardTcgField .miniSeatDeck{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-width:100%;color:#d6e0ee;font-size:clamp(.64rem,1.1vw,.84rem);line-height:1.13;overflow-wrap:anywhere}
+.standardTcgField .miniSeatTurn{border:1px solid #ffe0a0;color:#ffe0a0;background:#342d20;border-radius:5px;padding:2px 4px;font-weight:800;font-size:clamp(.63rem,1.3vw,.86rem);line-height:1.05}
+.standardTcgField .miniSeatCurrent{border-color:#e8c77f}
+.standardTcgField .miniPrizeSummary{color:#f0f4fb;font-size:clamp(.68rem,1.4vw,.9rem);white-space:nowrap}
+.standardTcgField .miniPrizeSummary b{font-size:1.2em;font-variant-numeric:tabular-nums}
+.standardTcgField .miniActive .miniCardFace,.standardTcgField .miniActive .miniEmpty,.standardTcgField .miniActive .miniCovered{border:2px solid var(--seat-accent)}
+.standardTcgField .miniEmpty{background:#142030d9;border-color:#8495ab;color:#dfe8f2;font-weight:650}
+.standardTcgField .miniPile small{color:#e3ebf7;font-weight:700;line-height:1.05}
+.standardTcgField .miniPileFace b,.standardTcgField .miniHandCount{background:#101822;color:#fff;border:1px solid #b7c4d5;font-weight:850;font-variant-numeric:tabular-nums}
+.standardTcgField .miniDamageMarker{background:#842c2e;border-color:#ffd8cc;color:#fff;font-weight:900;min-height:23px;right:0;top:42%;z-index:4}
+.standardTcgField .miniEnergyCounts{padding:2px 3px;border-radius:6px;background:#101923d9;max-width:100%;gap:2px}
+.standardTcgField .miniEnergyCounts:empty{display:none}
+.standardTcgField .miniConditionOverlay{animation:none;opacity:.3}
+.standardTcgField .miniConditionOverlay i{display:none}
+.standardTcgField .miniConditionTokens{z-index:5}
+.standardTcgField .miniFoeHandCards{position:relative}
+@media(max-width:640px) and (orientation:portrait){
+ .miniStandardArena{padding-inline:4px}
+ .miniStandardArena .miniHeader{gap:6px}
+ .miniStandardArena .miniMessage{padding:5px 6px;gap:5px;flex-wrap:wrap}
+ .miniStandardArena .miniMessageActions{flex:1 1 auto}
+ .standardTcgField{padding:3px;gap:4px 4px}
+ .standardTcgField .miniPrices{padding:4px 2px;gap:3px}
+ .standardTcgField .miniSeatDeck{font-size:.59rem}
+ .standardTcgField .miniPile small{font-size:.64rem;white-space:normal}
+ .standardTcgField .miniDamageMarker{font-size:.79rem;min-width:22px;min-height:21px;padding:2px}
+ .standardTcgField .miniPrizeSummary{font-size:.65rem}
+}
+.miniFeedbackOff .standardTcgField .miniFullMat::before{animation:none}
+@media(prefers-reduced-motion:reduce){.standardTcgField .miniFullMat::before{animation:none!important}}

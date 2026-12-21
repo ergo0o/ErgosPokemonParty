@@ -12,16 +12,17 @@ import { queueMiniOpponent } from './mini-tcg-opponent-motion.js?v=historical-tr
 import { miniCardActionAreas, miniStadiumEffectArea } from './mini-tcg-card-areas.js?v=historical-training4';
 import { miniSpecialConditions } from './mini-tcg-conditions.js';
 import { miniAttackLocked, miniTurnEffectAmount, miniTurnEffects } from './mini-tcg-turn-effects.js';
-import { animateMiniAction, animateMiniCoin, animateMiniPeek, animateMiniPublicReveal, animateMiniRecon, animateMiniSelection, animateMiniTransfers } from './mini-tcg-table-motion.js?v=historical-zone1';
+import { animateMiniAction, animateMiniCoin, animateMiniPeek, animateMiniPublicReveal, animateMiniRecon, animateMiniSelection, animateMiniTransfers } from './mini-tcg-table-motion.js?v=historical-zone2';
 
-import {pendingStarter, visibleStarter, feedbackSnapshot, feedbackChanges, paintFeedback, clearFeedback, feedbackKey, feedbackEnabled, setFeedbackEnabled, onlineFeedbackChanges, consecutiveOnlineMotion} from './historical-ui-feedback.js';
+import {pendingStarter, visibleStarter, feedbackSnapshot, feedbackChanges, paintFeedback, clearFeedback, feedbackKey, feedbackEnabled, setFeedbackEnabled, onlineFeedbackChanges, consecutiveOnlineMotion, arenaTheme} from './historical-ui-feedback.js';
 
 let starterPreview = null;
 const localHistorical = () => !online && Boolean(match?.state.historical);
 
 const starterPreviews = ['BRS/26', 'BRS/94', 'BRS/8', 'BRS/79', 'DLR/3', 'DLR/75', 'MEG/75', 'MEG/56'];
 const deckLabel = deck => deck.name + (deck.type ? ' (' + deck.type + ')' : '');
-const deckLabels = Object.fromEntries([...MINI_DECKS,...STANDARD_TCG_DECKS,...HISTORICAL_TRAINING_DECKS].map(deck => [deck.id, deckLabel(deck)]));
+const arenaDecks=[...MINI_DECKS,...STANDARD_TCG_DECKS,...HISTORICAL_TRAINING_DECKS];
+const deckLabels = Object.fromEntries(arenaDecks.map(deck => [deck.id, deckLabel(deck)]));
 const h = value => escapeStat(String(value));
 const backImage = () => path('cards/back.webp');
 const back = () => '<img draggable="false" src="' + h(backImage()) + '" alt="">';
@@ -1172,9 +1173,12 @@ function prizeArea(player, decision) {
       '" aria-label="Preiskarte ' + (i + 1) + '">' + back() + '</button>';
     return '<span class="miniPrize" data-prize-index="' + i + '" aria-hidden="true">' + back() + '</span>';
   }).join('');
-  return '<section class="miniPrices ' + (player.index ? 'miniOpponentPrices' : 'miniYourPrices') + '"><h2>' + owner +
-    (player.deckId ? ' · ' + h(deckLabels[player.deckId]) : '') + '</h2>' + activeEffects(player) + (match?.state.historical?vstarMarker(player):'') + '<div class="miniPrizeRow">' + prizes + '</div><small>' +
-    player.prizes.length + ' Preiskarten</small></section>';
+  const standard=match.state.format==='standard';
+  const deckName=player.deckId&&deckLabels[player.deckId]?h(deckLabels[player.deckId]):'';
+  const current=match.state.turn>0&&!match.state.result&&match.state.current===player.index;
+  return '<section class="miniPrices ' + (player.index ? 'miniOpponentPrices' : 'miniYourPrices') + (standard&&current?' miniSeatCurrent':'') + '"><h2>' + owner +
+    (standard?'':deckName?' · '+deckName:'') + '</h2>' + (standard?(deckName?'<small class="miniSeatDeck" title="'+deckName+'">'+deckName+'</small>':'')+(current?'<span class="miniSeatTurn">Am Zug</span>':''):'') + activeEffects(player) + (match?.state.historical?vstarMarker(player):'') + '<div class="miniPrizeRow">' + prizes + '</div><small class="miniPrizeSummary">' +
+    (standard?'<b>'+player.prizes.length+'</b> Preise':player.prizes.length+' Preiskarten') + '</small></section>';
 }
 
 
@@ -1580,6 +1584,11 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
   const effectsOn=feedbackEnabled();
   root.classList.toggle('miniFeedbackOff',!effectsOn);
   const [own, foe] = state.players;
+  root.classList.toggle('miniStandardArena',state.format==='standard');
+  if(state.format==='standard'){
+    const theme=arenaTheme(state,arenaDecks,cards,{spectator:Boolean(online?.snapshot.spectator)});
+    root.style.setProperty('--arena-own',theme.own);root.style.setProperty('--arena-foe',theme.foe);
+  }
   const d = state.result ? null : match.decision;
   const decision = d?.player === 0 && !pendingRetreat && !pendingTarget ? d : null;
   const basicButtons = actionsWhere(decision, a => a.kind === 'end' || decision.prompt === 'mulliganDraw' ||

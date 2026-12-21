@@ -39,6 +39,26 @@ function newRestrictions(old,next,target){
 }
 const conditionSymbols={poison:'☠',burn:'♨',asleep:'Zz',paralyzed:'ϟ',confused:'?'};
 
+// Palette is decorative only: own selected deck or public active cards.
+// Never infer an opponent deck from its hidden hand, deck list or setup.
+const palette=Object.freeze({Grass:'#79cc8c',Fire:'#f5a36b',Water:'#76b9ed',Lightning:'#f0d36f',Psychic:'#c9a2ef',Fighting:'#dfaf8a',Darkness:'#9ba8ce',Metal:'#b8c9d1',Dragon:'#e3c783',Colorless:'#b5c5d0'});
+export function arenaTheme(state,decks,cards,{spectator=false}={}){
+  const [own,foe]=state.players;
+  const cardType=u=>u?.stack?.length?cards[u.stack.at(-1)]?.type:null;
+  const deck=!spectator&&own.deckId?decks.find(d=>d.id===own.deckId):null;
+  let ownType=deck?.preview&&cards[deck.preview]?.kind==='pokemon'?cards[deck.preview].type:null;
+  if(!ownType&&deck){
+    const weights=new Map();
+    for(const [id,count] of Object.entries(deck.cards??{})){
+      const c=cards[id];if(c?.kind==='pokemon'&&palette[c.type])weights.set(c.type,(weights.get(c.type)??0)+count);
+    }
+    ownType=[...weights].sort((a,b)=>b[1]-a[1])[0]?.[0];
+  }
+  ownType??=state.turn||!spectator?cardType(own.active):null;
+  const foeType=state.turn?cardType(foe.active):null;
+  return {own:palette[ownType]??'#91c3b8',foe:palette[foeType]??'#93a7c0'};
+}
+
 // Snapshots contain no hand/deck identities, only public counts and visible field state.
 export function feedbackSnapshot(state) {
   if (!state?.turn || (!state.historical && state.format!=='standard')) return null;
@@ -51,8 +71,17 @@ export function feedbackSnapshot(state) {
   }));
 }
 export function feedbackChanges(before, after, motion=[]) {
-  if (!before || !after) return [];
-  const changes=[];
+  if (!before || !after || before===after) return [];
+  const changes=[],byUnit=new Map(),fromUnit=new Map();
+  // Index the public event batch once; no repeated scans for every card.
+  for(const event of motion){
+    if(Number.isSafeInteger(event.unit)){
+      let list=byUnit.get(event.unit);if(!list)byUnit.set(event.unit,list=[]);list.push(event);
+    }
+    if(event.kind==='attach'&&Number.isSafeInteger(event.source)){
+      let list=fromUnit.get(event.source);if(!list)fromUnit.set(event.source,list=[]);list.push(event);
+    }
+  }
   if(before[0]&&after[0]&&before[0].stadium!==after[0].stadium)changes.push({kind:'stadium',placed:!!after[0].stadium});
   for (const p of after) {
     const old=before.find(x=>x.seat===p.seat);
@@ -79,11 +108,25 @@ export function feedbackChanges(before, after, motion=[]) {
     for(const u of p.units){
       const previous=old.units.find(x=>x.id===u.id);
       if(previous)changes.push(...newRestrictions(previous.restrictions,u.restrictions,{unit:u.id}));
-      if(previous && u.energy>previous.energy && motion.some(e=>e.kind==='attach'&&e.unit===u.id&&e.player===p.seat))
-        changes.push({kind:'energy',unit:u.id,amount:u.energy-previous.energy});
-      if(previous && u.energy<previous.energy && motion.some(e=>e.kind==='discardAttached'&&e.unit===u.id&&e.player===p.seat))
-        changes.push({kind:'energyLoss',unit:u.id,amount:previous.energy-u.energy});
-      if(previous && u.usedTurn!=null && u.usedTurn!==previous.usedTurn)changes.push({kind:'ability',unit:u.id});
+      const events=byUnit.get(u.id)??[];
+      if(previous && u.energy>previous.energy){
+        const added=u.energy-previous.energy,attached=events.filter(e=>['attach','energyAttach'].includes(e.kind)&&e.player===p.seat);
+        if(attached.length){
+          const totals=new Map();
+          for(const e of attached){
+            const kind=e.source==='deck'?'energyDeck':e.source==='discard'?'energyRecover':Number.isSafeInteger(e.source)||e.source==='field'?'energyTransfer':'energy';
+            totals.set(kind,(totals.get(kind)??0)+1);
+          }
+          if(attached.length===added)for(const [kind,amount] of totals)changes.push({kind,unit:u.id,amount});
+          else changes.push({kind:'energy',unit:u.id,amount:added});
+        }
+      }
+      if(previous && u.energy<previous.energy){
+        const removed=previous.energy-u.energy,transferred=(fromUnit.get(u.id)??[]).length;
+        if(transferred>0&&transferred<=removed)changes.push({kind:'energyTransferOut',unit:u.id,amount:transferred});
+        if(removed>transferred&&events.some(e=>e.kind==='discardAttached'&&e.player===p.seat))changes.push({kind:'energyLoss',unit:u.id,amount:removed-transferred});
+      }
+      if(events.some(e=>e.kind==='abilityUsed'&&e.player===p.seat)||(previous&&u.usedTurn!=null&&u.usedTurn!==previous.usedTurn))changes.push({kind:'ability',unit:u.id});
       if(previous && u.tool!==previous.tool)changes.push({kind:'tool',unit:u.id,placed:!!u.tool});
       if(previous && u.stage>previous.stage)changes.push({kind:'evolution',unit:u.id});
       const added=previous?u.conditions.filter(c=>!previous.conditions.includes(c)):[];
@@ -92,14 +135,16 @@ export function feedbackChanges(before, after, motion=[]) {
         changes.push({kind:'conditionClear',unit:u.id});
       if(previous && previous.damage!==u.damage){
         const delta=u.damage-previous.damage;
-        const ticks=motion.filter(e=>e.kind==='conditionDamage'&&e.unit===u.id&&['poison','burn','stadium'].includes(e.condition)&&Number.isSafeInteger(e.damage)&&e.damage>0);
+        const ticks=events.filter(e=>(e.kind==='damageCounters'&&e.player===p.seat||e.kind==='conditionDamage'&&['poison','burn','stadium'].includes(e.condition))&&Number.isSafeInteger(e.damage)&&e.damage>0);
         const total=ticks.reduce((n,e)=>n+e.damage,0);
         // Motion can span multiple effects; never overstate the confirmed net damage.
         if(delta>0&&total>0&&total<=delta){
           for(const condition of ['poison','burn','stadium']){
-            const amount=ticks.filter(e=>e.condition===condition).reduce((n,e)=>n+e.damage,0);
+            const amount=ticks.filter(e=>e.kind==='conditionDamage'&&e.condition===condition).reduce((n,e)=>n+e.damage,0);
             if(amount)changes.push({kind:'conditionDamage',unit:u.id,condition,amount});
           }
+          const counters=ticks.filter(e=>e.kind==='damageCounters').reduce((n,e)=>n+e.damage,0);
+          if(counters)changes.push({kind:'damageCounters',unit:u.id,amount:counters});
           if(delta>total)changes.push({kind:'damage',unit:u.id,amount:delta-total});
         }else changes.push({kind:delta>0?'damage':'heal',unit:u.id,amount:Math.abs(delta)});
       }
@@ -120,17 +165,18 @@ export function clearFeedback(root){
   if(!batch)return;
   batches.delete(root);
   clearTimeout(batch.timer);
+  root.classList?.remove('miniArenaPulse');
   for(const node of batch.nodes)node.remove();
 }
 // Group by DOM destination and channel before touching the DOM. A card may
 // have one impact, one status, one resource and one frame overlay; redundant
 // movement pulses and duplicate notifications never hide the important result.
-const laneFor=kind=>['damage','heal','knockout','conditionDamage'].includes(kind)?'impact':
+const laneFor=kind=>['damage','heal','knockout','conditionDamage','damageCounters'].includes(kind)?'impact':
   ['condition','conditionClear','lock','attackLock','retreatLock','evolutionLock'].includes(kind)?'status':
-  ['energy','energyLoss','tool','prize','lost','draw','returnUnit','benchDiscard'].includes(kind)?'resource':'frame';
-const knownKinds=new Set(['ability','conditionDamage','damage','heal','knockout','condition','conditionClear','lock','attackLock','retreatLock','evolutionLock','energy','energyLoss','tool','prize','lost','draw','returnUnit','benchDiscard','power','switch','evolution','stadium','move']);
+  ['energy','energyLoss','energyDeck','energyRecover','energyTransfer','energyTransferOut','tool','prize','lost','draw','returnUnit','benchDiscard'].includes(kind)?'resource':'frame';
+const knownKinds=new Set(['energyDeck','energyRecover','energyTransfer','energyTransferOut','damageCounters','ability','conditionDamage','damage','heal','knockout','condition','conditionClear','lock','attackLock','retreatLock','evolutionLock','energy','energyLoss','tool','prize','lost','draw','returnUnit','benchDiscard','power','switch','evolution','stadium','move']);
 function targetFor(event){
-  const side=event.seat===0?'Your':'Opponent',hand=event.seat===0?'.miniOwnHandCards':'.miniOpponentHand';
+  const side=event.seat===0?'Your':'Opponent',hand=event.seat===0?'.miniOwnHandCards':'.miniFoeHandCards';
   if(event.kind==='stadium')return '.miniStadiumSpot';
   if(event.unit==null&&event.seat!==0&&event.seat!==1)return null;
   if(event.kind==='draw')return hand;
@@ -148,6 +194,11 @@ function targetFor(event){
 function labelFor(event){
   const amount=Number.isSafeInteger(event.amount)&&event.amount>0?event.amount:null;
   if(event.kind==='conditionDamage')return amount?(event.condition==='stadium'?'Stadion':conditionSymbols[event.condition]??'')+' −'+amount:'';
+  if(event.kind==='damageCounters')return amount?'◉ −'+amount:'';
+  if(['energyDeck','energyRecover','energyTransfer','energyTransferOut'].includes(event.kind)){
+    const symbol={energyDeck:'⇣',energyRecover:'↶',energyTransfer:'↪',energyTransferOut:'↗'}[event.kind];
+    return amount?symbol+(event.kind==='energyTransferOut'?'−':'+')+amount+' ⚡':'';
+  }
   if(event.kind==='ability')return '✦ Fähigkeit';
   if(event.kind==='damage'||event.kind==='heal')return amount?(event.kind==='heal'?'+':'−')+amount:'';
   if(event.kind==='energy'||event.kind==='energyLoss')return amount?(event.kind==='energy'?'+':'−')+amount+' ⚡':'';
@@ -222,6 +273,7 @@ export function paintFeedback(root, events, enabled, reducedMotion) {
     animation.addEventListener('animationend',event=>{if(event.target===animation)animation.remove();});
   }
   if(nodes.length){
+    if(plan.some(item=>['impact','frame'].includes(item.lane)))root.classList?.add('miniArenaPulse');
     const batch={nodes,timer:null};
     batches.set(root,batch);
     batch.timer=setTimeout(()=>{if(batches.get(root)===batch)clearFeedback(root);},1100);
