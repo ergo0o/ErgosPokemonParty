@@ -28,7 +28,12 @@ async function readableWebP(response){
  return bytes;
 }
 self.addEventListener('install',e=>e.waitUntil((async()=>{
- const cache=await caches.open(CORE);await cache.addAll(paths);await self.skipWaiting();
+ const cache=await caches.open(CORE);
+ // Fetch the new revision rather than reuse HTTP-cached module URLs.
+ await cache.addAll(paths.map(path=>new Request(new URL(path,self.location.origin),{cache:'reload'})));
+ // A waiting update activates only after the older controlled windows close.
+ // This prevents an open training page from mixing two shell revisions.
+ if(!self.registration.active)await self.skipWaiting();
 })()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const key of await caches.keys())if(key.startsWith('ergo-offline-')&&key.endsWith('-core')&&key!==CORE)await caches.delete(key);
@@ -53,9 +58,9 @@ self.addEventListener('message',e=>{
  if(!Array.isArray(m.urls)||urls.length>500||urls.length!==new Set(m.urls).size){port.postMessage({type:'error',message:'Ungültiges Kartenpaket.'});return;}
  e.waitUntil((async()=>{
   const shell=await caches.open(CORE);const absent=[];for(const p of paths)if(!await shell.match(p))absent.push(p);
-  if(absent.length&&m.type==='prepare')await shell.addAll(absent);
+  if(absent.length&&m.type==='prepare')await shell.addAll(absent.map(path=>new Request(new URL(path,self.location.origin),{cache:'reload'})));
   const coreReady=absent.length===0||m.type==='prepare';
-  const cache=await caches.open(MEDIA);let complete=0,failed=0;
+  const cache=await caches.open(MEDIA);let complete=0,failed=0,quotaFailures=0;
   for(let i=0;i<urls.length;i+=4){
    await Promise.all(urls.slice(i,i+4).map(async href=>{
     try{
@@ -73,10 +78,10 @@ self.addEventListener('message',e=>{
       if(!bytes)throw Error('Ungültiges oder nicht verfügbares Bild');
       await cache.put(href,new Response(bytes,{headers:{'Content-Type':'image/webp'}}));
      }complete++;
-    }catch{failed++;}
+    }catch(err){failed++;if(err?.name==='QuotaExceededError')quotaFailures++;}
    }));
-   if(m.type==='prepare')port.postMessage({type:'progress',complete,failed,total:urls.length});
+   if(m.type==='prepare')port.postMessage({type:'progress',complete,failed,quotaFailures,total:urls.length});
   }
-  port.postMessage({type:'done',complete,failed,total:urls.length,coreReady});
+  port.postMessage({type:'done',complete,failed,quotaFailures,total:urls.length,coreReady});
  })().catch(err=>port.postMessage({type:'error',message:err.message})));
 });

@@ -144,3 +144,36 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  assert.deepEqual(appRequests(),[],'text fallback must not fetch app resources');
  assert.equal(cdnRequests.length,cdnBefore);
 });
+
+test('installed offline app activates a fresh shell only after old windows close and keeps media',{timeout:90000},async t=>{
+ const worker=await readFile(resolve(site,'offline/sw.js'),'utf8');
+ let version='ergo-offline-v1';
+ const server=createServer((req,res)=>{
+  const path=new URL(req.url,'http://localhost').pathname;
+  if(path==='/offline/sw.js'){res.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'no-store'});return res.end(worker.replace("const VERSION='ergo-offline-v1';","const VERSION='"+version+"';"));}
+  res.writeHead(200,{'Content-Type':path==='/offline/'?'text/html':'text/plain','Cache-Control':'max-age=3600'});
+  res.end(path==='/offline/'?'<!doctype html><title>Offline update fixture</title><p>'+version+'</p>':version);
+ });
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>{server.closeAllConnections();server.close();});
+ const origin='http://127.0.0.1:'+server.address().port;
+ const browser=await chromium.launch({headless:true,args:['--no-sandbox'],...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{})});t.after(()=>browser.close());
+ const context=await browser.newContext({serviceWorkers:'allow'});t.after(()=>context.close());
+ const page=await context.newPage();await page.goto(origin+'/offline/');
+ await page.evaluate(async()=>{await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});await navigator.serviceWorker.ready;});
+ await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+ await page.evaluate(async()=>{const media=await caches.open('ergo-offline-media-v3');await media.put('/fixture-media',new Response('retained'));});
+ version='ergo-offline-v2';
+ await page.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update();});
+ await page.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration())?.waiting);
+ assert.match(await page.evaluate(()=>fetch('/src/style.css?v=0296').then(r=>r.text())),/ergo-offline-v1/);
+ assert.ok(await page.evaluate(async()=>{const c=await caches.open('ergo-offline-v2-core');return (await c.match('/offline/')).text().then(s=>s.includes('ergo-offline-v2'));}));
+ await page.close();
+ // Use an uncontrolled page to check activation without holding an old client open.
+ const next=await context.newPage();await next.goto(origin+'/status');
+ await next.waitForFunction(async()=>{const keys=await caches.keys();return keys.includes('ergo-offline-v2-core')&&!keys.includes('ergo-offline-v1-core');});
+ await next.goto(origin+'/offline/');
+ await next.waitForFunction(()=>!!navigator.serviceWorker.controller);
+ assert.match(await next.title(),/Offline update fixture/);
+ assert.match(await next.locator('p').innerText(),/ergo-offline-v2/);
+ assert.equal(await next.evaluate(async()=>{const c=await caches.open('ergo-offline-media-v3');return (await c.match('/fixture-media')).text();}),'retained');
+});

@@ -68,14 +68,22 @@ function connection(){$('connection').textContent=navigator.onLine?'Internet ver
 window.addEventListener('online',connection);window.addEventListener('offline',connection);connection();mount();
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('install').hidden=false;});
 $('install').onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;$('install').hidden=true;}};
-const workerReady='serviceWorker' in navigator?navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(()=>Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('Offline-Installation noch nicht bereit. Seite neu laden und nochmals versuchen.')),30000))])):Promise.reject(Error('Dieser Browser unterstützt die Offline-Installation nicht.'));
+let workerReady;
+function readyWorker(){
+ if(!('serviceWorker' in navigator))return Promise.reject(Error('Dieser Browser unterstützt die Offline-Installation nicht.'));
+ if(!workerReady){
+  let timer;
+  workerReady=navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(()=>Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Offline-Installation noch nicht bereit. Bitte erneut versuchen.')),30000);})])).finally(()=>clearTimeout(timer)).catch(err=>{workerReady=null;throw err;});
+ }
+ return workerReady;
+}
 function request(type,urls,onprogress=()=>{}){
- return workerReady.then(reg=>new Promise((resolve,reject)=>{
+ return readyWorker().then(reg=>new Promise((resolve,reject)=>{
   const channel=new MessageChannel();let timer;
   const finish=(callback,value)=>{clearTimeout(timer);channel.port1.close();callback(value);};
   const deadline=()=>{clearTimeout(timer);timer=setTimeout(()=>finish(reject,Error('Download unterbrochen oder zu langsam. Bitte erneut versuchen.')),90000);};
   deadline();channel.port1.onmessage=e=>{const data=e.data;if(data.type==='progress'){deadline();onprogress(data);}else if(data.type==='done')finish(resolve,data);else finish(reject,Error(data.message));};
-  (reg.active??reg.waiting).postMessage({type,urls},[channel.port2]);
+  try{if(!reg.active)throw Error('Offline-Installation noch nicht bereit. Bitte erneut versuchen.');reg.active.postMessage({type,urls},[channel.port2]);}catch(err){workerReady=null;finish(reject,err);}
  }));
 }
 // Decode the exact cached bytes, never a network or memory-cache substitute.
@@ -117,10 +125,10 @@ async function download(format){
   if(!navigator.serviceWorker.controller)await new Promise(resolve=>{const timer=setTimeout(resolve,3000);navigator.serviceWorker.addEventListener('controllerchange',()=>{clearTimeout(timer);resolve();},{once:true});});
   const failures=await validateMedia(urls,(done,total)=>setStatus('Kartenbilder prüfen: '+done+' / '+total));
   const all=await request('status',imageURLs('all'));$('allPackState').textContent=all.complete+' / '+all.total+' Kartenbilder aller Formate gespeichert.';
-  setStatus(failures?'Download unvollständig: '+failures+' Kartenbilder fehlen. Erneut versuchen, bevor du offline gehst.':'Offline-Paket gespeichert. Du kannst die App jetzt ohne Internet öffnen.');
+  setStatus(failures||!result.coreReady?'Download unvollständig: '+failures+' Kartenbilder fehlen. '+(result.quotaFailures?'Nicht genügend Speicherplatz. Gib Speicher frei und versuche es erneut.':'Erneut versuchen, bevor du offline gehst.'):'Offline-Paket gespeichert. Du kannst die App jetzt ohne Internet öffnen.');
  }catch(err){setStatus('Download fehlgeschlagen: '+err.message);}
  finally{preparing=false;$('download').disabled=false;$('downloadAll').disabled=false;$('offlineFormat').disabled=false;}
 }
 $('download').onclick=()=>download(current());
 $('downloadAll').onclick=()=>download('all');
-workerReady.catch(()=>{});check();
+check();

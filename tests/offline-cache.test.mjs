@@ -66,3 +66,30 @@ test('offline worker status removes bad cached entries and prepare fetches only 
  assert.equal((await send('prepare')).complete,3);
  assert.equal(requested.length,2);
 });
+test('interrupted media downloads and quota failures preserve valid entries for retry',async()=>{
+ const callbacks={},origin='https://offline.test',cdn='https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com';
+ const urls=['one','two','three'].map(x=>cdn+'/tpci/test/'+x+'.png');
+ const bytes=Buffer.alloc(24);bytes.write('RIFF');bytes.writeUInt32LE(16,4);bytes.write('WEBPVP8 ',8);bytes.writeUInt32LE(4,16);
+ const valid=()=>new Response(bytes,{headers:{'Content-Type':'image/webp'}});
+ const entries=new Map(),requested=[];let blocked=true;
+ const media={match:async k=>entries.get(k)?.clone(),delete:async k=>entries.delete(k),put:async(k,r)=>{if(blocked&&k===urls[2])throw Object.assign(Error('quota'),{name:'QuotaExceededError'});entries.set(k,r);}};
+ runInNewContext(read('offline/sw.js'),{URL,Response,AbortSignal,self:{location:{origin},addEventListener:(name,fn)=>callbacks[name]=fn},caches:{open:async name=>name.endsWith('-core')?{match:async()=>new Response('shell')}:media},fetch:async path=>{requested.push(path);if(blocked&&path.endsWith('two.webp'))throw Error('network interrupted');return valid();}});
+ async function send(){let result;const messages=[];callbacks.message({ports:[{postMessage:m=>messages.push(m)}],data:{type:'prepare',urls},source:{url:origin+'/offline/'},waitUntil:p=>result=p});await result;return messages.at(-1);}
+ let r=await send();assert.equal(r.complete,1);assert.equal(r.failed,2);assert.equal(r.quotaFailures,1);
+ assert.equal(entries.size,1);blocked=false;requested.length=0;
+ r=await send();assert.equal(r.complete,3);assert.equal(r.failed,0);assert.equal(r.quotaFailures,0);
+ assert.deepEqual(requested,['/offline/card-images/tpci/test/two.webp','/offline/card-images/tpci/test/three.webp']);
+});
+test('a fresh worker bypasses HTTP cache but waits for open old-version clients before activation',async()=>{
+ for(const alreadyActive of [false,true]){
+  const callbacks={},removed=[],requests=[];let skipped=0,claimed=0,fail=false;
+  const cache={addAll:async values=>{requests.push(...values);if(fail)throw Error('network');}};
+  runInNewContext(read('offline/sw.js'),{URL,Request,self:{location:{origin:'https://offline.test'},registration:{active:alreadyActive?{}:null},addEventListener:(n,f)=>callbacks[n]=f,skipWaiting:async()=>skipped++,clients:{claim:async()=>claimed++}},caches:{open:async()=>cache,keys:async()=>['ergo-offline-old-core','ergo-offline-v1-core','ergo-offline-media-v3','unrelated'],delete:async key=>removed.push(key)}});
+  let task;callbacks.install({waitUntil:p=>task=p});await task;
+  assert.ok(requests.length>20);assert.ok(requests.every(r=>r.cache==='reload'));
+  assert.equal(skipped,alreadyActive?0:1);assert.deepEqual(removed,[]);
+  fail=true;callbacks.install({waitUntil:p=>task=p});await assert.rejects(task,/network/);assert.deepEqual(removed,[]);
+  callbacks.activate({waitUntil:p=>task=p});await task;
+  assert.ok(removed.includes('ergo-offline-old-core'));assert.ok(!removed.includes('ergo-offline-media-v3'));assert.ok(!removed.includes('unrelated'));assert.equal(claimed,1);
+ }
+});
