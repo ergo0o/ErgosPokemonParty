@@ -30,7 +30,7 @@ async function readableWebP(response){
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const cache=await caches.open(CORE);
  // Fetch the new revision rather than reuse HTTP-cached module URLs.
- await cache.addAll(paths.map(path=>new Request(new URL(path,self.location.origin),{cache:'reload'})));
+ await cache.addAll(paths.map(path=>new Request(new URL(path,self.location.origin),{cache:'no-store'})));
  // A waiting update activates only after the older controlled windows close.
  // This prevents an open training page from mixing two shell revisions.
  if(!self.registration.active)await self.skipWaiting();
@@ -44,7 +44,14 @@ self.addEventListener('fetch',e=>{
  const req=e.request,url=new URL(req.url);
  if(req.method!=='GET')return;
  if(req.mode==='navigate'&&url.origin===self.location.origin&&['/offline/','/offline/index.html'].includes(url.pathname)){
-  e.respondWith((async()=>{const cache=await caches.open(CORE);return await cache.match('/offline/')||fetch(req);})());return;
+  e.respondWith((async()=>{const cache=await caches.open(CORE);const cached=await cache.match('/offline/');
+   if(!cached)return fetch(req,{cache:'no-store'});
+   // The versioned CacheStorage is authoritative; never allow a navigation
+   // response from an old worker to populate the browser HTTP cache.
+   const headers=new Headers(cached.headers);
+   headers.set('Cache-Control','no-store');
+   headers.delete('Content-Length');headers.delete('Content-Encoding');
+   return new Response(cached.body,{status:cached.status,statusText:cached.statusText,headers});})());return;
  }
  if(coreURLs.has(url.href)){e.respondWith((async()=>{const c=await caches.open(CORE);return await c.match(req)||fetch(req);})());return;}
  if(remoteCard(url)&&req.destination==='image'){
@@ -82,7 +89,7 @@ async function ensureShell(type){
  if(!absent.length)return true;
  if(type!=='prepare')return false;
  if(!shellRepair){
-  shellRepair=shell.addAll(absent.map(path=>new Request(new URL(path,self.location.origin),{cache:'reload'}))).finally(()=>shellRepair=null);
+  shellRepair=shell.addAll(absent.map(path=>new Request(new URL(path,self.location.origin),{cache:'no-store'}))).finally(()=>shellRepair=null);
  }
  await shellRepair;
  for(const p of paths)if(!await shell.match(p))return false;

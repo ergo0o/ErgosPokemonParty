@@ -237,7 +237,7 @@ test('installed offline app activates a fresh shell only after old windows close
  const server=createServer((req,res)=>{
   const path=new URL(req.url,'http://localhost').pathname;
   if(path==='/offline/sw.js'){res.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'no-store'});return res.end(worker.replace("const VERSION='ergo-offline-v1';","const VERSION='"+version+"';"));}
-  res.writeHead(200,{'Content-Type':path==='/offline/'?'text/html':'text/plain','Cache-Control':path==='/offline/'?'no-cache':'max-age=3600'});
+  res.writeHead(200,{'Content-Type':path==='/offline/'?'text/html':'text/plain','Cache-Control':path==='/offline/'?'no-store':'max-age=3600'});
   res.end(path==='/offline/'?'<!doctype html><title>Offline update fixture</title><p>'+version+'</p>':version);
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>{server.closeAllConnections();server.close();});

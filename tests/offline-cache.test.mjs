@@ -86,7 +86,7 @@ test('a fresh worker bypasses HTTP cache but waits for open old-version clients 
   const cache={addAll:async values=>{requests.push(...values);if(fail)throw Error('network');}};
   runInNewContext(read('offline/sw.js'),{URL,Request,self:{location:{origin:'https://offline.test'},registration:{active:alreadyActive?{}:null},addEventListener:(n,f)=>callbacks[n]=f,skipWaiting:async()=>skipped++,clients:{claim:async()=>claimed++}},caches:{open:async()=>cache,keys:async()=>['ergo-offline-old-core','ergo-offline-v1-core','ergo-offline-media-v3','unrelated'],delete:async key=>removed.push(key)}});
   let task;callbacks.install({waitUntil:p=>task=p});await task;
-  assert.ok(requests.length>20);assert.ok(requests.every(r=>r.cache==='reload'));
+  assert.ok(requests.length>20);assert.ok(requests.every(r=>r.cache==='no-store'));
   assert.equal(skipped,alreadyActive?0:1);assert.deepEqual(removed,[]);
   fail=true;callbacks.install({waitUntil:p=>task=p});await assert.rejects(task,/network/);assert.deepEqual(removed,[]);
   callbacks.activate({waitUntil:p=>task=p});await task;
@@ -144,4 +144,12 @@ test('worker process restart preserves completed images and status reports progr
  interrupted=false;requested.length=0;const send=boot();
  const status=await send('status');assert.equal(status.at(-1).complete,4);assert.equal(status.filter(m=>m.type==='progress').length,3);
  const prepared=await send('prepare');assert.equal(prepared.at(-1).complete,9);assert.equal(requested.length,5);
+});
+
+test('cached offline HTML is served with no-store while remaining available in versioned CacheStorage',async()=>{
+ const callbacks={},origin='https://offline.test',stored=new Response('<p>current shell</p>',{headers:{'Content-Type':'text/html','Cache-Control':'max-age=3600'}});
+ runInNewContext(read('offline/sw.js'),{URL,Response,Headers,self:{location:{origin},addEventListener:(n,f)=>callbacks[n]=f},caches:{open:async()=>({match:async()=>stored.clone()})},fetch:()=>{throw Error('no network');}});
+ let response;callbacks.fetch({request:{method:'GET',mode:'navigate',url:origin+'/offline/'},respondWith:p=>response=p});
+ const result=await response;assert.equal(result.headers.get('Cache-Control'),'no-store');assert.equal(await result.text(),'<p>current shell</p>');
+ assert.equal(await stored.clone().text(),'<p>current shell</p>');
 });

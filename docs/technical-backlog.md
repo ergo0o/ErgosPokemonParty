@@ -126,3 +126,6 @@ die TEF–DLR-Spielmechanik und die Schulversion bleiben unverändert; reine Ani
   beide Formate und 60 Revisionswechsel zweier unabhängiger Clients.
 - [ ] Physische Geräte und längere authentifizierte Live-Partien separat prüfen;
   Schulversion weiterhin unangetastet.
+- [x] Offline-Browser-Update zusätzlich gegen alte HTTP-Cache-Antworten
+  absichern: CacheStorage bleibt massgeblich, HTML-Navigation und
+  Shell-Installationen verwenden no-store. Regression für Cache-Header.
