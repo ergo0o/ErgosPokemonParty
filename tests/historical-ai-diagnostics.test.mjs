@@ -247,3 +247,88 @@ test('Mew copies Max Miracle through Safeguard when Techno Blast deals zero dama
  const score=(name,damage)=>historicalDecisionScore(m.state,d,{kind:'attackChoice',attack:{name,damage}});
  assert.ok(score('Max Miracle',130)>score('Techno Blast',210));
 });
+
+test('Banette plays Trekking Shoes to find missing energy while retaining a mandatory draw',()=>{
+ const m=fixture('banette',mon('SVI/88'),{hand:['ASR/156','SVI/86'],deck:Array(9).fill('SVE/5')});
+ const d={player:0,prompt:'action'};
+ assert.ok(historicalDecisionScore(m.state,d,{kind:'play',card:'ASR/156'})>0);
+ m.state.players[0].deck.splice(2);
+ assert.ok(historicalDecisionScore(m.state,d,{kind:'play',card:'ASR/156'})<0);
+});
+test('Banette Fog Crystal takes Psychic Energy over a redundant basic when item lock is not charged',()=>{
+ const m=fixture('banette',mon('SVI/88'),{hand:['CRE/140'],bench:[mon('SVI/87')]});
+ const d={player:0,prompt:'searchHand',source:'CRE/140'};
+ const score=card=>historicalDecisionScore(m.state,d,{kind:'card',card});
+ assert.ok(score('SVE/5')>score('SVI/87'));
+});
+test('Banette does not discard the sole Psychic Energy needed for Everlasting Darkness',()=>{
+ const m=fixture('banette',mon('SVI/88'),{hand:['SVE/5','PAR/171'],discard:['SVE/5']});
+ const d={player:0,prompt:'discard'};
+ const score=card=>historicalDecisionScore(m.state,d,{kind:'card',card});
+ assert.ok(score('SVE/5')<score('PAR/171'));
+});
+test('Toolbox refreshes a stalled hand without Energy even when it holds several evolution cards',()=>{
+ const m=fixture('zoroark-toolbox',mon('EVS/103'),{hand:['PAL/185','SIT/68','EVS/103','ASR/62','PGO/20','FST/225','PAL/188']});
+ const d={player:0,prompt:'action'};
+ assert.ok(historicalDecisionScore(m.state,d,{kind:'play',card:'PAL/185'})>0);
+});
+test('Toolbox saves Reversal Energy when not behind and its attachment cannot enable an attack',()=>{
+ const m=fixture('zoroark-toolbox',mon('ASR/60'),{hand:['PAL/192']});
+ const p=m.state.players[0],d={player:0,prompt:'action'};
+ assert.ok(historicalDecisionScore(m.state,d,{kind:'attach',card:'PAL/192',target:p.active})<0);
+});
+test('Toolbox avoids Arezu when its small deck and hand already contain the necessary evolution',()=>{
+ const m=fixture('zoroark-toolbox',mon('EVS/102'),{hand:['LOR/153','EVS/103'],deck:Array(3).fill('SIT/68')});
+ const d={player:0,prompt:'action'};
+ assert.ok(historicalDecisionScore(m.state,d,{kind:'play',card:'LOR/153'})<0);
+});
+test('Control benches Spiritomb when it can disable the opposing Genesect V draw engine',()=>{
+ const m=fixture('pidgeot-control',mon('PGO/55'),{hand:['PAL/89']},{active:mon('FST/114',['BRS/151']),bench:[mon('FST/185')]});
+ const action=m.decision.options.find(a=>a.kind==='bench'&&a.card==='PAL/89');
+ assert.ok(action);
+ assert.ok(historicalDecisionScore(m.state,m.decision,action)>0);
+});
+test('Control preserves a live Snorlax trap instead of recycling an unnecessary Arven',()=>{
+ const m=fixture('pidgeot-control',mon('PGO/55'),{bench:[mon('OBF/164')],discard:['LOR/164','OBF/186']},{active:mon('FST/185')});
+ const d={player:0,prompt:'recycle',source:'SVI/182'};
+ const score=card=>historicalDecisionScore(m.state,d,{kind:'card',card});
+ assert.ok(score('LOR/164')>score('OBF/186'));
+});
+test('Control does not use Penny on a damaged active when the only replacement cannot defend or attack',()=>{
+ const m=fixture('pidgeot-control',mon('PGO/55',[],{damage:90}),{bench:[mon('MEW/16')],hand:['SVI/183']},{active:mon('FST/185',['SVE/8','SVE/8','BRS/151'])});
+ const d={player:0,prompt:'action'};
+ assert.ok(historicalDecisionScore(m.state,d,{kind:'play',card:'SVI/183'})<0);
+});
+test('Iron Valiant gusts a two-prize target when Entei can take the final two prizes',()=>{
+ const m=fixture('iron-valiant-entei',mon('BRS/22',['SVE/2','SVE/2']),{hand:['PAL/172'],prizes:['SVE/5','SVE/5']},{active:mon('LOR/79'),bench:[mon('LOR/130',[],{damage:180}),mon('FST/185')]});
+ const d={player:0,prompt:'action'},q=m.state.players[1];
+ assert.ok(historicalDecisionScore(m.state,d,{kind:'play',card:'PAL/172'})>0);
+ const score=target=>historicalDecisionScore(m.state,{player:0,prompt:'gust'},{kind:'target',target});
+ assert.ok(score(q.bench[0])>score(q.bench[1]));
+});
+test('Regieleki aims Teraspark at an unprotected knockout rather than a high-value healthy target',()=>{
+ const m=fixture('regigigas',mon('EVS/60',['SVE/4','SVE/4','SVE/8']),{}, {bench:[mon('FST/114',[],{damage:0}),mon('LOR/79',[],{damage:40}),mon('BRS/41')]});
+ const q=m.state.players[1],d={player:0,prompt:'snipe'};
+ const score=target=>historicalDecisionScore(m.state,d,{kind:'target',target});
+ assert.ok(score(q.bench[0])===-1000&&score(q.bench[1])===-1000);
+ q.bench[2]=null;
+ assert.ok(score(q.bench[1])>score(q.bench[0]));
+});
+test('Regigigas prefers a basic Energy over a second special Energy when Luminous would lose its colour',()=>{
+ const m=fixture('regigigas',mon('ASR/75',['PAL/191']),{discard:['LOR/171','SVE/6']});
+ const d={player:0,prompt:'recoverEnergy',context:{ancientWisdom:true,target:m.state.players[0].active}};
+ const score=card=>historicalDecisionScore(m.state,d,{kind:'card',card});
+ assert.ok(score('SVE/6')>score('LOR/171'));
+});
+test('Control searches for Pidgeot ex with Ultra Ball when Pidgey and Snorlax are already in play',()=>{
+ const m=fixture('pidgeot-control',mon('PGO/55'),{bench:[mon('MEW/16')],hand:['SVI/196','PAL/185','SVI/183']});
+ const d={player:0,prompt:'action'};
+ assert.ok(historicalDecisionScore(m.state,d,{kind:'play',card:'SVI/196'})>0);
+});
+test('Iron Valiant takes two final prizes via Tachyon Bits rather than a one-prize Entei knockout',()=>{
+ const m=fixture('iron-valiant-entei',mon('BRS/22',['SVE/2','SVE/2']),{bench:[mon('PAR/89')],hand:['SVI/194'],prizes:['SVE/5','SVE/5']},{active:mon('LOR/79'),bench:[mon('LOR/130',[],{damage:200})]});
+ const d={player:0,prompt:'action'};
+ const sw=historicalDecisionScore(m.state,d,{kind:'play',card:'SVI/194'});
+ const atk=m.decision.options.find(a=>a.kind==='attack'&&a.card==='BRS/22');
+ assert.ok(atk);assert.ok(sw>historicalDecisionScore(m.state,d,atk));
+});
