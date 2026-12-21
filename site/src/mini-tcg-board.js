@@ -14,6 +14,11 @@ import { miniSpecialConditions } from './mini-tcg-conditions.js';
 import { miniAttackLocked, miniTurnEffectAmount, miniTurnEffects } from './mini-tcg-turn-effects.js';
 import { animateMiniAction, animateMiniCoin, animateMiniPeek, animateMiniPublicReveal, animateMiniRecon, animateMiniSelection, animateMiniTransfers } from './mini-tcg-table-motion.js?v=historical-zone1';
 
+import {pendingStarter, visibleStarter, feedbackSnapshot, feedbackChanges, paintFeedback} from './historical-ui-feedback.js';
+
+let starterPreview = null;
+const localHistorical = () => !online && Boolean(match?.state.historical);
+
 const starterPreviews = ['BRS/26', 'BRS/94', 'BRS/8', 'BRS/79', 'DLR/3', 'DLR/75', 'MEG/75', 'MEG/56'];
 const deckLabel = deck => deck.name + (deck.type ? ' (' + deck.type + ')' : '');
 const deckLabels = Object.fromEntries([...MINI_DECKS,...STANDARD_TCG_DECKS,...HISTORICAL_TRAINING_DECKS].map(deck => [deck.id, deckLabel(deck)]));
@@ -397,6 +402,7 @@ function updateStandardClock(){
 
 async function start(decks, { tiebreaker = false, difficulty, practice = false, onExit, format = 'mini', tutorial = null, historical = false } = {}) {
   stopStandardClock();
+  starterPreview = null;
   gameSettings = { decks, difficulty, practice, onExit, format, tutorial, historical, account:window.TCGAccount?.name, recorded:false, background: typeof ownBackground === 'function' ? ownBackground() : null };
   clearDrag();
   stopOpponent?.();
@@ -431,6 +437,7 @@ async function start(decks, { tiebreaker = false, difficulty, practice = false, 
 }
 
 function leave(destination) {
+  starterPreview = null;
   counterQueue=null;
   queuedSearch=null;
   stopStandardClock();
@@ -675,6 +682,9 @@ async function play(index, announcement) {
   }
   const { options, player, prompt } = decision;
   const a = options[index];
+  if (!a) return;
+  const beforeFeedback = localHistorical() ? feedbackSnapshot(match.state) : null;
+  const selectedStarter = localHistorical() ? pendingStarter(match, decision, a) : null;
   const signal = scene.signal;
   pendingRetreat = pendingTarget = null;
   const animated = animateMiniPublicReveal(root, decision, a, backImage(), signal) ??
@@ -695,6 +705,8 @@ async function play(index, announcement) {
     else message = '';
   }
   match.dispatch(index);
+  if (selectedStarter) starterPreview = selectedStarter;
+  if (!visibleStarter(match, starterPreview)) starterPreview = null;
   const actions = match.takeMotion();
   if (actions.some(action => action.kind !== 'evolve')) root.querySelector('.miniEffectDialog[open]')?.close();
   if (a.kind === 'attack') {
@@ -736,6 +748,8 @@ async function play(index, announcement) {
   busy = false;
   root.classList.remove('miniResolving');
   render({ evolved: actions.filter(action => action.kind === 'evolve').map(action => action.unit) });
+  if (beforeFeedback) paintFeedback(root, feedbackChanges(beforeFeedback, feedbackSnapshot(match.state)),
+    window.historicalFeedbackEnabled === true, window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
 
 function promptText(decision) {
@@ -1105,6 +1119,9 @@ function slot(player, index, decision) {
   const cls = 'miniSlot' + (index === -1 ? ' miniActive' : '');
   const attributes = ' data-seat="' + player.index + '" data-slot="' + index + '"' +
     (unit ? ' data-unit="' + unit.id + '"' : '');
+  const preview = !unit && index === -1 && player.index === 0 && localHistorical() && visibleStarter(match, starterPreview);
+  if (preview) return '<div class="' + cls + '"' + attributes + '><div class="miniSlotCard miniStarterPreview" aria-label="' + h(cards[preview.card].name + ' · ausgewählt') + '">' +
+    '<div class="miniCardFace">' + image(preview.card) + '</div></div><small>Ausgewählt</small></div>';
   if (!unit) return '<div class="' + cls + '"' + attributes + '><div class="miniEmpty">' + label + '</div></div>';
   if (player.index === 1 && match.state.turn === 0) {
     return '<div class="' + cls + '"' + attributes + '><div class="miniCovered">' + back() + '</div><small>' + label + '</small></div>';
@@ -1247,7 +1264,7 @@ function connectHandCard(control, id, choices, decision, restriction) {
     ignoreClick = false;
     clearDrag();
     activeDrag = { source: control, targets, x: event.clientX, y: event.clientY, pointer: event.pointerId, target: null, gesture: TCGHandGesture.begin(event.clientX,event.clientY,control.closest('.miniOwnHandCards')) };
-    control.setPointerCapture(event.pointerId);
+    try { control.setPointerCapture(event.pointerId); } catch { clearDrag(); }
   };
 
   function updateTarget(event) {
@@ -1291,7 +1308,10 @@ function connectHandCard(control, id, choices, decision, restriction) {
     else if (selected !== undefined) play(selected);
   };
   function cancel(event) {
-    if (activeDrag?.source === control && activeDrag.pointer === event.pointerId) clearDrag();
+    if (activeDrag?.source === control && activeDrag.pointer === event.pointerId) {
+      ignoreClick = Boolean(activeDrag.ghost || activeDrag.gesture.mode);
+      clearDrag();
+    }
   }
   control.onpointercancel = cancel;
   control.onlostpointercapture = cancel;
@@ -1299,6 +1319,7 @@ function connectHandCard(control, id, choices, decision, restriction) {
 
 function hand(player, decision) {
   return player.hand.map((id, index) => {
+    if (player.index === 0 && localHistorical() && visibleStarter(match, starterPreview)?.index === index) return '';
     const chosen = handActions(decision, id, index);
     const restriction = miniHandRestriction(match.state, player, id);
     const label = cards[id].name + (chosen.length ? ' · spielbar' : restriction ? ' · ' + miniEffectText[restriction]() : '');
@@ -1536,6 +1557,7 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
   const finish = !online && state.result ? (state.result.winner === null && state.format!=='standard'
     ? '<button type="button" class="primary" data-mini-tiebreak>Entscheidungsspiel starten</button>'
     : '<button type="button" class="primary" data-mini-restart>Neue Partie</button>') : '';
+  const ownHandCount = own.hand.length - Number(Boolean(localHistorical() && visibleStarter(match, starterPreview)));
   const opponentCards = Array.from({ length: Math.min(6, foe.hand.length) }, back).join('');
 
   const title = state.historical ? 'Historisches TCG · BST–PAF' : state.format==='standard' ? (state.tiebreaker?'Grosses TCG · Entscheidungsspiel':'Grosses TCG') : online ? 'Kleines TCG · ' + (online.replay ? 'Spielwiederholung' : online.snapshot.spectator ? 'Zuschauen' : state.tiebreaker ? 'Entscheidungsspiel' : 'Multiplayer') : state.tiebreaker ? 'Kleines TCG · Entscheidungsspiel' : gameSettings.practice ? 'Kleines TCG · Mein erstes Spiel' : 'Kleines TCG';
@@ -1560,8 +1582,8 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
     '<div class="miniTrainerSpot" aria-hidden="true"></div><div class="miniTrainerField" aria-hidden="true"></div>' +
     '<div class="miniYourActive" aria-label="Dein aktives Pokémon">' + slot(own, -1, decision) + (state.historical?lostZoneArea(own):'') + '</div>' +
     benchRow(own, decision) + piles(foe) + piles(own) +
-    '<section class="miniHand" aria-label="Deine Hand"><b class="miniHandCount" aria-label="' + own.hand.length +
-    ' eigene Handkarten">' + own.hand.length + '</b><div class="miniOwnHandCards"><div>' + ((online?.snapshot.spectator ? own.hand.map(() => '<span class="miniHandCard">' + back() + '</span>').join('') : hand(own, decision)) ||
+    '<section class="miniHand" aria-label="Deine Hand"><b class="miniHandCount" aria-label="' + ownHandCount +
+    ' eigene Handkarten">' + ownHandCount + '</b><div class="miniOwnHandCards"><div>' + ((online?.snapshot.spectator ? own.hand.map(() => '<span class="miniHandCard">' + back() + '</span>').join('') : hand(own, decision)) ||
     '<small>Keine Karten auf der Hand.</small>') + '</div></div></section></div>' + (showDialog ? effectDialog(decision) : '');
   bind(decision);
   root.classList.remove('miniResolving');

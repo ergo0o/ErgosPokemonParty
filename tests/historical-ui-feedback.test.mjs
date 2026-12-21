@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createMiniTcgMatch} from '../site/src/mini-tcg-match.js';
+import {pendingStarter,visibleStarter,feedbackSnapshot,feedbackChanges,paintFeedback} from '../site/src/historical-ui-feedback.js';
+
+test('selected first starter is available to the presentation before the engine places either active; no rules or opponent visibility change',()=>{
+  let seed=14;
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/2**32;
+  const game=createMiniTcgMatch(['giratina-lost-zone','mew-fusion-strike'],{historical:true,format:'standard',first:0,random});
+  const d=game.decision,a=d.options[0];
+  assert.equal(d.prompt,'starter');assert.equal(d.player,0);
+  const preview=pendingStarter(game,d,a);
+  assert.equal(preview.card,a.card);
+  game.dispatch(0);
+  assert.equal(game.decision.player,1);
+  assert.equal(game.state.players[0].active,null);
+  assert.equal(game.state.players[1].active,null);
+  assert.equal(visibleStarter(game,preview).card,a.card);
+  assert.equal(visibleStarter({...game},preview),null);
+  assert.equal(pendingStarter(game,game.decision,game.decision.options[0]),null);
+  game.dispatch(0);
+  assert.equal(game.state.players[0].active.stack.at(-1),a.card);
+  assert.equal(visibleStarter(game,preview),null);
+});
+test('presentation snapshots only identify public field changes, and never replay on identical states',()=>{
+  const units=[{id:1,damage:30},{id:2,damage:0}];
+  const state={historical:true,turn:2,players:[
+    {index:0,active:units[0],bench:[units[1]],hand:['private'],discard:[],turnEffects:[]},
+    {index:1,active:null,bench:[],hand:['secret'],discard:[]}
+  ]};
+  const before=feedbackSnapshot(state);
+  assert.ok(!JSON.stringify(before).includes('private'));assert.ok(!JSON.stringify(before).includes('secret'));
+  state.players[0].active=units[1];state.players[0].bench=[units[0]];
+  units[0].damage=10;units[1].damage=40;
+  state.players[0].vstarUsed=true;
+  state.players[0].turnEffects=[{kind:'itemLock',turn:2}];state.players[0].hand.push('another');
+  const after=feedbackSnapshot(state);
+  assert.deepEqual(feedbackChanges(before,after).map(x=>x.kind),['lock','power','switch','damage','heal','move']);
+  assert.deepEqual(feedbackChanges(after,after),[]);
+  assert.deepEqual(feedbackChanges(null,after),[]);
+  assert.equal(feedbackSnapshot({...state,historical:false}),null);
+  assert.equal(feedbackSnapshot({...state,turn:0}),null);
+  const noDom={querySelector(){throw Error('Disabled animations must not manipulate DOM');}};
+  paintFeedback(noDom,feedbackChanges(before,after),false,false);
+  paintFeedback(noDom,feedbackChanges(before,after),true,true);
+});

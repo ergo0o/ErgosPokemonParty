@@ -60,6 +60,11 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  await page.locator('#packState').filter({hasText:/Kartenbilder gespeichert/}).waitFor();
  assert.equal(await page.locator('[name=own] option').count(),24);
  assert.equal(await page.evaluate(()=>typeof window.TCGAccount),'undefined');
+ await page.locator('#historicalFeedback').uncheck();
+ await page.reload({waitUntil:'domcontentloaded'});
+ assert.equal(await page.locator('#historicalFeedback').isChecked(),false);
+ await page.locator('#historicalFeedback').check();
+
  assert.equal(await page.evaluate(async()=> (await navigator.serviceWorker.getRegistration()).scope),origin+'/offline/');
  // A malformed packet must be refused before the worker makes any request.
  const denied=await page.evaluate(()=>new Promise(resolve=>{
@@ -121,6 +126,36 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  assert.match(await page.locator('.miniHeader h1').innerText(),/Historisches TCG/);
  assert.equal(await page.locator('.miniVstarMarker').count(),2);
  assert.equal(await page.locator('.miniLostZonePortal').count(),2);
+ // The installed shell must actually load and execute its gesture dependency.
+ assert.equal(await page.evaluate(()=>typeof window.TCGHandGesture?.begin),'function');
+ await page.locator('.miniNotice').filter({hasText:'Wähle dein aktives Basis-Pokémon.'}).waitFor();
+ const playable=page.locator('[data-mini-hand].miniCanPlay').first();
+ const active=page.locator('[data-seat="0"][data-slot="-1"]');
+ await playable.waitFor();
+ const selected=await playable.locator('img').getAttribute('alt');
+ const point=async locator=>{const b=await locator.boundingBox();assert.ok(b);return {x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height/2)};};
+ const from=await point(playable),to=await point(active);
+ const cdp=await context.newCDPSession(page);
+ const touch=(type,pts=[])=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts});
+ // Cancellation after moving must never dispatch a card or leave ghost/targets behind.
+ await touch('touchStart',[from]);await touch('touchMove',[to]);
+ await page.locator('.miniDragGhost').waitFor();
+ await touch('touchCancel');
+ await page.locator('.miniDragGhost').waitFor({state:'detached'});
+ assert.equal(await active.locator('.miniEmpty').count(),1);
+ // A genuine touch gesture must commit the starter and show it immediately:
+ // opponent's delayed decision has not yet been dispatched.
+ await touch('touchStart',[from]);await touch('touchMove',[to]);await touch('touchEnd');
+ const preview=active.locator('.miniStarterPreview');
+ await preview.waitFor({timeout:800});
+ assert.equal(await preview.locator('img').getAttribute('alt'),selected);
+ assert.equal(await page.locator('.miniDragGhost').count(),0);
+ assert.equal(await page.locator('.miniDropReady').count(),0);
+ assert.equal(await page.locator('[data-seat="1"][data-slot="-1"] .miniCardFace').count(),0);
+ await active.locator('[data-inspect]').waitFor({timeout:15000});
+ assert.equal(await active.locator('img').first().getAttribute('alt'),selected);
+ await cdp.detach();
+
  const appRequests=()=>served.slice(requestsBefore).filter(path=>!['/offline/sw.js','/favicon.ico'].includes(path));
  // Chromium may independently check its SW script for updates or request its
  // browser favicon. Neither is an application dependency or an API call.

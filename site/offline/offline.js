@@ -1,3 +1,4 @@
+import '/src/hand-gesture.js';
 import {mountMiniTcgSetup} from '/src/mini-tcg-board.js';
 import {MINI_DECK_CARDS} from '/src/mini-tcg-catalog.js';
 import {HISTORICAL_ENGINE_CARDS} from '/src/bst-paf-engine-cards.js';
@@ -60,6 +61,13 @@ window.escapeStat=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>
 window.applyOwnBackground=()=>{};
 window.info=(html,cls='')=>{const d=document.createElement('div');d.innerHTML=html;$('modalContent').className=cls;$('modalContent').replaceChildren(d);if(!$('modal').open)$('modal').showModal();return d;};
 $('close').onclick=()=>$('modal').close();
+const effectToggle=$('historicalFeedback');
+try{effectToggle.checked=localStorage.getItem('ergo-historical-feedback')!=='off';}catch{effectToggle.checked=true;}
+window.historicalFeedbackEnabled=effectToggle.checked;
+effectToggle.onchange=()=>{
+ window.historicalFeedbackEnabled=effectToggle.checked;
+ try{localStorage.setItem('ergo-historical-feedback',effectToggle.checked?'on':'off');}catch{}
+};
 let generation=0,preparing=false,installPrompt;
 function current(){return $('offlineFormat').value;}
 const imageURLs=offlineImageURLs;
