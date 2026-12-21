@@ -112,3 +112,17 @@ die TEF–DLR-Spielmechanik und die Schulversion bleiben unverändert; reine Ani
 - [ ] Physische Android-/iOS-Geräte zur Beurteilung der Lesbarkeit und
   Laufzeitmessungen sowie authentifizierte Langzeit-Mehrgerätepartien.
 - [ ] Spätere Schulübernahme weiterhin ausschliesslich auf ausdrücklichen Auftrag.
+
+## Mehrziel-Feedback und revisionssichere Bedienung
+
+- [x] Öffentliche Aktivierung einmal pro neuem Fähigkeitsmarker; bestätigte
+  Gift-, Verbrennungs- und Stadionschäden unterscheiden, ohne versteckte
+  Kartenidentitäten oder unbestätigte Schadensmengen zu übernehmen.
+- [x] Effekte nach tatsächlichem DOM-Ziel statt Selektor gruppieren; alle
+  betroffenen Ziele vor zusätzlichen Kanälen priorisieren (24 Knoten).
+- [x] Nach Aktualisierung veraltete Aktionen derselben Partie lokal verwerfen
+  und den aktuellen Zustand lesen; keine automatische Wiederholung von Writes.
+- [x] Regressionen für 18 gleichzeitige Ziele, überlappende Zielselektoren,
+  beide Formate und 60 Revisionswechsel zweier unabhängiger Clients.
+- [ ] Physische Geräte und längere authentifizierte Live-Partien separat prüfen;
+  Schulversion weiterhin unangetastet.

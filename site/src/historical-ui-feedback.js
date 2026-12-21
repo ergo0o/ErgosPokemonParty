@@ -47,7 +47,7 @@ export function feedbackSnapshot(state) {
     hand:p.hand.length, discard:p.discard.length, prizes:p.prizes?.length??0, lost:p.lostZone?.length??0,
     restrictions:restrictions(p,state.turn),
     itemLock: (p.turnEffects??[]).some(e=>e.kind==='itemLock' && e.turn===state.turn),
-    units:[p.active,...p.bench].filter(Boolean).map(u=>({id:u.id,damage:u.damage??0,stage:u.stack?.length??1,tool:u.tool??null,restrictions:restrictions(u,state.turn),energy:u.energy?.length??0,conditions:conditions.filter(key=>u[key])}))
+    units:[p.active,...p.bench].filter(Boolean).map(u=>({id:u.id,damage:u.damage??0,stage:u.stack?.length??1,usedTurn:u.usedTurn??null,tool:u.tool??null,restrictions:restrictions(u,state.turn),energy:u.energy?.length??0,conditions:conditions.filter(key=>u[key])}))
   }));
 }
 export function feedbackChanges(before, after, motion=[]) {
@@ -83,14 +83,26 @@ export function feedbackChanges(before, after, motion=[]) {
         changes.push({kind:'energy',unit:u.id,amount:u.energy-previous.energy});
       if(previous && u.energy<previous.energy && motion.some(e=>e.kind==='discardAttached'&&e.unit===u.id&&e.player===p.seat))
         changes.push({kind:'energyLoss',unit:u.id,amount:previous.energy-u.energy});
+      if(previous && u.usedTurn!=null && u.usedTurn!==previous.usedTurn)changes.push({kind:'ability',unit:u.id});
       if(previous && u.tool!==previous.tool)changes.push({kind:'tool',unit:u.id,placed:!!u.tool});
       if(previous && u.stage>previous.stage)changes.push({kind:'evolution',unit:u.id});
       const added=previous?u.conditions.filter(c=>!previous.conditions.includes(c)):[];
       if(added.length)changes.push({kind:'condition',unit:u.id,conditions:added});
       if(previous && previous.conditions.length && !u.conditions.length && old.active===u.id && p.active===u.id && u.stage===previous.stage)
         changes.push({kind:'conditionClear',unit:u.id});
-      if(previous && previous.damage!==u.damage)
-        changes.push({kind:u.damage>previous.damage?'damage':'heal',unit:u.id,amount:Math.abs(u.damage-previous.damage)});
+      if(previous && previous.damage!==u.damage){
+        const delta=u.damage-previous.damage;
+        const ticks=motion.filter(e=>e.kind==='conditionDamage'&&e.unit===u.id&&['poison','burn','stadium'].includes(e.condition)&&Number.isSafeInteger(e.damage)&&e.damage>0);
+        const total=ticks.reduce((n,e)=>n+e.damage,0);
+        // Motion can span multiple effects; never overstate the confirmed net damage.
+        if(delta>0&&total>0&&total<=delta){
+          for(const condition of ['poison','burn','stadium']){
+            const amount=ticks.filter(e=>e.condition===condition).reduce((n,e)=>n+e.damage,0);
+            if(amount)changes.push({kind:'conditionDamage',unit:u.id,condition,amount});
+          }
+          if(delta>total)changes.push({kind:'damage',unit:u.id,amount:delta-total});
+        }else changes.push({kind:delta>0?'damage':'heal',unit:u.id,amount:Math.abs(delta)});
+      }
     }
     const drawn=motion.filter(e=>e.kind==='draw'&&e.player===p.seat&&Number.isSafeInteger(e.count)&&e.count>0).reduce((n,e)=>n+e.count,0);
     if(p.hand>old.hand && drawn)changes.push({kind:'draw',seat:p.seat,amount:drawn});
@@ -113,13 +125,14 @@ export function clearFeedback(root){
 // Group by DOM destination and channel before touching the DOM. A card may
 // have one impact, one status, one resource and one frame overlay; redundant
 // movement pulses and duplicate notifications never hide the important result.
-const laneFor=kind=>['damage','heal','knockout'].includes(kind)?'impact':
+const laneFor=kind=>['damage','heal','knockout','conditionDamage'].includes(kind)?'impact':
   ['condition','conditionClear','lock','attackLock','retreatLock','evolutionLock'].includes(kind)?'status':
   ['energy','energyLoss','tool','prize','lost','draw','returnUnit','benchDiscard'].includes(kind)?'resource':'frame';
-const knownKinds=new Set(['damage','heal','knockout','condition','conditionClear','lock','attackLock','retreatLock','evolutionLock','energy','energyLoss','tool','prize','lost','draw','returnUnit','benchDiscard','power','switch','evolution','stadium','move']);
+const knownKinds=new Set(['ability','conditionDamage','damage','heal','knockout','condition','conditionClear','lock','attackLock','retreatLock','evolutionLock','energy','energyLoss','tool','prize','lost','draw','returnUnit','benchDiscard','power','switch','evolution','stadium','move']);
 function targetFor(event){
   const side=event.seat===0?'Your':'Opponent',hand=event.seat===0?'.miniOwnHandCards':'.miniOpponentHand';
   if(event.kind==='stadium')return '.miniStadiumSpot';
+  if(event.unit==null&&event.seat!==0&&event.seat!==1)return null;
   if(event.kind==='draw')return hand;
   if(event.kind==='power')return '.mini'+side+'Prices .miniVstarMarker';
   if(event.kind==='lock'||(restrictionKinds.has(event.kind)&&event.unit==null))return '.mini'+side+'Prices .miniEffectsList';
@@ -134,6 +147,8 @@ function targetFor(event){
 }
 function labelFor(event){
   const amount=Number.isSafeInteger(event.amount)&&event.amount>0?event.amount:null;
+  if(event.kind==='conditionDamage')return amount?(event.condition==='stadium'?'Stadion':conditionSymbols[event.condition]??'')+' −'+amount:'';
+  if(event.kind==='ability')return '✦ Fähigkeit';
   if(event.kind==='damage'||event.kind==='heal')return amount?(event.kind==='heal'?'+':'−')+amount:'';
   if(event.kind==='energy'||event.kind==='energyLoss')return amount?(event.kind==='energy'?'+':'−')+amount+' ⚡':'';
   if(['prize','lost','draw'].includes(event.kind))return amount?'+'+amount:'';
@@ -152,16 +167,22 @@ function labelFor(event){
   if(event.kind==='lock')return 'Items ⊘';
   return '';
 }
-export function planFeedback(events){
-  const destinations=new Map();
-  // Bound even malformed or very large presentation input.
+const priority={impact:0,status:1,resource:2,frame:3};
+function buildFeedback(events,resolve){
+  const destinations=new Map(),selectors=new Map();
   for(const event of events.slice(0,256)){
     if(!event||!knownKinds.has(event.kind))continue;
     const selector=targetFor(event);if(!selector)continue;
-    const lane=laneFor(event.kind),key=selector+'|'+lane,label=labelFor(event);
-    let item=destinations.get(key);
-    if(!item){item={selector,lane,kind:event.kind,labels:[],overflow:0,seen:new Set()};destinations.set(key,item);}
-    // A generic movement outline should not replace a specific frame effect.
+    if(!selectors.has(selector)){
+      if(selectors.size>=64)continue;
+      selectors.set(selector,resolve(selector));
+    }
+    const target=selectors.get(selector);if(!target)continue;
+    let lanes=destinations.get(target);
+    if(!lanes){lanes=new Map();destinations.set(target,lanes);}
+    const lane=laneFor(event.kind),label=labelFor(event);
+    let item=lanes.get(lane);
+    if(!item){item={selector,target,lane,kind:event.kind,labels:[],overflow:0,seen:new Set()};lanes.set(lane,item);}
     if(item.kind==='move'&&event.kind!=='move')item.kind=event.kind;
     if(event.kind==='lock')item.kind='lock';
     if(label&&!item.seen.has(label)){
@@ -169,24 +190,30 @@ export function planFeedback(events){
       if(item.labels.length<3)item.labels.push(label);else item.overflow++;
     }
   }
-  const priority={impact:0,status:1,resource:2,frame:3};
-  return [...destinations.values()].sort((a,b)=>priority[a.lane]-priority[b.lane]).slice(0,24)
-    .map(({seen,...item})=>item);
+  // Give each affected target a visible effect before allocating extra lanes.
+  const queues=[...destinations.values()].map(lanes=>[...lanes.values()].sort((a,b)=>priority[a.lane]-priority[b.lane]));
+  const selected=[];
+  for(let round=0;round<4&&selected.length<24;round++){
+    const items=queues.map(q=>q[round]).filter(Boolean).sort((a,b)=>priority[a.lane]-priority[b.lane]);
+    selected.push(...items.slice(0,24-selected.length));
+  }
+  return selected.map(({seen,...item})=>item);
+}
+export function planFeedback(events){
+  return buildFeedback(events,selector=>selector).map(({target,...item})=>item);
 }
 export function paintFeedback(root, events, enabled, reducedMotion) {
   clearFeedback(root);
   if (!enabled || reducedMotion || root.ownerDocument?.hidden) return;
-  const nodes=[],targets=new Map(),plan=planFeedback(events);
-  const lanes=new Map();for(const item of plan)lanes.set(item.selector,(lanes.get(item.selector)??0)+1);
+  const nodes=[],plan=buildFeedback(events,selector=>{
+    const fallback=selector.endsWith(' .miniVstarMarker')||selector.endsWith(' .miniEffectsList')?selector.replace(/ (?:\.miniVstarMarker|\.miniEffectsList)$/,' .miniPrizeRow'):null;
+    return root.querySelector(selector)??(fallback?root.querySelector(fallback):null);
+  });
+  const lanes=new Map();for(const item of plan)lanes.set(item.target,(lanes.get(item.target)??0)+1);
   for(const item of plan){
-    if(!targets.has(item.selector)){
-      const fallback=item.selector.endsWith(' .miniVstarMarker')||item.selector.endsWith(' .miniEffectsList')?item.selector.replace(/ (?:\.miniVstarMarker|\.miniEffectsList)$/,' .miniPrizeRow'):null;
-      targets.set(item.selector,root.querySelector(item.selector)??(fallback?root.querySelector(fallback):null));
-    }
-    const target=targets.get(item.selector);
-    if(!target)continue;
+    const target=item.target;
     const animation=target.ownerDocument.createElement('span');
-    animation.className='historicalFeedback historicalFeedback-'+item.kind+' historicalFeedback-lane-'+item.lane+(lanes.get(item.selector)>1?' historicalFeedback-mixed':'');
+    animation.className='historicalFeedback historicalFeedback-'+item.kind+' historicalFeedback-lane-'+item.lane+(lanes.get(target)>1?' historicalFeedback-mixed':'');
     animation.setAttribute('aria-hidden','true');
     animation.textContent=item.labels.join(' · ')+(item.overflow?' +'+item.overflow:'');
     if(item.kind==='lock')for(let i=0;i<4;i++){const dot=target.ownerDocument.createElement('i');dot.style.setProperty('--dot',String(i));animation.append(dot);}

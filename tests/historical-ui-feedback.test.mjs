@@ -105,7 +105,8 @@ test('5000 quick feedback renders use at most one timer and 24 non-interactive o
  let id=0,peak=0;const elements=new Set();
  const document={hidden:false,createElement:()=>({setAttribute(k,v){assert.equal(k,'aria-hidden');assert.equal(v,'true');},addEventListener(){},remove(){elements.delete(this);}})};
  const target={ownerDocument:document,append(node){elements.add(node);}};
- const root={ownerDocument:document,querySelector:()=>target};
+ const targets=new Map();
+ const root={ownerDocument:document,querySelector:selector=>{if(!targets.has(selector))targets.set(selector,{...target});return targets.get(selector);}};
  try{
   globalThis.setTimeout=fn=>{timeouts.set(++id,fn);peak=Math.max(peak,timeouts.size);return id;};
   globalThis.clearTimeout=id=>timeouts.delete(id);
@@ -169,4 +170,36 @@ test('presentation continuity requires consecutive online revisions of the same 
  const earlier={id:'one',game:{},you:0,spectator:false,sequence:15};
  assert.equal(consecutiveOnlineMotion(earlier,{...earlier,sequence:16}),true);
  for(const later of [{...earlier,sequence:17},{...earlier,sequence:14},{...earlier,sequence:16,you:1},{...earlier,sequence:16,spectator:true},{...earlier,sequence:16,id:'two'}])assert.equal(consecutiveOnlineMotion(earlier,later),false);
+});
+test('confirmed ability use and poison, burn and stadium damage have distinct public effects in both formats',()=>{
+ for(const historical of [true,false]){
+  const a={id:1,damage:0},b={id:2,damage:0};
+  const state={historical,format:'standard',turn:3,players:[{index:0,active:a,bench:[b],hand:[],discard:[]}]};
+  const before=feedbackSnapshot(state);
+  a.usedTurn=3;a.damage=40;b.damage=20;
+  const after=feedbackSnapshot(state),motion=[{kind:'conditionDamage',unit:1,condition:'poison',damage:10},{kind:'conditionDamage',unit:1,condition:'burn',damage:20},{kind:'conditionDamage',unit:2,condition:'stadium',damage:20}];
+  assert.deepEqual(feedbackChanges(before,after,motion),[{kind:'ability',unit:1},{kind:'conditionDamage',unit:1,condition:'poison',amount:10},{kind:'conditionDamage',unit:1,condition:'burn',amount:20},{kind:'damage',unit:1,amount:10},{kind:'conditionDamage',unit:2,condition:'stadium',amount:20}]);
+  assert.deepEqual(feedbackChanges(after,after,motion),[]);
+  assert.deepEqual(feedbackChanges(before,after,[{kind:'conditionDamage',unit:1,condition:'poison',damage:50}]).filter(e=>e.unit===1),[{kind:'ability',unit:1},{kind:'damage',unit:1,amount:40}]);
+ }
+});
+test('18 affected Pokémon all receive feedback before additional channels use the 24 overlay budget',async()=>{
+ const {planFeedback}=await import('../site/src/historical-ui-feedback.js');
+ const events=Array.from({length:18},(_,unit)=>[{kind:'damage',unit,amount:10},{kind:'attackLock',unit},{kind:'energy',unit,amount:1},{kind:'ability',unit}]).flat();
+ const items=planFeedback(events);
+ assert.equal(items.length,24);assert.equal(new Set(items.map(e=>e.selector)).size,18);
+ assert.equal(items.filter(e=>e.lane==='impact').length,18);
+});
+test('same physical card and fallback prize row never receive two same-lane overlays',async()=>{
+ const {clearFeedback}=await import('../site/src/historical-ui-feedback.js');
+ const nodes=new Set(),doc={createElement:()=>({setAttribute(){},addEventListener(){},remove(){nodes.delete(this);}})};
+ const card={ownerDocument:doc,append(n){nodes.add(n);}};
+ const root={querySelector:s=>s.includes('Active')||s.includes('data-unit')?card:null};
+ try{
+  paintFeedback(root,[{kind:'switch',seat:0},{kind:'ability',unit:4},{kind:'evolution',unit:4},{kind:'damage',unit:4,amount:20}],true,false);
+  assert.equal(nodes.size,2);
+  assert.equal([...nodes].filter(n=>n.className.includes('lane-frame')).length,1);
+  assert.ok([...nodes].every(n=>n.className.includes('historicalFeedback-mixed')));
+ }finally{clearFeedback(root);}
+ assert.equal(nodes.size,0);
 });

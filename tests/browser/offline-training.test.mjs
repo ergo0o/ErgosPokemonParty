@@ -196,8 +196,8 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  await page.emulateMedia({reducedMotion:'no-preference'});
  const compact=await page.evaluate(async()=>{
   const {paintFeedback,clearFeedback}=await import('/src/historical-ui-feedback.js');
-  const root=document.querySelector('.miniBoard'),slot=root.querySelector('[data-seat="0"][data-unit]'),unit=Number(slot.dataset.unit),card=slot.querySelector('.miniSlotCard');
-  paintFeedback(root,[{kind:'damage',unit,amount:30},{kind:'damage',unit,amount:30},{kind:'heal',unit,amount:10},{kind:'attackLock',unit},{kind:'retreatLock',unit},{kind:'energy',unit,amount:2},{kind:'tool',unit,placed:true},{kind:'evolution',unit}],true,false);
+  const root=document.querySelector('.miniBoard'),slot=root.querySelector('.miniYourActive[data-unit], .miniYourActive [data-unit], [data-seat="0"][data-slot="-1"][data-unit]'),unit=Number(slot.dataset.unit),card=slot.querySelector('.miniSlotCard');
+  paintFeedback(root,[{kind:'damage',unit,amount:30},{kind:'damage',unit,amount:30},{kind:'heal',unit,amount:10},{kind:'attackLock',unit},{kind:'retreatLock',unit},{kind:'energy',unit,amount:2},{kind:'tool',unit,placed:true},{kind:'evolution',unit},{kind:'switch',seat:0}],true,false);
   const overlays=[...card.querySelectorAll('.historicalFeedback')],bounds=card.getBoundingClientRect();
   const lanes=['status','impact','resource'].map(lane=>card.querySelector('.historicalFeedback-lane-'+lane).getBoundingClientRect());
   const result={count:overlays.length,nonOverlapping:lanes[0].bottom<=lanes[1].top+1&&lanes[1].bottom<=lanes[2].top+1,inside:lanes.every(r=>r.top>=bounds.top-1&&r.bottom<=bounds.bottom+1),pointerSafe:overlays.every(n=>getComputedStyle(n).pointerEvents==='none')};

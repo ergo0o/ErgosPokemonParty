@@ -233,9 +233,9 @@ export function miniTcgOnlineStatus(text) {
 
 export function renderMiniTcgOnline(snapshot, send) {
   const previous = online?.snapshot;
-  // Ignore late responses for the same perspective; never rewind a rendered board.
+  // Ignore late responses for the same match, even across perspectives; never rewind a rendered board.
   const sameView=previous?.id===snapshot.id&&previous.you===snapshot.you&&previous.spectator===snapshot.spectator;
-  if(sameView&&Number.isSafeInteger(snapshot.revision)&&Number.isSafeInteger(previous.revision)&&snapshot.revision<previous.revision)return;
+  if(previous?.id===snapshot.id&&Number.isSafeInteger(snapshot.revision)&&Number.isSafeInteger(previous.revision)&&snapshot.revision<previous.revision)return;
   if (snapshot.id !== previous?.id) {
     counterQueue=null;
     queuedSearch=null;
@@ -249,6 +249,7 @@ export function renderMiniTcgOnline(snapshot, send) {
     $('home').hidden = true;
     onlineClock = setInterval(updateOnlineClock, 250);
   }
+  online.send = send;
   online.offset = snapshot.serverNow - Date.now();
   online.snapshot = snapshot;
   TCGPauseOverlay.show(snapshot.paused);
@@ -276,7 +277,7 @@ export function renderMiniTcgOnline(snapshot, send) {
   const local = projectMiniOnline(snapshot);
   const consecutive=consecutiveOnlineMotion(previous,snapshot);
   // Cancel visual work owned by the previous authoritative revision.
-  if(wasPlaying&&busy){scene?.abort();scene=new AbortController();clearDrag();busy=false;}
+  if(wasPlaying&&(busy||!sameView)){scene?.abort();scene=new AbortController();clearDrag();busy=false;}
   const events = consecutive
     ? snapshot.motion.map(event => event.player === undefined ? event : { ...event, player: event.player ^ snapshot.you }) : [];
   const feedback = onlineFeedbackChanges(previous,snapshot,before,local.state,events);
