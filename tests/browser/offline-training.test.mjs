@@ -153,7 +153,7 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  assert.equal(await feedbackToggle.getAttribute('aria-pressed'),'true');
  await page.locator('.miniArenaSettings summary').click();
  await page.locator('[data-arena-colour]').selectOption('matchup');
- await page.locator('[data-arena-motion]').selectOption('full');
+ await page.locator('.miniArenaSettings [data-arena-motion]').selectOption('full');
  await peer.waitForFunction(()=>document.querySelector('#offlineArenaColour')?.value==='matchup'&&document.querySelector('#offlineArenaMotion')?.value==='full');
  await page.locator('.miniArenaSettings summary').click();
  assert.equal(await page.locator('.miniArenaPattern').count(),2);
