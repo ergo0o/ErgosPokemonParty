@@ -48,3 +48,18 @@ jobs:
           node -e "const b=require('node:fs').readFileSync('/tmp/offline-card-test.png');if(b.readUInt32BE(0)!==0x89504e47)throw Error('Expected PNG');console.log('Live Limitless PNG received:',b.length,'bytes')"
           curl --fail --silent --show-error --max-time 25 'https://ergos-pokemon-party-private.pages.dev/offline/card-images/tpci/FST/FST_113_R_EN_LG.webp' -o /tmp/offline-card-test.webp
           node -e "const b=require('node:fs').readFileSync('/tmp/offline-card-test.webp');if(b.toString('ascii',8,12)!=='WEBP'||b.length>120000)throw Error('Expected compact WebP');console.log('Live compact artwork received:',b.length,'bytes')"
+      - name: Verify live offline app revision
+        run: |
+          base='https://ergos-pokemon-party-private.pages.dev/offline'
+          for attempt in 1 2 3 4 5; do
+            if curl --fail --silent --show-error --max-time 25 "$base/sw.js?verify=$GITHUB_SHA" -o /tmp/live-offline-sw.js &&
+               grep -Fq "const VERSION='ergo-offline-$GITHUB_SHA';" /tmp/live-offline-sw.js &&
+               curl --fail --silent --show-error --max-time 25 "$base/?verify=$GITHUB_SHA" -o /tmp/live-offline-index.html &&
+               grep -Fq 'src="./offline.js"' /tmp/live-offline-index.html; then
+              echo "Live offline shell revision verified: $GITHUB_SHA"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Live offline shell is missing or does not match this deployment"
+          exit 1
