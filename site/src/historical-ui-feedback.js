@@ -21,12 +21,22 @@ export function feedbackEnabled(){
 export function setFeedbackEnabled(value){
   preference=Boolean(value);try{globalThis.localStorage?.setItem(feedbackKey,preference?'on':'off');storageWriteFailed=false;}catch{storageWriteFailed=true;}
 }
+export function consecutiveOnlineMotion(previous,next){
+  return !!(previous?.id===next.id&&previous.game&&next.game&&previous.you===next.you&&previous.spectator===next.spectator&&previous.sequence+1===next.sequence);
+}
 export function onlineFeedbackChanges(previous,next,before,after,motion){
-  return previous?.id===next.id&&previous.game&&next.game&&previous.sequence+1===next.sequence
-    ?feedbackChanges(feedbackSnapshot(before),feedbackSnapshot(after),motion):[];
+  return consecutiveOnlineMotion(previous,next)?feedbackChanges(feedbackSnapshot(before),feedbackSnapshot(after),motion):[];
 }
 
 const conditions=['poison','burn','asleep','paralyzed','confused'];
+const restrictionKinds=new Set(['attackLock','retreatLock','evolutionLock']);
+function restrictions(subject,turn){
+  return [...new Set((subject.turnEffects??[]).filter(e=>restrictionKinds.has(e.kind)&&e.turn>=turn).map(e=>e.kind+':'+e.turn+':'+(e.attackIndex??'')))];
+}
+function newRestrictions(old,next,target){
+  const added=new Set((next??[]).filter(e=>!(old??[]).includes(e)).map(e=>e.split(':')[0]));
+  return [...added].map(kind=>({kind,...target}));
+}
 const conditionSymbols={poison:'☠',burn:'♨',asleep:'Zz',paralyzed:'ϟ',confused:'?'};
 
 // Snapshots contain no hand/deck identities, only public counts and visible field state.
@@ -35,8 +45,9 @@ export function feedbackSnapshot(state) {
   return state.players.map(p => ({
     seat:p.index, active:p.active?.id, vstar:!!p.vstarUsed, stadium:state.stadium?.id??null,
     hand:p.hand.length, discard:p.discard.length, prizes:p.prizes?.length??0, lost:p.lostZone?.length??0,
+    restrictions:restrictions(p,state.turn),
     itemLock: (p.turnEffects??[]).some(e=>e.kind==='itemLock' && e.turn===state.turn),
-    units:[p.active,...p.bench].filter(Boolean).map(u=>({id:u.id,damage:u.damage??0,stage:u.stack?.length??1,tool:u.tool??null,energy:u.energy?.length??0,conditions:conditions.filter(key=>u[key])}))
+    units:[p.active,...p.bench].filter(Boolean).map(u=>({id:u.id,damage:u.damage??0,stage:u.stack?.length??1,tool:u.tool??null,restrictions:restrictions(u,state.turn),energy:u.energy?.length??0,conditions:conditions.filter(key=>u[key])}))
   }));
 }
 export function feedbackChanges(before, after, motion=[]) {
@@ -47,6 +58,7 @@ export function feedbackChanges(before, after, motion=[]) {
     const old=before.find(x=>x.seat===p.seat);
     if (!old) continue;
     if (!old.itemLock && p.itemLock) changes.push({kind:'lock',seat:p.seat});
+    changes.push(...newRestrictions(old.restrictions,p.restrictions,{seat:p.seat}));
     if (!old.vstar && p.vstar) changes.push({kind:'power',seat:p.seat});
     if (old.active!=null && p.active!=null && old.active!==p.active &&
         old.units.some(u=>u.id===p.active) && p.units.some(u=>u.id===old.active))
@@ -56,8 +68,17 @@ export function feedbackChanges(before, after, motion=[]) {
     if(p.lost>old.lost)changes.push({kind:'lost',seat:p.seat,amount:p.lost-old.lost});
     const knockedOut=new Set(motion.filter(e=>e.kind==='knockout'&&e.player===p.seat&&old.units.some(u=>u.id===e.unit)&&!p.units.some(u=>u.id===e.unit)).map(e=>e.unit));
     if(knockedOut.size)changes.push({kind:'knockout',seat:p.seat,amount:knockedOut.size});
+    // Only explicit public departure events, never infer a knockout from an empty slot.
+    const departed=new Set(knockedOut);
+    for(const event of motion){
+      if(!['returnUnit','benchDiscard'].includes(event.kind)||event.player!==p.seat||departed.has(event.unit)||!old.units.some(u=>u.id===event.unit)||p.units.some(u=>u.id===event.unit))continue;
+      if(event.kind==='returnUnit'&&!['hand','deck'].includes(event.zone))continue;
+      departed.add(event.unit);
+      changes.push({kind:event.kind,seat:p.seat,...(event.kind==='returnUnit'?{zone:event.zone}:{})});
+    }
     for(const u of p.units){
       const previous=old.units.find(x=>x.id===u.id);
+      if(previous)changes.push(...newRestrictions(previous.restrictions,u.restrictions,{unit:u.id}));
       if(previous && u.energy>previous.energy && motion.some(e=>e.kind==='attach'&&e.unit===u.id&&e.player===p.seat))
         changes.push({kind:'energy',unit:u.id,amount:u.energy-previous.energy});
       if(previous && u.energy<previous.energy && motion.some(e=>e.kind==='discardAttached'&&e.unit===u.id&&e.player===p.seat))
@@ -89,40 +110,86 @@ export function clearFeedback(root){
   clearTimeout(batch.timer);
   for(const node of batch.nodes)node.remove();
 }
+// Group by DOM destination and channel before touching the DOM. A card may
+// have one impact, one status, one resource and one frame overlay; redundant
+// movement pulses and duplicate notifications never hide the important result.
+const laneFor=kind=>['damage','heal','knockout'].includes(kind)?'impact':
+  ['condition','conditionClear','lock','attackLock','retreatLock','evolutionLock'].includes(kind)?'status':
+  ['energy','energyLoss','tool','prize','lost','draw','returnUnit','benchDiscard'].includes(kind)?'resource':'frame';
+const knownKinds=new Set(['damage','heal','knockout','condition','conditionClear','lock','attackLock','retreatLock','evolutionLock','energy','energyLoss','tool','prize','lost','draw','returnUnit','benchDiscard','power','switch','evolution','stadium','move']);
+function targetFor(event){
+  const side=event.seat===0?'Your':'Opponent',hand=event.seat===0?'.miniOwnHandCards':'.miniOpponentHand';
+  if(event.kind==='stadium')return '.miniStadiumSpot';
+  if(event.kind==='draw')return hand;
+  if(event.kind==='power')return '.mini'+side+'Prices .miniVstarMarker';
+  if(event.kind==='lock'||(restrictionKinds.has(event.kind)&&event.unit==null))return '.mini'+side+'Prices .miniEffectsList';
+  if(event.kind==='prize')return '.mini'+side+'Prices .miniPrizeRow';
+  if(event.kind==='lost')return '[data-lost-zone="'+event.seat+'"]';
+  if(event.kind==='switch')return '.mini'+side+'Active .miniSlotCard';
+  if(event.kind==='knockout'||event.kind==='benchDiscard')return '.mini'+side+'Discard .miniPileFace';
+  if(event.kind==='returnUnit')return event.zone==='hand'?hand:'.mini'+side+'Deck .miniPileFace';
+  if(event.kind==='move')return event.zone==='discard'?'.mini'+side+'Discard .miniPileFace':hand;
+  if(!Number.isSafeInteger(event.unit))return null;
+  return '[data-unit="'+event.unit+'"] .miniSlotCard';
+}
+function labelFor(event){
+  const amount=Number.isSafeInteger(event.amount)&&event.amount>0?event.amount:null;
+  if(event.kind==='damage'||event.kind==='heal')return amount?(event.kind==='heal'?'+':'−')+amount:'';
+  if(event.kind==='energy'||event.kind==='energyLoss')return amount?(event.kind==='energy'?'+':'−')+amount+' ⚡':'';
+  if(['prize','lost','draw'].includes(event.kind))return amount?'+'+amount:'';
+  if(event.kind==='tool')return event.placed?'◇':'−◇';
+  if(event.kind==='stadium')return event.placed?'✧':'−✧';
+  if(event.kind==='conditionClear')return '✓';
+  if(event.kind==='power'||event.kind==='evolution')return '✦';
+  if(event.kind==='switch')return '↕';
+  if(event.kind==='knockout')return amount>1?amount+' × K.O.':'K.O.';
+  if(event.kind==='condition')return (Array.isArray(event.conditions)?event.conditions:[]).map(c=>conditionSymbols[c]).filter(Boolean).join(' ');
+  if(event.kind==='attackLock')return 'Attacke ⊘';
+  if(event.kind==='retreatLock')return 'Rückzug ⊘';
+  if(event.kind==='evolutionLock')return 'Entwicklung ⊘';
+  if(event.kind==='returnUnit')return event.zone==='hand'?'↶ Hand':'↶ Deck';
+  if(event.kind==='benchDiscard')return 'Bank −';
+  if(event.kind==='lock')return 'Items ⊘';
+  return '';
+}
+export function planFeedback(events){
+  const destinations=new Map();
+  // Bound even malformed or very large presentation input.
+  for(const event of events.slice(0,256)){
+    if(!event||!knownKinds.has(event.kind))continue;
+    const selector=targetFor(event);if(!selector)continue;
+    const lane=laneFor(event.kind),key=selector+'|'+lane,label=labelFor(event);
+    let item=destinations.get(key);
+    if(!item){item={selector,lane,kind:event.kind,labels:[],overflow:0,seen:new Set()};destinations.set(key,item);}
+    // A generic movement outline should not replace a specific frame effect.
+    if(item.kind==='move'&&event.kind!=='move')item.kind=event.kind;
+    if(event.kind==='lock')item.kind='lock';
+    if(label&&!item.seen.has(label)){
+      item.seen.add(label);
+      if(item.labels.length<3)item.labels.push(label);else item.overflow++;
+    }
+  }
+  const priority={impact:0,status:1,resource:2,frame:3};
+  return [...destinations.values()].sort((a,b)=>priority[a.lane]-priority[b.lane]).slice(0,24)
+    .map(({seen,...item})=>item);
+}
 export function paintFeedback(root, events, enabled, reducedMotion) {
   clearFeedback(root);
   if (!enabled || reducedMotion || root.ownerDocument?.hidden) return;
-  const nodes=[];
-  // Real matches have a small field; the cap also protects malformed/replayed input.
-  for(const event of events.slice(0,32)){
-    const side=event.seat===0?'Your':'Opponent';
-    const target=event.kind==='stadium'?root.querySelector('.miniStadiumSpot'):
-      event.kind==='draw'?root.querySelector(event.seat===0?'.miniOwnHandCards':'.miniOpponentHand'):
-      event.kind==='power'?(root.querySelector('.mini'+side+'Prices .miniVstarMarker')??root.querySelector('.mini'+side+'Prices .miniPrizeRow')):
-      event.kind==='lock'?root.querySelector('.mini'+side+'Prices .miniEffectsList'):
-      event.kind==='prize'?root.querySelector('.mini'+side+'Prices .miniPrizeRow'):
-      event.kind==='lost'?root.querySelector('[data-lost-zone="'+event.seat+'"]'):
-      event.kind==='switch'?root.querySelector('.mini'+side+'Active .miniSlotCard'):
-      event.kind==='knockout'?root.querySelector('.mini'+side+'Discard'):
-      event.kind==='move'?root.querySelector(event.zone==='discard'?'.mini'+side+'Discard':event.seat===0?'.miniOwnHandCards':'.miniOpponentHand'):
-      root.querySelector('[data-unit="'+event.unit+'"] .miniSlotCard');
+  const nodes=[],targets=new Map(),plan=planFeedback(events);
+  const lanes=new Map();for(const item of plan)lanes.set(item.selector,(lanes.get(item.selector)??0)+1);
+  for(const item of plan){
+    if(!targets.has(item.selector)){
+      const fallback=item.selector.endsWith(' .miniVstarMarker')||item.selector.endsWith(' .miniEffectsList')?item.selector.replace(/ (?:\.miniVstarMarker|\.miniEffectsList)$/,' .miniPrizeRow'):null;
+      targets.set(item.selector,root.querySelector(item.selector)??(fallback?root.querySelector(fallback):null));
+    }
+    const target=targets.get(item.selector);
     if(!target)continue;
     const animation=target.ownerDocument.createElement('span');
-    animation.className='historicalFeedback historicalFeedback-'+event.kind;
+    animation.className='historicalFeedback historicalFeedback-'+item.kind+' historicalFeedback-lane-'+item.lane+(lanes.get(item.selector)>1?' historicalFeedback-mixed':'');
     animation.setAttribute('aria-hidden','true');
-    if(event.kind==='damage'||event.kind==='heal')animation.textContent=(event.kind==='heal'?'+':'−')+event.amount;
-    else if(event.kind==='energy'||event.kind==='energyLoss')animation.textContent=(event.kind==='energy'?'+' :'−')+event.amount+' ⚡';
-    else if(event.kind==='tool')animation.textContent=event.placed?'◇':'−◇';
-    else if(event.kind==='stadium')animation.textContent=event.placed?'✧':'−✧';
-    else if(event.kind==='conditionClear')animation.textContent='✓';
-    else if(event.kind==='draw')animation.textContent='+'+event.amount;
-    else if(event.kind==='prize'||event.kind==='lost')animation.textContent='+'+event.amount;
-    else if(event.kind==='power')animation.textContent='✦';
-    else if(event.kind==='switch')animation.textContent='↕';
-    else if(event.kind==='knockout')animation.textContent=event.amount>1?event.amount+' × K.O.':'K.O.';
-    else if(event.kind==='evolution')animation.textContent='✦';
-    else if(event.kind==='condition')animation.textContent=event.conditions.map(c=>conditionSymbols[c]).filter(Boolean).join(' ');
-    else if(event.kind==='lock')for(let i=0;i<8;i++){const dot=target.ownerDocument.createElement('i');dot.style.setProperty('--dot',String(i));animation.append(dot);}
+    animation.textContent=item.labels.join(' · ')+(item.overflow?' +'+item.overflow:'');
+    if(item.kind==='lock')for(let i=0;i<4;i++){const dot=target.ownerDocument.createElement('i');dot.style.setProperty('--dot',String(i));animation.append(dot);}
     target.append(animation);
     nodes.push(animation);
     animation.addEventListener('animationend',event=>{if(event.target===animation)animation.remove();});

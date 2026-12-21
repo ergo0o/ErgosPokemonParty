@@ -90,3 +90,25 @@ die TEF–DLR-Spielmechanik und die Schulversion bleiben unverändert; reine Ani
   Bewegungsreduktion, Android/iOS, Akku und Speicher über längere Partien.
 - [ ] Mehrgeräte-Dauertest mit echten unabhängigen authentifizierten Clients,
   ergänzt um störende Verbindungswechsel und Archivzugriffe.
+
+## Situationen, kompakte Effektkanäle und Wiederverbindung
+
+- [x] Bestätigte Attacken-, Rückzugs- und Entwicklungssperren sowie
+  Rückkehr auf Hand/Deck und Bankreduktion als zusätzliche visuelle Hinweise.
+  Zukünftige Sperren werden erst bei bestätigter Zustandsänderung gezeigt
+  und beim Eintreten ihres Gültigkeitszugs nicht doppelt animiert.
+- [x] Pro Ziel vier getrennte Effektkanäle (Status, Schaden/Heilung, Ressourcen,
+  Rahmen), deduplizierte Texte, maximal 24 Overlay-Knoten, begrenzte
+  Partikelanzahl und ein Aufräumtimer pro Board. Mobile Browser-Geometrie
+  im Offline-Test prüfen, keine Eingabesperre.
+- [x] Nach einem Online-Sequenzsprung oder Perspektivwechsel keine alten
+  Bewegungen neu abspielen; verspätete ältere Revisionen ignorieren.
+- [x] Beim Verschwinden einer Partie zwischen Lobby- und Match-Abfrage
+  alte Bedienelemente entfernen, einmal sofort neu abfragen, danach
+  begrenzt weiterpolling. Zwei unabhängige simulierte Sitzungen geprüft.
+- [x] Regressionen: 5000 Renderwechsel, Duplikate und mehrere gleichzeitige
+  Effektkanäle, öffentliche Sperren und explizite Kartenabgänge,
+  Sequenzsprünge sowie parallele Wiederverbindungen.
+- [ ] Physische Android-/iOS-Geräte zur Beurteilung der Lesbarkeit und
+  Laufzeitmessungen sowie authentifizierte Langzeit-Mehrgerätepartien.
+- [ ] Spätere Schulübernahme weiterhin ausschliesslich auf ausdrücklichen Auftrag.

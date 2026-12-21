@@ -14,7 +14,7 @@ import { miniSpecialConditions } from './mini-tcg-conditions.js';
 import { miniAttackLocked, miniTurnEffectAmount, miniTurnEffects } from './mini-tcg-turn-effects.js';
 import { animateMiniAction, animateMiniCoin, animateMiniPeek, animateMiniPublicReveal, animateMiniRecon, animateMiniSelection, animateMiniTransfers } from './mini-tcg-table-motion.js?v=historical-zone1';
 
-import {pendingStarter, visibleStarter, feedbackSnapshot, feedbackChanges, paintFeedback, clearFeedback, feedbackKey, feedbackEnabled, setFeedbackEnabled, onlineFeedbackChanges} from './historical-ui-feedback.js';
+import {pendingStarter, visibleStarter, feedbackSnapshot, feedbackChanges, paintFeedback, clearFeedback, feedbackKey, feedbackEnabled, setFeedbackEnabled, onlineFeedbackChanges, consecutiveOnlineMotion} from './historical-ui-feedback.js';
 
 let starterPreview = null;
 const localHistorical = () => !online && Boolean(match?.state.historical);
@@ -233,6 +233,9 @@ export function miniTcgOnlineStatus(text) {
 
 export function renderMiniTcgOnline(snapshot, send) {
   const previous = online?.snapshot;
+  // Ignore late responses for the same perspective; never rewind a rendered board.
+  const sameView=previous?.id===snapshot.id&&previous.you===snapshot.you&&previous.spectator===snapshot.spectator;
+  if(sameView&&Number.isSafeInteger(snapshot.revision)&&Number.isSafeInteger(previous.revision)&&snapshot.revision<previous.revision)return;
   if (snapshot.id !== previous?.id) {
     counterQueue=null;
     queuedSearch=null;
@@ -249,7 +252,7 @@ export function renderMiniTcgOnline(snapshot, send) {
   online.offset = snapshot.serverNow - Date.now();
   online.snapshot = snapshot;
   TCGPauseOverlay.show(snapshot.paused);
-  if (previous?.id === snapshot.id && previous.revision === snapshot.revision) {
+  if (sameView && previous.revision === snapshot.revision) {
     updateOnlineClock();
     return;
   }
@@ -271,11 +274,14 @@ export function renderMiniTcgOnline(snapshot, send) {
   const wasPlaying = previous?.id === snapshot.id && previous.game;
   const before = match?.state;
   const local = projectMiniOnline(snapshot);
-  const events = wasPlaying && previous.sequence < snapshot.sequence
+  const consecutive=consecutiveOnlineMotion(previous,snapshot);
+  // Cancel visual work owned by the previous authoritative revision.
+  if(wasPlaying&&busy){scene?.abort();scene=new AbortController();clearDrag();busy=false;}
+  const events = consecutive
     ? snapshot.motion.map(event => event.player === undefined ? event : { ...event, player: event.player ^ snapshot.you }) : [];
   const feedback = onlineFeedbackChanges(previous,snapshot,before,local.state,events);
   match = local;
-  const last = snapshot.last && { ...snapshot.last, player: snapshot.last.player ^ snapshot.you };
+  const last = consecutive && snapshot.last && { ...snapshot.last, player: snapshot.last.player ^ snapshot.you };
   const card = last && cards[last.card];
   message = card && ['attack', 'play', 'stadium', 'tool', 'bench', 'evolve', 'attach'].includes(last.kind) ?
     seatLabel(last.player) + ' · ' + (last.kind === 'attack' ? card.attacks[last.attackIndex].name : card.name) : '';
@@ -295,7 +301,7 @@ export function renderMiniTcgOnline(snapshot, send) {
       .catch(() => {}).finally(paint);
     return;
   }
-  if (!events.length && !(['attack', 'retreat'].includes(last?.kind) && wasPlaying && previous.sequence < snapshot.sequence)) {
+  if (!events.length && !(['attack', 'retreat'].includes(last?.kind) && consecutive)) {
     paint();
     return;
   }

@@ -99,7 +99,7 @@ test('stadium, tools, energy loss and cleared conditions are presentation-only i
  }
 });
 
-test('5000 quick feedback renders use at most one timer and 32 non-interactive nodes per board; cleanup is immediate',async()=>{
+test('5000 quick feedback renders use at most one timer and 24 non-interactive overlays per board; cleanup is immediate',async()=>{
  const {clearFeedback}=await import('../site/src/historical-ui-feedback.js');
  const timeouts=new Map(),oldSet=globalThis.setTimeout,oldClear=globalThis.clearTimeout;
  let id=0,peak=0;const elements=new Set();
@@ -110,8 +110,8 @@ test('5000 quick feedback renders use at most one timer and 32 non-interactive n
   globalThis.setTimeout=fn=>{timeouts.set(++id,fn);peak=Math.max(peak,timeouts.size);return id;};
   globalThis.clearTimeout=id=>timeouts.delete(id);
   for(let i=0;i<5000;i++){
-   paintFeedback(root,Array.from({length:64},()=>({kind:'damage',unit:1,amount:10})),true,false);
-   assert.equal(elements.size,32);assert.equal(timeouts.size,1);
+   paintFeedback(root,Array.from({length:64},(_,unit)=>({kind:'damage',unit,amount:10})),true,false);
+   assert.equal(elements.size,24);assert.equal(timeouts.size,1);
   }
   assert.equal(peak,1);
   paintFeedback(root,[],false,false);assert.equal(elements.size,0);assert.equal(timeouts.size,0);
@@ -129,4 +129,44 @@ test('quota errors do not revert an opt-out to a readable but stale storage pref
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>'on',setItem(){throw Error('quota');}}});
   setFeedbackEnabled(false);assert.equal(feedbackEnabled(),false);
  }finally{delete globalThis.localStorage;setFeedbackEnabled(true);}
+});
+
+test('confirmed attack and retreat locks are announced once even when their effective turn changes; both formats and no source identities',()=>{
+ for(const historical of [true,false]){
+  const unit={id:7,turnEffects:[],energy:[],stack:['public']},state={format:'standard',historical,turn:3,players:[{index:0,active:unit,bench:[],hand:[],discard:[],turnEffects:[]}]};
+  const before=feedbackSnapshot(state);
+  unit.turnEffects.push({kind:'attackLock',turn:5,attackIndex:0,source:'secretSource'},{kind:'retreatLock',turn:4});
+  state.players[0].turnEffects.push({kind:'evolutionLock',turn:4});
+  const after=feedbackSnapshot(state);
+  assert.deepEqual(feedbackChanges(before,after),[{kind:'evolutionLock',seat:0},{kind:'attackLock',unit:7},{kind:'retreatLock',unit:7}]);
+  state.turn=4;assert.deepEqual(feedbackChanges(after,feedbackSnapshot(state)),[]);
+  state.turn=6;assert.deepEqual(feedbackChanges(after,feedbackSnapshot(state)),[]);
+  assert.ok(!JSON.stringify(after).includes('secretSource'));
+ }
+});
+test('confirmed public returns and bench reductions are not mistaken for knockouts and repeated motion is deduplicated',()=>{
+ const state={format:'standard',turn:4,players:[{index:0,active:{id:1},bench:[{id:2},{id:3},{id:4}],hand:[],discard:[]}]},before=feedbackSnapshot(state);
+ state.players[0].bench=[];state.players[0].discard.push('private-card');const after=feedbackSnapshot(state);
+ const motion=[{kind:'returnUnit',player:0,unit:2,zone:'deck',cards:['private-1']},{kind:'returnUnit',player:0,unit:2,zone:'deck'},{kind:'benchDiscard',player:0,unit:3,card:'private-2'},{kind:'knockout',player:0,unit:4}];
+ assert.deepEqual(feedbackChanges(before,after,motion),[{kind:'knockout',seat:0,amount:1},{kind:'returnUnit',seat:0,zone:'deck'},{kind:'benchDiscard',seat:0}]);
+ assert.deepEqual(feedbackChanges(after,after,motion),[]);
+});
+test('compact planner groups duplicate and simultaneous visual effects into four bounded non-overlapping channels',async()=>{
+ const {planFeedback}=await import('../site/src/historical-ui-feedback.js');
+ const items=planFeedback([
+  {kind:'damage',unit:4,amount:30},{kind:'damage',unit:4,amount:30},{kind:'heal',unit:4,amount:10},
+  {kind:'condition',unit:4,conditions:['poison']},{kind:'attackLock',unit:4},{kind:'retreatLock',unit:4},{kind:'evolutionLock',unit:4},
+  {kind:'energy',unit:4,amount:2},{kind:'tool',unit:4,placed:true},{kind:'evolution',unit:4}
+ ]);
+ assert.deepEqual(items.map(e=>e.lane),['impact','status','resource','frame']);
+ assert.deepEqual(items[0].labels,['−30','+10']);assert.equal(items[1].labels.length,3);assert.equal(items[1].overflow,1);
+ assert.deepEqual(items[2].labels,['+2 ⚡','◇']);
+ assert.equal(planFeedback(Array.from({length:1000},(_,unit)=>({kind:'damage',unit,amount:10}))).length,24);
+ assert.deepEqual(planFeedback([{kind:'attackLock',unit:'1"] malicious'},{kind:'unknown'}]),[]);
+});
+test('presentation continuity requires consecutive online revisions of the same player perspective',async()=>{
+ const {consecutiveOnlineMotion}=await import('../site/src/historical-ui-feedback.js');
+ const earlier={id:'one',game:{},you:0,spectator:false,sequence:15};
+ assert.equal(consecutiveOnlineMotion(earlier,{...earlier,sequence:16}),true);
+ for(const later of [{...earlier,sequence:17},{...earlier,sequence:14},{...earlier,sequence:16,you:1},{...earlier,sequence:16,spectator:true},{...earlier,sequence:16,id:'two'}])assert.equal(consecutiveOnlineMotion(earlier,later),false);
 });

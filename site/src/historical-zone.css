@@ -56,3 +56,19 @@
 .standardTcgField .historicalFeedback-stadium{border:2px solid #b0f3ff;box-shadow:0 0 12px #64bfc4;color:#dff8ff;font-size:clamp(16px,4vw,28px)}
 .standardTcgField .historicalFeedback-conditionClear{inset:-4px auto auto -4px;padding:2px 6px;background:#163e37;border:1px solid #92e2af;color:#b9ffce;font-weight:800}
 .standardTcgField .historicalFeedback-draw{inset:0 0 auto auto;color:#d2f9ff;background:#1a383ed9;padding:3px 8px;font-weight:800;animation:historicalFeedbackNumber .8s ease-out both}
+
+/* Shared layout channels: outline below impact, status above, resource below.
+   The three text channels stay inside the card; persistent game markers remain
+   available after this brief non-interactive feedback disappears. */
+.standardTcgField .historicalFeedback-lane-frame{z-index:7}
+.standardTcgField .historicalFeedback-lane-impact{inset:32% 0 32%;z-index:10;padding:0 2px;font-size:clamp(12px,3vw,26px);white-space:nowrap;overflow:hidden;align-items:center;justify-items:center}
+.standardTcgField .historicalFeedback-lane-status,.standardTcgField .historicalFeedback-lane-resource{inset:0 0 auto;width:auto;height:auto;max-height:31%;min-width:0;min-height:0;padding:2px 3px;z-index:11;font-weight:800;font-size:clamp(9px,1.8vw,15px);line-height:1.05;color:#fff;background:#20273ddd;border:1px solid #b4a4e1;border-radius:4px;overflow:hidden;text-align:center;display:block;text-overflow:ellipsis;white-space:nowrap;animation:historicalFeedbackFade .85s ease-out both}
+.standardTcgField .historicalFeedback-lane-resource{inset:auto 0 0;border-color:#9ad8d2;background:#153d3ddd;color:#e7ffeb}
+.standardTcgField .historicalFeedback-lock i{top:75%;left:calc(12% + var(--dot)*23%);width:3px;height:3px}
+.standardTcgField .historicalFeedback-lane-frame.historicalFeedback-mixed{font-size:0}
+.standardTcgField .historicalFeedback-lane-impact.historicalFeedback-mixed{animation:historicalFeedbackFade .8s ease-out both}
+@media(max-width:480px){
+ .standardTcgField .historicalFeedback-lane-status,.standardTcgField .historicalFeedback-lane-resource{font-size:clamp(8px,2.1vw,12px);padding:1px 2px}
+ .standardTcgField .historicalFeedback-lane-impact{font-size:clamp(11px,3.4vw,18px)}
+}
+@media(prefers-reduced-motion:reduce){.standardTcgField .historicalFeedback{display:none}}

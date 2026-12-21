@@ -191,6 +191,21 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  await active.locator('[data-inspect]').waitFor({timeout:15000});
  assert.equal(await active.locator('img').first().getAttribute('alt'),selected);
  await cdp.detach();
+ // Use a real mobile card node for simultaneous feedback. Status, impact and
+ // resources must have disjoint vertical ranges even with multiple effects.
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ const compact=await page.evaluate(async()=>{
+  const {paintFeedback,clearFeedback}=await import('/src/historical-ui-feedback.js');
+  const root=document.querySelector('.miniBoard'),slot=root.querySelector('[data-seat="0"][data-unit]'),unit=Number(slot.dataset.unit),card=slot.querySelector('.miniSlotCard');
+  paintFeedback(root,[{kind:'damage',unit,amount:30},{kind:'damage',unit,amount:30},{kind:'heal',unit,amount:10},{kind:'attackLock',unit},{kind:'retreatLock',unit},{kind:'energy',unit,amount:2},{kind:'tool',unit,placed:true},{kind:'evolution',unit}],true,false);
+  const overlays=[...card.querySelectorAll('.historicalFeedback')],bounds=card.getBoundingClientRect();
+  const lanes=['status','impact','resource'].map(lane=>card.querySelector('.historicalFeedback-lane-'+lane).getBoundingClientRect());
+  const result={count:overlays.length,nonOverlapping:lanes[0].bottom<=lanes[1].top+1&&lanes[1].bottom<=lanes[2].top+1,inside:lanes.every(r=>r.top>=bounds.top-1&&r.bottom<=bounds.bottom+1),pointerSafe:overlays.every(n=>getComputedStyle(n).pointerEvents==='none')};
+  clearFeedback(root);result.remaining=card.querySelectorAll('.historicalFeedback').length;
+  return result;
+ });
+ assert.deepEqual(compact,{count:4,nonOverlapping:true,inside:true,pointerSafe:true,remaining:0});
+ await page.emulateMedia({reducedMotion:'reduce'});
 
  const appRequests=()=>served.slice(requestsBefore).filter(path=>!['/offline/sw.js','/favicon.ico'].includes(path));
  // Chromium may independently check its SW script for updates or request its
