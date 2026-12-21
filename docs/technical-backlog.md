@@ -68,3 +68,6 @@ die TEF–DLR-Spielmechanik und die Schulversion bleiben unverändert; reine Ani
 - [ ] Übernahme der Zusatzanimationen in die Schulversion erst in einem
   separaten, ausdrücklich beauftragten Schritt. Spielregeln, KI, Decklisten und
   Schulversion bleiben von der aktuellen Änderung unberührt.
+- [x] Update-Rennen: HTTP-Shell bei unkontrollierter Navigation revalidieren;
+  Browser-Regression wartet auf den vollständig aktivierten Service Worker
+  statt nur auf das Löschen des alten Caches und lädt anschliessend offline neu.

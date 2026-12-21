@@ -3,3 +3,14 @@
   Referrer-Policy: no-referrer
   X-Frame-Options: DENY
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+# Uncontrolled navigation during a service-worker activation must not use a
+# stale HTTP-cached shell. The versioned offline CacheStorage stays usable.
+/offline/
+  Cache-Control: no-cache
+/offline/index.html
+  Cache-Control: no-cache
+/offline/sw.js
+  Cache-Control: no-cache
+/offline/offline.js
+  Cache-Control: no-cache

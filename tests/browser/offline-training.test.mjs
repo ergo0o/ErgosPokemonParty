@@ -136,6 +136,13 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  assert.match(await page.locator('.miniHeader h1').innerText(),/Historisches TCG/);
  assert.equal(await page.locator('.miniVstarMarker').count(),2);
  assert.equal(await page.locator('.miniLostZonePortal').count(),2);
+ const feedbackToggle=page.locator('[data-feedback-toggle]');
+ assert.equal(await feedbackToggle.getAttribute('aria-pressed'),'true');
+ await feedbackToggle.click();
+ assert.equal(await feedbackToggle.getAttribute('aria-pressed'),'false');
+ assert.equal(await page.evaluate(()=>localStorage.getItem('ergo-historical-feedback')),'off');
+ await feedbackToggle.click();
+ assert.equal(await feedbackToggle.getAttribute('aria-pressed'),'true');
  // The installed shell must actually load and execute its gesture dependency.
  assert.equal(await page.evaluate(()=>typeof window.TCGHandGesture?.begin),'function');
  await page.locator('.miniNotice').filter({hasText:'Wähle dein aktives Basis-Pokémon.'}).waitFor();
@@ -196,7 +203,7 @@ test('installed offline app activates a fresh shell only after old windows close
  const server=createServer((req,res)=>{
   const path=new URL(req.url,'http://localhost').pathname;
   if(path==='/offline/sw.js'){res.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'no-store'});return res.end(worker.replace("const VERSION='ergo-offline-v1';","const VERSION='"+version+"';"));}
-  res.writeHead(200,{'Content-Type':path==='/offline/'?'text/html':'text/plain','Cache-Control':'max-age=3600'});
+  res.writeHead(200,{'Content-Type':path==='/offline/'?'text/html':'text/plain','Cache-Control':path==='/offline/'?'no-cache':'max-age=3600'});
   res.end(path==='/offline/'?'<!doctype html><title>Offline update fixture</title><p>'+version+'</p>':version);
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>{server.closeAllConnections();server.close();});
@@ -220,10 +227,17 @@ test('installed offline app activates a fresh shell only after old windows close
  await page.close();
  // Use an uncontrolled page to check activation without holding an old client open.
  const next=await context.newPage();await next.goto(origin+'/status');
- await next.waitForFunction(async()=>{const keys=await caches.keys();return keys.includes('ergo-offline-v2-core')&&!keys.includes('ergo-offline-v1-core');});
+ await next.waitForFunction(async()=>{
+  const keys=await caches.keys(),registration=await navigator.serviceWorker.getRegistration('/offline/');
+  // Deleting the old cache happens inside the activate event, before the
+  // replacement is necessarily ready to control the next navigation.
+  return registration?.active?.state==='activated'&&!registration.waiting&&keys.includes('ergo-offline-v2-core')&&!keys.includes('ergo-offline-v1-core');
+ });
  await next.goto(origin+'/offline/');
  await next.waitForFunction(()=>!!navigator.serviceWorker.controller);
  assert.match(await next.title(),/Offline update fixture/);
  assert.match(await next.locator('p').innerText(),/ergo-offline-v2/);
  assert.equal(await next.evaluate(async()=>{const c=await caches.open('ergo-offline-media-v3');return (await c.match('/fixture-media')).text();}),'retained');
+ await context.setOffline(true);await next.reload({waitUntil:'domcontentloaded'});
+ assert.match(await next.locator('p').innerText(),/ergo-offline-v2/);
 });
