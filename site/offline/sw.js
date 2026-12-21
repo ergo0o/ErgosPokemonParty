@@ -3,7 +3,7 @@ const VERSION='ergo-offline-v1';
 const CORE=VERSION+'-core', MEDIA='ergo-offline-media-v3';
 const paths=[
  '/offline/','/offline/offline.js','/offline/offline.css','/offline/manifest.webmanifest','/offline/icon-192.png','/offline/icon-512.png',
- '/src/style.css?v=0296','/src/historical-zone.css?v=3','/public/cards/back.webp','/public/heads.webp','/public/tails.webp','/public/energy_symbols.webp',
+ '/src/style.css?v=0296','/src/historical-zone.css?v=4','/public/cards/back.webp','/public/heads.webp','/public/tails.webp','/public/energy_symbols.webp',
  ...['colorless','darkness','dragon','fighting','fire','grass','lightning','metal','psychic','water'].map(x=>'/public/icons/'+x+'.png'),
  ...['hand-gesture.js','offline-image-runtime.js','historical-ui-feedback.js','mes-engine.js','multiplayer-formats.js','tcg-formats.js','mini-tcg-board.js','mini-tcg-match.js','mini-tcg-catalog.js','mini-tcg-match-effects.js','mini-tcg-conditions.js','mini-tcg-turn-effects.js','mini-tcg-opponent.js','mini-tcg-setup.js','mini-tcg-replay-core.js','mini-tcg-play-options.js','standard-tcg-start.js','standard-tcg-decks.js','historical-training.js','offline-card-images.js','historical-opponent.js','bst-par-decks.js','bst-paf-engine-cards.js','mini-tcg-opponent-motion.js?v=historical-training2','mini-tcg-card-areas.js?v=historical-training4','mini-tcg-table-motion.js?v=historical-zone1'].map(x=>'/src/'+x)
 ];

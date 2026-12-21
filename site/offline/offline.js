@@ -1,6 +1,6 @@
 import '/src/hand-gesture.js';
 import {textImageCache,offlineImageScanner} from '/src/offline-image-runtime.js';
-import {feedbackEnabled,setFeedbackEnabled} from '/src/historical-ui-feedback.js';
+import {feedbackEnabled,setFeedbackEnabled,feedbackKey} from '/src/historical-ui-feedback.js';
 import {mountMiniTcgSetup} from '/src/mini-tcg-board.js';
 import {MINI_DECK_CARDS} from '/src/mini-tcg-catalog.js';
 import {HISTORICAL_ENGINE_CARDS} from '/src/bst-paf-engine-cards.js';
@@ -70,6 +70,7 @@ $('close').onclick=()=>$('modal').close();
 const effectToggle=$('historicalFeedback');
 effectToggle.checked=feedbackEnabled();
 effectToggle.onchange=()=>setFeedbackEnabled(effectToggle.checked);
+window.addEventListener('storage',event=>{if(event.key===feedbackKey||event.key===null)effectToggle.checked=feedbackEnabled();});
 let generation=0,preparing=false,installPrompt;
 function current(){return $('offlineFormat').value;}
 const imageURLs=offlineImageURLs;

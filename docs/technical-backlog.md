@@ -71,3 +71,22 @@ die TEF–DLR-Spielmechanik und die Schulversion bleiben unverändert; reine Ani
 - [x] Update-Rennen: HTTP-Shell bei unkontrollierter Navigation revalidieren;
   Browser-Regression wartet auf den vollständig aktivierten Service Worker
   statt nur auf das Löschen des alten Caches und lädt anschliessend offline neu.
+
+## Nächste Ausbaustufe – gemeinsame Darstellung und längere Sitzungen
+
+- [x] Stadionwechsel, Tool-Wechsel, bestätigter Energieverlust, gezogene Karten
+  und aufgehobener Spezialzustand als zusätzliche Präsentationseffekte.
+- [x] Ein Effekt-Batch pro Board: maximal 32 visuelle Knoten und ein
+  Aufräumtimer; bei Neurendern, Verlassen, Deaktivierung und Hintergrundwechsel
+  sofort aufräumen. 5000 schnelle Renderwechsel synthetisch geprüft.
+- [x] Lokale Effektpräferenz auch in anderen Tabs derselben Browser-Installation
+  aktualisieren; bei Speicherkontingentfehlern den gewählten Zustand behalten.
+- [x] Spielarchiv hängt nur neue Einträge an und erhält geöffnete Details.
+  Deduplizierung über eine sitzungslokale Menge. Zwei isolierte Sitzungen mit
+  jeweils 120 Seiten/1200 eindeutigen Einträgen und Kontowechsel geprüft.
+- [x] Übernahmeplan für die Schulversion dokumentiert, siehe
+  [school-animation-rollout.md](school-animation-rollout.md).
+- [ ] Visuelle Abnahme auf echten Geräten, insbesondere viele parallele Effekte,
+  Bewegungsreduktion, Android/iOS, Akku und Speicher über längere Partien.
+- [ ] Mehrgeräte-Dauertest mit echten unabhängigen authentifizierten Clients,
+  ergänzt um störende Verbindungswechsel und Archivzugriffe.

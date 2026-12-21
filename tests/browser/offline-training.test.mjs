@@ -83,7 +83,10 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  catch(err){throw new Error('Offline pack status: '+await page.locator('#packState').innerText()+'; CDN requests: '+cdnRequests.length,{cause:err});}
  await peer.locator('#packState').filter({hasText:'Offline-Paket gespeichert. Du kannst die App jetzt ohne Internet öffnen.'}).waitFor({timeout:45000});
  assert.equal(relayRequests.length,424,'overlapping tabs must share network transfers');
- await peer.close();
+ await peer.locator('#historicalFeedback').uncheck();
+ await page.waitForFunction(()=>!document.querySelector('#historicalFeedback').checked);
+ await peer.locator('#historicalFeedback').check();
+ await page.waitForFunction(()=>document.querySelector('#historicalFeedback').checked);
  const saved=await page.evaluate(async()=>{const media=await caches.open('ergo-offline-media-v3');return (await media.keys()).length;});
  assert.equal(saved,424);
  assert.equal(new Set(relayRequests).size,424);
@@ -138,11 +141,27 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  assert.equal(await page.locator('.miniLostZonePortal').count(),2);
  const feedbackToggle=page.locator('[data-feedback-toggle]');
  assert.equal(await feedbackToggle.getAttribute('aria-pressed'),'true');
- await feedbackToggle.click();
- assert.equal(await feedbackToggle.getAttribute('aria-pressed'),'false');
+ await peer.evaluate(()=>localStorage.setItem('ergo-historical-feedback','off'));
+ await page.waitForFunction(()=>document.querySelector('[data-feedback-toggle]')?.getAttribute('aria-pressed')==='false');
  assert.equal(await page.evaluate(()=>localStorage.getItem('ergo-historical-feedback')),'off');
  await feedbackToggle.click();
  assert.equal(await feedbackToggle.getAttribute('aria-pressed'),'true');
+ await peer.waitForFunction(()=>document.querySelector('#historicalFeedback').checked);
+ await peer.close();
+ // Exercise the actual CSS/DOM feedback on the offline board; temporary
+ // overlays do not intercept pointer input or survive explicit cleanup.
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ const paint=await page.evaluate(async()=>{
+  const {paintFeedback,clearFeedback}=await import('/src/historical-ui-feedback.js');
+  const root=document.querySelector('.miniBoard');
+  paintFeedback(root,[{kind:'stadium',placed:true},{kind:'conditionClear',unit:-999}],true,false);
+  const effect=root.querySelector('.historicalFeedback-stadium');
+  const result={exists:!!effect,events:effect&&getComputedStyle(effect).pointerEvents,hidden:effect?.getAttribute('aria-hidden')};
+  clearFeedback(root);result.remaining=root.querySelectorAll('.historicalFeedback').length;
+  return result;
+ });
+ assert.deepEqual(paint,{exists:true,events:'none',hidden:'true',remaining:0});
+ await page.emulateMedia({reducedMotion:'reduce'});
  // The installed shell must actually load and execute its gesture dependency.
  assert.equal(await page.evaluate(()=>typeof window.TCGHandGesture?.begin),'function');
  await page.locator('.miniNotice').filter({hasText:'Wähle dein aktives Basis-Pokémon.'}).waitFor();

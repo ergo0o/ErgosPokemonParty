@@ -82,3 +82,51 @@ test('offline and online preference retain the old off value and survive inacces
   setFeedbackEnabled(false);assert.equal(feedbackEnabled(),false);
  }finally{delete globalThis.localStorage;setFeedbackEnabled(true);}
 });
+
+test('stadium, tools, energy loss and cleared conditions are presentation-only in both formats',()=>{
+ for(const historical of [false,true]){
+  const unit={id:3,energy:['private0','private1'],tool:'publicTool',poison:true};
+  const state={format:'standard',historical,turn:4,stadium:{id:'stadium1'},players:[{index:0,active:unit,bench:[],hand:[],discard:[]}]};
+  const before=feedbackSnapshot(state);
+  state.stadium={id:'stadium2'};unit.energy.pop();unit.tool=null;unit.poison=false;state.players[0].hand.push('privateDraw');
+  const after=feedbackSnapshot(state),motion=[{kind:'discardAttached',unit:3,player:0,cards:['private1']},{kind:'draw',count:1,player:0}];
+  assert.deepEqual(feedbackChanges(before,after,motion),[
+   {kind:'stadium',placed:true},{kind:'energyLoss',unit:3,amount:1},{kind:'tool',unit:3,placed:false},{kind:'conditionClear',unit:3},{kind:'draw',seat:0,amount:1},{kind:'move',seat:0,zone:'hand'}
+  ]);
+  assert.ok(!JSON.stringify(after).includes('private'));
+  assert.equal(feedbackChanges(before,after,[]).some(e=>e.kind==='energyLoss'||e.kind==='draw'),false);
+  assert.deepEqual(feedbackChanges(after,after,motion),[]);
+ }
+});
+
+test('5000 quick feedback renders use at most one timer and 32 non-interactive nodes per board; cleanup is immediate',async()=>{
+ const {clearFeedback}=await import('../site/src/historical-ui-feedback.js');
+ const timeouts=new Map(),oldSet=globalThis.setTimeout,oldClear=globalThis.clearTimeout;
+ let id=0,peak=0;const elements=new Set();
+ const document={hidden:false,createElement:()=>({setAttribute(k,v){assert.equal(k,'aria-hidden');assert.equal(v,'true');},addEventListener(){},remove(){elements.delete(this);}})};
+ const target={ownerDocument:document,append(node){elements.add(node);}};
+ const root={ownerDocument:document,querySelector:()=>target};
+ try{
+  globalThis.setTimeout=fn=>{timeouts.set(++id,fn);peak=Math.max(peak,timeouts.size);return id;};
+  globalThis.clearTimeout=id=>timeouts.delete(id);
+  for(let i=0;i<5000;i++){
+   paintFeedback(root,Array.from({length:64},()=>({kind:'damage',unit:1,amount:10})),true,false);
+   assert.equal(elements.size,32);assert.equal(timeouts.size,1);
+  }
+  assert.equal(peak,1);
+  paintFeedback(root,[],false,false);assert.equal(elements.size,0);assert.equal(timeouts.size,0);
+  paintFeedback(root,[{kind:'damage',unit:1,amount:10}],true,false);
+  clearFeedback(root);assert.equal(elements.size,0);assert.equal(timeouts.size,0);
+  document.hidden=true;
+  paintFeedback(root,[{kind:'damage',unit:1,amount:10}],true,false);
+  assert.equal(elements.size,0);assert.equal(timeouts.size,0);
+ }finally{clearFeedback(root);globalThis.setTimeout=oldSet;globalThis.clearTimeout=oldClear;}
+});
+
+test('quota errors do not revert an opt-out to a readable but stale storage preference',async()=>{
+ const {feedbackEnabled,setFeedbackEnabled}=await import('../site/src/historical-ui-feedback.js');
+ try{
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>'on',setItem(){throw Error('quota');}}});
+  setFeedbackEnabled(false);assert.equal(feedbackEnabled(),false);
+ }finally{delete globalThis.localStorage;setFeedbackEnabled(true);}
+});

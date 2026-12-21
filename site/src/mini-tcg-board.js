@@ -14,7 +14,7 @@ import { miniSpecialConditions } from './mini-tcg-conditions.js';
 import { miniAttackLocked, miniTurnEffectAmount, miniTurnEffects } from './mini-tcg-turn-effects.js';
 import { animateMiniAction, animateMiniCoin, animateMiniPeek, animateMiniPublicReveal, animateMiniRecon, animateMiniSelection, animateMiniTransfers } from './mini-tcg-table-motion.js?v=historical-zone1';
 
-import {pendingStarter, visibleStarter, feedbackSnapshot, feedbackChanges, paintFeedback, feedbackEnabled, setFeedbackEnabled, onlineFeedbackChanges} from './historical-ui-feedback.js';
+import {pendingStarter, visibleStarter, feedbackSnapshot, feedbackChanges, paintFeedback, clearFeedback, feedbackKey, feedbackEnabled, setFeedbackEnabled, onlineFeedbackChanges} from './historical-ui-feedback.js';
 
 let starterPreview = null;
 const localHistorical = () => !online && Boolean(match?.state.historical);
@@ -187,6 +187,7 @@ function onlineExit() {
 }
 
 function coinTable() {
+  clearFeedback(root);
   const s = online.snapshot;
   if(s.phase==='startChoice'){
     root.innerHTML='<header class="miniHeader"><h1>Grosses TCG · Multiplayer</h1>'+timerMarkup()+'<button data-mini-leave>Verlassen</button></header><section class="miniOnlineCoin panel"><h2>Wer beginnt?</h2><p>'+s.names.map(n=>window.partyAccountBadge?.(n)??h(n)).join(' – ')+'</p><p>'+h((s.coin.result==='heads'?'Kopf':'Zahl')+' · '+s.names[s.turn]+' gewinnt den Münzwurf.')+'</p><p role="status">'+h(s.you===s.turn&&!s.spectator?'Du entscheidest, wer beginnt.':s.names[s.turn]+' entscheidet, wer beginnt.')+'</p><button class="primary" data-mini-first="'+s.you+'">Ich beginne</button> <button class="primary" data-mini-first="'+(1-s.you)+'">Gegner beginnt</button><p class="miniNote"></p></section>';
@@ -216,6 +217,7 @@ export function stopMiniTcgOnline() {
   TCGPauseOverlay.show(false);
   scene?.abort();
   clearDrag();
+  clearFeedback(root);
   root?.remove();
   root = match = null;
   pendingRetreat = pendingTarget = null;
@@ -414,6 +416,7 @@ async function start(decks, { tiebreaker = false, difficulty, practice = false, 
   scene = signalSource;
   busy = false;
   pendingRetreat = pendingTarget = null;
+  clearFeedback(root);
   root?.remove();
   root = document.createElement('main');
   root.className = 'miniBoard';
@@ -451,6 +454,7 @@ function leave(destination) {
   match = null;
   pendingRetreat = pendingTarget = null;
   busy = false;
+  clearFeedback(root);
   root.remove();
   root = null;
   $('home').hidden = false;
@@ -1420,13 +1424,22 @@ function bindCounterTray(d){
   if(undo)tray.insertBefore(undo,confirm);
   root.querySelector('.miniMessage').after(tray);paint();
 }
+function syncFeedbackPreference(){
+  if(!root?.isConnected)return;
+  const enabled=feedbackEnabled(),toggle=root.querySelector('[data-feedback-toggle]');
+  if(!toggle)return;
+  toggle.setAttribute('aria-pressed',String(enabled));toggle.textContent=enabled?'Effekte: An':'Effekte: Aus';
+  root.classList.toggle('miniFeedbackOff',!enabled);
+  if(!enabled)clearFeedback(root);
+}
+globalThis.window?.addEventListener('storage',event=>{
+  if(event.key===feedbackKey||event.key===null)syncFeedbackPreference();
+});
+globalThis.document?.addEventListener('visibilitychange',()=>{if(document.hidden)clearFeedback(root);});
 function bind(decision) {
   const toggle=root.querySelector('[data-feedback-toggle]');
   if(toggle)toggle.onclick=()=>{
-    const enabled=!feedbackEnabled();setFeedbackEnabled(enabled);
-    toggle.setAttribute('aria-pressed',String(enabled));toggle.textContent=enabled?'Effekte: An':'Effekte: Aus';
-    root.classList.toggle('miniFeedbackOff',!enabled);
-    if(!enabled)root.querySelectorAll('.historicalFeedback').forEach(el=>el.remove());
+    setFeedbackEnabled(!feedbackEnabled());syncFeedbackPreference();
   };
   root.querySelector('[data-mini-leave]').onclick = online ? onlineExit : () => leave('back');
   const restart = root.querySelector('[data-mini-restart]');
@@ -1541,6 +1554,7 @@ function practiceHint(decision) {
 }
 
 function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {}) {
+  clearFeedback(root);
   clearDrag();
   stopOpponent?.();
   stopOpponent = null;
