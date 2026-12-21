@@ -3,37 +3,33 @@
 Stand: 21.12.2026. Die geschützten Spielregeln, KI-Strategien, Originaldecklisten,
 TEF–DLR und die Schulversion bleiben unverändert.
 
-## Neu gemeldete UI-Probleme (noch nicht reproduziert)
+## UI-Korrekturen im historischen Offline-Training
 
-- [ ] **Aktives Feld in der Vorbereitung erscheint leer.** Nach der Auswahl
-  des Starter-Pokémon soll das eigene aktive Feld sofort die getroffene
-  Auswahl anzeigen, anstatt erst bei Spielbeginn. Prüfen: Offline-App,
-  erneute Auswahl falls möglich, Seitenwechsel, bestehende Informationsgrenzen
-  für gegnerische verdeckte Informationen. Keine Regeländerung.
-- [ ] **Drag-and-drop in der installierten App funktioniert nicht.** Zunächst
-  auf Android/Chrome-PWA und Desktop reproduzieren. Pointer-/Touch-Ereignisse,
-  Scrollkonflikte, Pointer-Capture, Abbruch und Drop-Ziel prüfen; parallele
-  Bedienmöglichkeiten zur Barrierefreiheit erwägen. Keine Regellogik ändern.
+- [x] Starter-Auswahl: lokale Vorschau auf dem aktiven Feld, solange die
+  unveränderte Spiellogik noch auf die zweite Auswahl wartet. Die gewählte
+  Handkarte wird in dieser Zeit rein visuell ausgeblendet. Gegnerische Karten
+  bleiben verdeckt.
+- [x] Drag-and-drop: fehlendes Handgesten-Modul in Offline-Einstieg und
+  Service-Worker-Cache aufgenommen; Pointer-Abbruch räumt die Vorschau auf.
+- [x] Regressionen für Starter-Zwischenzustand und Feedback-Differenzen;
+  Browser-Test für Touch-Start, Abbruch und Drop im Offline-Modus ergänzt.
+- [ ] Browser-CI und Produktionsrevision prüfen; physisches Android-Gerät
+  separat testen.
 
-## Eigene Effektanimationen (Designideen, noch nicht implementiert)
+## Eigene Effektanimationen
 
-Alle Animationen als eigenständige, abstrahierte UI-Effekte ohne kopierte
-Grafiken, Sounds oder Animationen. Optional reduzierte Bewegungen, keine
-Spielverzögerung, keine verdeckten Karten oder Informationen offenlegen.
-
-- [ ] Status-/Partikeleffekt (z.B. Itchy Pollen): kleine goldgrüne Punkte
-  ziehen kurz um das betroffene Feld; ein dezentes Symbol bleibt sichtbar,
-  solange der Status in der bestehenden Anzeige aktiv ist.
-- [ ] Erzwungener Wechsel (z.B. Boss's Orders): kurzer violetter Zielrahmen,
-  zwei klare Richtungspfeile und ein sichtbarer Übergang der betroffenen
-  Positionen. Keine zusätzliche Aktion oder Bestätigung.
-- [ ] Einmalige Fähigkeit (z.B. VSTAR Ability Used): ein goldener Lichtimpuls
-  am Fähigkeitsmarker, anschliessend dauerhafter verbrauchter Zustand; keine
-  Wiederholung bei Reconnect oder Refresh.
-- [ ] Schaden/Heilung: kurze numerische Änderungsanzeige am tatsächlichen
-  Ziel, mit getrenntem Symbol/Farbton und ohne hektisches Blinken.
-- [ ] Kartenbewegungen: kurze, dezente visuelle Rückmeldung beim Ziehen,
-  Verschieben und Ablegen; private Karten bleiben verdeckt.
+- [x] Optionales Feedback im historischen Offline-Training; die Einstellung
+  ist lokal gespeichert und respektiert reduzierte Bewegung des Systems.
+- [x] Kurze goldgrüne Partikel an der aktiven Effektanzeige bei neuer
+  Item-Sperre (z.B. Itchy Pollen); bestehender Status bleibt sichtbar.
+- [x] Violetter Wechselrahmen mit Richtungspfeil bei Austausch aktiver
+  Positionen (auch erzwungene Wechsel).
+- [x] Goldener Impuls bei Verbrauch des einmaligen Fähigkeitsmarkers.
+- [x] Numerische Schadens- und Heilungsänderung für verbleibende sichtbare
+  Einheiten; dezente Hand-/Ablagestapel-Rückmeldung anhand öffentlicher Zähler.
+- [ ] Visuelle Feinarbeit und Geräteprüfung; keine neuen Bilder/Sounds,
+  keine Änderungen an Regeln, KI oder Decklisten. Zusätzliche Effekte für
+  weitere Zustände und Knockouts nach praktischen Rückmeldungen.
 
 ## Nächste technische Prüfungen
 
