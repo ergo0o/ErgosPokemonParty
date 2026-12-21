@@ -51,34 +51,84 @@ self.addEventListener('fetch',e=>{
   e.respondWith((async()=>{const c=await caches.open(MEDIA);return await c.match(req,{ignoreVary:true})||fetch(req);})());
  }
 });
+// A single worker serves all open tabs. Coalesce same-image requests and
+// limit network transfers globally, not per requesting tab.
+const mediaJobs=new Map();
+let transfers=0;
+const transferQueue=[];
+async function withTransfer(work){
+ if(transfers>=4)await new Promise(resolve=>transferQueue.push(resolve));
+ else transfers++;
+ try{return await work();}
+ finally{const next=transferQueue.shift();if(next)next();else transfers--;}
+}
+function mediaJob(href,type,work){
+ const existing=mediaJobs.get(href);
+ if(existing){
+  // A status request can reuse a completed/pending preparation; a prepare
+  // must still try to repair a missing entry after a status-only check.
+  if((existing.type===type&&type!=='invalidate')||(existing.type==='prepare'&&type==='status'))return existing.promise;
+  return existing.promise.then(()=>mediaJob(href,type,work),()=>mediaJob(href,type,work));
+ }
+ const entry={type};
+ entry.promise=Promise.resolve().then(work).finally(()=>{if(mediaJobs.get(href)===entry)mediaJobs.delete(href);});
+ mediaJobs.set(href,entry);
+ return entry.promise;
+}
+let shellRepair=null;
+async function ensureShell(type){
+ const shell=await caches.open(CORE),absent=[];
+ for(const p of paths)if(!await shell.match(p))absent.push(p);
+ if(!absent.length)return true;
+ if(type!=='prepare')return false;
+ if(!shellRepair){
+  shellRepair=shell.addAll(absent.map(path=>new Request(new URL(path,self.location.origin),{cache:'reload'}))).finally(()=>shellRepair=null);
+ }
+ await shellRepair;
+ for(const p of paths)if(!await shell.match(p))return false;
+ return true;
+}
+async function digest(bytes){
+ return [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(n=>n.toString(16).padStart(2,'0')).join('');
+}
+async function inspectMedia(cache,href,type,hash){
+ try{
+  const cached=await cache.match(href,{ignoreVary:true});
+  if(type==='invalidate'){
+   // The page decoded this exact response unsuccessfully. Never delete an
+   // image repaired by another tab while the older response was decoding.
+   if(cached&&await digest(await cached.arrayBuffer())===hash)await cache.delete(href,{ignoreVary:true});
+   return {ok:true};
+  }
+  if(cached&&await readableWebP(cached))return {ok:true};
+  if(cached)await cache.delete(href,{ignoreVary:true});
+  if(type==='status')return {ok:false};
+  return await withTransfer(async()=>{
+   const source=new URL(href);
+   const path='/offline/card-images'+source.pathname.replace(/\.png$/,'.webp');
+   const response=await fetch(path,{credentials:'omit',signal:AbortSignal.timeout(25000)});
+   const bytes=await readableWebP(response);
+   if(!bytes)throw Error('Ungültiges oder nicht verfügbares Bild');
+   await cache.put(href,new Response(bytes,{headers:{'Content-Type':'image/webp'}}));
+   return {ok:true};
+  });
+ }catch(err){return {ok:false,quota:err?.name==='QuotaExceededError'};}
+}
 self.addEventListener('message',e=>{
  const port=e.ports[0],m=e.data;
- if(!port||!e.source?.url||!new URL(e.source.url).pathname.startsWith('/offline/')||!['prepare','status'].includes(m?.type))return;
+ if(!port||!e.source?.url||!new URL(e.source.url).pathname.startsWith('/offline/')||!['prepare','status','invalidate'].includes(m?.type))return;
  const urls=Array.isArray(m.urls)?[...new Set(m.urls)].filter(x=>{try{return typeof x==='string'&&remoteCard(new URL(x));}catch{return false;}}):[];
- if(!Array.isArray(m.urls)||urls.length>500||urls.length!==new Set(m.urls).size){port.postMessage({type:'error',message:'Ungültiges Kartenpaket.'});return;}
+ if(!Array.isArray(m.urls)||urls.length>500||urls.length!==new Set(m.urls).size||
+    (m.type==='invalidate'&&(urls.length!==1||typeof m.hash!=='string'||! /^[0-9a-f]{64}$/.test(m.hash)))){
+  port.postMessage({type:'error',message:'Ungültiges Kartenpaket.'});return;
+ }
  e.waitUntil((async()=>{
-  const shell=await caches.open(CORE);const absent=[];for(const p of paths)if(!await shell.match(p))absent.push(p);
-  if(absent.length&&m.type==='prepare')await shell.addAll(absent.map(path=>new Request(new URL(path,self.location.origin),{cache:'reload'})));
-  const coreReady=absent.length===0||m.type==='prepare';
+  const coreReady=m.type==='invalidate'?true:await ensureShell(m.type);
   const cache=await caches.open(MEDIA);let complete=0,failed=0,quotaFailures=0;
   for(let i=0;i<urls.length;i+=4){
    await Promise.all(urls.slice(i,i+4).map(async href=>{
-    try{
-     const cached=await cache.match(href,{ignoreVary:true});
-     if(cached&&await readableWebP(cached)){complete++;return;}
-     if(cached)await cache.delete(href,{ignoreVary:true});
-     if(m.type==='status'){failed++;return;}
-     {
-      const source=new URL(href);
-      const path='/offline/card-images'+source.pathname.replace(/\.png$/,'.webp');
-      const response=await fetch(path,{credentials:'omit',signal:AbortSignal.timeout(25000)});
-      // Store only a complete, readable image response independent of the remote origin.
-      // The page additionally decodes the actual cached image after downloading.
-      const bytes=await readableWebP(response);
-      if(!bytes)throw Error('Ungültiges oder nicht verfügbares Bild');
-      await cache.put(href,new Response(bytes,{headers:{'Content-Type':'image/webp'}}));
-     }complete++;
-    }catch(err){failed++;if(err?.name==='QuotaExceededError')quotaFailures++;}
+    const result=await mediaJob(href,m.type,()=>inspectMedia(cache,href,m.type,m.hash));
+    if(result.ok)complete++;else{failed++;if(result.quota)quotaFailures++;}
    }));
    if(m.type==='prepare')port.postMessage({type:'progress',complete,failed,quotaFailures,total:urls.length});
   }

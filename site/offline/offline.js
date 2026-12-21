@@ -85,13 +85,13 @@ function readyWorker(){
  }
  return workerReady;
 }
-function request(type,urls,onprogress=()=>{}){
+function request(type,urls,onprogress=()=>{},hash){
  return readyWorker().then(reg=>new Promise((resolve,reject)=>{
   const channel=new MessageChannel();let timer;
   const finish=(callback,value)=>{clearTimeout(timer);channel.port1.close();callback(value);};
   const deadline=()=>{clearTimeout(timer);timer=setTimeout(()=>finish(reject,Error('Download unterbrochen oder zu langsam. Bitte erneut versuchen.')),90000);};
   deadline();channel.port1.onmessage=e=>{const data=e.data;if(data.type==='progress'){deadline();onprogress(data);}else if(data.type==='done')finish(resolve,data);else finish(reject,Error(data.message));};
-  try{if(!reg.active)throw Error('Offline-Installation noch nicht bereit. Bitte erneut versuchen.');reg.active.postMessage({type,urls},[channel.port2]);}catch(err){workerReady=null;finish(reject,err);}
+  try{if(!reg.active)throw Error('Offline-Installation noch nicht bereit. Bitte erneut versuchen.');reg.active.postMessage({type,urls,...(hash?{hash}:{})},[channel.port2]);}catch(err){workerReady=null;finish(reject,err);}
  }));
 }
 // Decode the exact cached bytes, never a network or memory-cache substitute.
@@ -101,9 +101,17 @@ async function validateMedia(urls,progress){
   await Promise.all(urls.slice(i,i+8).map(async url=>{
    const cached=await cache.match(url,{ignoreVary:true});
    if(!cached){failed++;return;}
-   const image=new Image();let timer,objectURL;
-   try{objectURL=URL.createObjectURL(await cached.blob());image.src=objectURL;await Promise.race([image.decode(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Bildprüfung dauerte zu lange')),15000);})]);if(!image.naturalWidth||!image.naturalHeight)throw Error('Bild leer');}
-   catch{failed++;await cache.delete(url,{ignoreVary:true});}
+   const image=new Image();let timer,objectURL,bytes,timedOut=false;
+   try{bytes=await cached.arrayBuffer();objectURL=URL.createObjectURL(new Blob([bytes],{type:'image/webp'}));image.src=objectURL;await Promise.race([image.decode(),new Promise((_,reject)=>{timer=setTimeout(()=>{timedOut=true;reject(Error('Bildprüfung dauerte zu lange'));},15000);})]);if(!image.naturalWidth||!image.naturalHeight)throw Error('Bild leer');}
+   catch{
+    failed++;
+    // A slow decode is not evidence of corruption. Actual decode failures
+    // invalidate only the same byte revision via the worker's shared lock.
+    if(bytes&&!timedOut&&globalThis.crypto?.subtle)try{
+     const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(n=>n.toString(16).padStart(2,'0')).join('');
+     await request('invalidate',[url],()=>{},hash);
+    }catch{}
+   }
    finally{clearTimeout(timer);if(objectURL)URL.revokeObjectURL(objectURL);}
   }));
   done=Math.min(i+8,urls.length);progress(done,urls.length);
@@ -132,11 +140,17 @@ async function download(format){
   const result=await request('prepare',urls,p=>{progress.value=p.complete+p.failed;setStatus(p.complete+' / '+p.total+' Kartenbilder gespeichert …');});
   if(!navigator.serviceWorker.controller)await new Promise(resolve=>{const timer=setTimeout(resolve,3000);navigator.serviceWorker.addEventListener('controllerchange',()=>{clearTimeout(timer);resolve();},{once:true});});
   const failures=await validateMedia(urls,(done,total)=>setStatus('Kartenbilder prüfen: '+done+' / '+total));
-  const all=await request('status',imageURLs('all'));$('allPackState').textContent=all.complete+' / '+all.total+' Kartenbilder aller Formate gespeichert.';
-  setStatus(failures||!result.coreReady?'Download unvollständig: '+failures+' Kartenbilder fehlen. '+(result.quotaFailures?'Nicht genügend Speicherplatz. Gib Speicher frei und versuche es erneut.':'Erneut versuchen, bevor du offline gehst.'):'Offline-Paket gespeichert. Du kannst die App jetzt ohne Internet öffnen.');
+  const final=await request('status',urls);
+  const all=format==='all'?final:await request('status',imageURLs('all'));$('allPackState').textContent=all.complete+' / '+all.total+' Kartenbilder aller Formate gespeichert.';
+  const missing=Math.max(failures,final.failed);
+  setStatus(missing||!result.coreReady||!final.coreReady?'Download unvollständig: '+missing+' Kartenbilder fehlen. '+(result.quotaFailures?'Nicht genügend Speicherplatz. Gib Speicher frei und versuche es erneut.':'Erneut versuchen, bevor du offline gehst.'):'Offline-Paket gespeichert. Du kannst die App jetzt ohne Internet öffnen.');
  }catch(err){setStatus('Download fehlgeschlagen: '+err.message);}
  finally{preparing=false;$('download').disabled=false;$('downloadAll').disabled=false;$('offlineFormat').disabled=false;}
 }
 $('download').onclick=()=>download(current());
 $('downloadAll').onclick=()=>download('all');
+// A reconnect or returning to an idle tab refreshes readiness after eviction
+// or downloads from another tab, without starting an unsolicited download.
+window.addEventListener('online',()=>{if(!preparing)check();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!preparing)check();});
 check();

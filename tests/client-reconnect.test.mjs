@@ -155,3 +155,19 @@ test('stale offline callbacks and timed-out responses cannot send or retry a pre
  await assert.rejects(x.ctx.TCGTransport.request('lobby/current',{account:'Bob'}),e=>e.status===401);
  assert.equal(calls,1);
 });
+
+test('reconnect while a write is in flight queues exactly one read and never retries the write',async()=>{
+ const status={textContent:''},area={textContent:'',children:[]},host={isConnected:true,innerHTML:'',querySelector(s){return s==='#lobbyBody'?area:status}};
+ let action,finish,calls=[];
+ const x=context({escapeStat:String,TCGAccount:{online:true,testing:false,name:'Alice'},TCGPauseOverlay:{show(){}},TCGOnline:{stop(){},render(a,m,fn){action=fn},status(){}},TCGMESOnline:{stop(){}},TCGTransport:{async request(route,o){
+  calls.push(route);if(route==='lobby/current')return {lobby:{code:'lobby',matchStarted:true},open:[],running:[],requests:[]};
+  if(route==='match/current')return {match:{id:'one',mode:'catch',phase:'active',revision:1}};
+  return new Promise((resolve,reject)=>finish=reject);
+ }}});
+ x.load('lobby.js');x.ctx.TCGLobby.open(host);await tick();await tick();
+ const writing=action('play',{revision:1});await tick();
+ x.listeners.online();x.listeners.online();x.listeners.online();
+ finish(Object.assign(Error('Verbindung unterbrochen'),{status:0}));await writing;await tick();await tick();
+ assert.deepEqual(calls,['lobby/current','match/current','match/play','match/current']);
+ x.ctx.TCGLobby.stop();
+});

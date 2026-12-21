@@ -93,3 +93,37 @@ test('a fresh worker bypasses HTTP cache but waits for open old-version clients 
   assert.ok(removed.includes('ergo-offline-old-core'));assert.ok(!removed.includes('ergo-offline-media-v3'));assert.ok(!removed.includes('unrelated'));assert.equal(claimed,1);
  }
 });
+
+test('parallel overlapping preparations share a single fetch per image and respect a global four-transfer limit',async()=>{
+ const callbacks={},origin='https://offline.test',cdn='https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com';
+ const urls=Array.from({length:12},(_,i)=>cdn+'/tpci/test/'+i+'.png');
+ const bytes=Buffer.alloc(24);bytes.write('RIFF');bytes.writeUInt32LE(16,4);bytes.write('WEBPVP8 ',8);bytes.writeUInt32LE(4,16);
+ const valid=()=>new Response(bytes,{headers:{'Content-Type':'image/webp'}});
+ const entries=new Map(),requested=[];let active=0,peak=0;
+ const media={match:async k=>entries.get(k)?.clone(),delete:async k=>entries.delete(k),put:async(k,r)=>entries.set(k,r)};
+ runInNewContext(read('offline/sw.js'),{URL,Response,AbortSignal,self:{location:{origin},addEventListener:(n,f)=>callbacks[n]=f},caches:{open:async name=>name.endsWith('-core')?{match:async()=>new Response('shell')}:media},
+  fetch:async p=>{requested.push(p);peak=Math.max(peak,++active);await new Promise(r=>setTimeout(r,5));active--;return valid();}});
+ async function send(type,selected){let task;const messages=[];callbacks.message({ports:[{postMessage:m=>messages.push(m)}],data:{type,urls:selected},source:{url:origin+'/offline/'},waitUntil:p=>task=p});await task;return messages.at(-1);}
+ const results=await Promise.all([send('prepare',urls.slice(0,8)),send('prepare',urls.slice(2)),send('prepare',urls)]);
+ assert.deepEqual(results.map(r=>r.failed),[0,0,0]);assert.equal(entries.size,12);
+ assert.equal(requested.length,12,'overlapping tabs must not duplicate downloads');
+ assert.ok(peak<=4,'four network transfers maximum across all tabs');
+ const status=await send('status',urls);assert.equal(status.complete,12);
+ entries.delete(urls[4]);assert.equal((await send('status',urls)).complete,11);
+ assert.equal((await send('prepare',urls)).complete,12);assert.equal(requested.length,13);
+});
+
+test('a delayed decode invalidation cannot delete a newer image repaired by another tab',async()=>{
+ const callbacks={},origin='https://offline.test',href='https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/test/one.png';
+ const old=Buffer.from('bad old response'),fresh=Buffer.alloc(24);fresh.write('RIFF');fresh.writeUInt32LE(16,4);fresh.write('WEBPVP8 ',8);fresh.writeUInt32LE(4,16);
+ const wrap=b=>new Response(b,{headers:{'Content-Type':'image/webp'}});
+ let entry=wrap(old);const media={match:async()=>entry?.clone(),delete:async()=>{entry=null;},put:async(k,r)=>{entry=r;}};
+ runInNewContext(read('offline/sw.js'),{URL,Response,AbortSignal,crypto:globalThis.crypto,self:{location:{origin},addEventListener:(n,f)=>callbacks[n]=f},caches:{open:async name=>name.endsWith('-core')?{match:async()=>new Response('shell')}:media},fetch:async()=>wrap(fresh)});
+ const hash=b=>crypto.subtle.digest('SHA-256',b).then(x=>Buffer.from(x).toString('hex'));
+ async function send(type,hash){let task;const messages=[];callbacks.message({ports:[{postMessage:m=>messages.push(m)}],data:{type,urls:[href],hash},source:{url:origin+'/offline/'},waitUntil:p=>task=p});await task;return messages.at(-1);}
+ assert.equal((await send('prepare')).complete,1);
+ assert.equal((await send('invalidate',await hash(old))).complete,1);
+ assert.ok(entry);assert.deepEqual(Buffer.from(await entry.clone().arrayBuffer()),fresh);
+ assert.equal((await send('invalidate',await hash(fresh))).complete,1);
+ assert.equal(entry,null);
+});

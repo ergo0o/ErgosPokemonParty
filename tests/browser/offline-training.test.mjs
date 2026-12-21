@@ -71,9 +71,19 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
    const ch=new MessageChannel();ch.port1.onmessage=e=>resolve(e.data);
    navigator.serviceWorker.controller.postMessage({type:'prepare',urls:[location.origin+'/api/access']},[ch.port2]);
  }));assert.equal(denied.type,'error');
- await page.locator('#downloadAll').click();
+ // Two actual controlled tabs in the same browser start overlapping full
+ // downloads. Both must complete without duplicating the relay transfers.
+ const peer=await context.newPage();
+ peer.on('pageerror',e=>errors.push(e.message));
+ await peer.goto(origin+'/offline/',{waitUntil:'domcontentloaded'});
+ await peer.waitForFunction(()=>!!navigator.serviceWorker.controller);
+ await peer.locator('#packState').filter({hasText:/Kartenbilder gespeichert/}).waitFor();
+ await Promise.all([page.locator('#downloadAll').click(),peer.locator('#downloadAll').click()]);
  try{await page.locator('#packState').filter({hasText:'Offline-Paket gespeichert. Du kannst die App jetzt ohne Internet öffnen.'}).waitFor({timeout:45000});}
  catch(err){throw new Error('Offline pack status: '+await page.locator('#packState').innerText()+'; CDN requests: '+cdnRequests.length,{cause:err});}
+ await peer.locator('#packState').filter({hasText:'Offline-Paket gespeichert. Du kannst die App jetzt ohne Internet öffnen.'}).waitFor({timeout:45000});
+ assert.equal(relayRequests.length,424,'overlapping tabs must share network transfers');
+ await peer.close();
  const saved=await page.evaluate(async()=>{const media=await caches.open('ergo-offline-media-v3');return (await media.keys()).length;});
  assert.equal(saved,424);
  assert.equal(new Set(relayRequests).size,424);
