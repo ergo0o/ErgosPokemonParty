@@ -62,6 +62,11 @@ const conditionSymbols={poison:'☠',burn:'♨',asleep:'Zz',paralyzed:'ϟ',confu
 // Palette is decorative only: own selected deck or public active cards.
 // Never infer an opponent deck from its hidden hand, deck list or setup.
 const palette=Object.freeze({Grass:'#79cc8c',Fire:'#f5a36b',Water:'#76b9ed',Lightning:'#f0d36f',Psychic:'#c9a2ef',Fighting:'#dfaf8a',Darkness:'#9ba8ce',Metal:'#b8c9d1',Dragon:'#e3c783',Colorless:'#b5c5d0'});
+const deckArenaProfiles=Object.freeze({
+  'charizard':{colour:'#ff9859'},'giratina':{colour:'#d5b46e'},
+  'dragapult':{colour:'#a6b7f5'},'mew':{colour:'#f0a7d7'},
+  'banette':{colour:'#b39bdb'}
+});
 export function arenaTheme(state,decks,cards,{spectator=false}={}){
   const [own,foe]=state.players;
   const cardType=u=>u?.stack?.length?cards[u.stack.at(-1)]?.type:null;
@@ -76,13 +81,14 @@ export function arenaTheme(state,decks,cards,{spectator=false}={}){
   }
   ownType??=state.turn||!spectator?cardType(own.active):null;
   const foeType=state.turn?cardType(foe.active):null;
-  return {own:palette[ownType]??'#91c3b8',foe:palette[foeType]??'#93a7c0'};
+  const profile=deck&&Object.entries(deckArenaProfiles).find(([prefix])=>deck.id===prefix||deck.id.startsWith(prefix+'-'))?.[1];
+  return {own:profile?.colour??palette[ownType]??'#91c3b8',foe:palette[foeType]??'#93a7c0'};
 }
 
 const patternFor=colour=>({
   '#79cc8c':'grass','#f5a36b':'fire','#76b9ed':'water','#f0d36f':'lightning',
   '#c9a2ef':'psychic','#dfaf8a':'fighting','#9ba8ce':'darkness','#b8c9d1':'metal',
-  '#e3c783':'dragon','#b5c5d0':'neutral'
+  '#e3c783':'dragon','#b5c5d0':'neutral', '#ff9859':'fire','#d5b46e':'dragon','#a6b7f5':'dragon','#f0a7d7':'psychic','#b39bdb':'psychic'
 })[colour]??'neutral';
 export function arenaAppearance(state,decks,cards,options={},prefs=arenaPreferences()){
   const theme=arenaTheme(state,decks,cards,options);
