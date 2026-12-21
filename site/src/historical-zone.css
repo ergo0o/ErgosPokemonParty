@@ -197,3 +197,10 @@
  .standardTcgField .miniSlot{gap:1px}
  .standardTcgField .miniEnergyCounts{padding:1px 2px}
 }
+
+/* Keep long labels readable without expanding individual bench columns. */
+.standardTcgField .miniPokemonName{min-width:0;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.2;min-height:2.4em}
+@media(max-width:480px) and (orientation:portrait){
+ .standardTcgField .miniBench .miniPokemonName{font-size:.625rem}
+ .standardTcgField .miniActive .miniPokemonName{font-size:.75rem}
+}
