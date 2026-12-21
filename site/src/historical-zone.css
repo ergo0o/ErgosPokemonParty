@@ -204,3 +204,16 @@
  .standardTcgField .miniBench .miniPokemonName{font-size:.625rem}
  .standardTcgField .miniActive .miniPokemonName{font-size:.75rem}
 }
+
+/* Distinct public action feedback, using only compositor-friendly motion. */
+@keyframes arenaEvolutionRise{0%{opacity:0;transform:scale(.88)}35%{opacity:1;transform:scale(1.04)}100%{opacity:0;transform:scale(1)}}
+@keyframes arenaSwitchSlide{0%{opacity:0;transform:translateX(-12%)}35%{opacity:1;transform:translateX(0)}100%{opacity:0;transform:translateX(8%)}}
+@keyframes arenaKnockoutSink{0%{opacity:0;transform:translateY(-8%)}30%{opacity:1}100%{opacity:0;transform:translateY(12%)}}
+@keyframes arenaCounterPulse{0%{opacity:0;transform:scale(.8)}35%{opacity:1;transform:scale(1.08)}100%{opacity:0;transform:scale(1)}}
+@media(prefers-reduced-motion:no-preference){
+ [data-arena-motion=full] .historicalFeedback-evolution:not(.historicalFeedback-mixed){animation:arenaEvolutionRise .75s ease-out both}
+ [data-arena-motion=full] .historicalFeedback-switch:not(.historicalFeedback-mixed){animation:arenaSwitchSlide .65s ease-out both}
+ [data-arena-motion=full] .historicalFeedback-knockout:not(.historicalFeedback-mixed){animation:arenaKnockoutSink .75s ease-out both}
+ [data-arena-motion=full] .historicalFeedback-damageCounters:not(.historicalFeedback-mixed){animation:arenaCounterPulse .7s ease-out both}
+ [data-arena-motion=full] .historicalFeedback-power:not(.historicalFeedback-mixed){animation:arenaEvolutionRise .85s ease-out both}
+}
