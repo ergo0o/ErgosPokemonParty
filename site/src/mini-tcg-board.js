@@ -973,6 +973,7 @@ function bindEnergyDraft(dialog,d){
   const bax=d.source==='PAL/60',gate=cards[d.source]?.rule==='Mirage Gate';
   if(d.prompt!=='searchEnergyAttach'||(!bax&&!gate))return false;
   const available=d.options.filter(a=>a.kind==='card'),own=match.state.players[0],units=field(own);
+  const eligibleCount=card=>available.filter(a=>a.card===card).length;
   const abilityUnit=bax?d.context?.abilityUnit:null;
   if(bax&&abilityUnit==null)return false;
   const picks=[],limit=bax?available.length:Math.min(2-(d.context?.batchStep??0),available.length);
@@ -987,7 +988,7 @@ function bindEnergyDraft(dialog,d){
         const line=document.createElement('div'),label=document.createElement('span'),minus=document.createElement('button'),plus=document.createElement('button'),value=document.createElement('output');
         label.textContent=cards[card].name;minus.type=plus.type='button';minus.textContent='−';plus.textContent='+';minus.setAttribute('aria-label','Energie entfernen');plus.setAttribute('aria-label','Energie hinzufügen');
         const n=picks.filter(p=>p.card===card&&p.unit===unit.id).length;value.textContent=String(n);
-        minus.disabled=!n;plus.disabled=picks.length>=limit||picks.filter(p=>p.card===card).length>=available.filter(a=>a.card===card).length||gate&&picks.some(p=>cards[p.card].type===cards[card].type);
+        minus.disabled=!n;plus.disabled=picks.length>=limit||picks.filter(p=>p.card===card).length>=eligibleCount(card)||gate&&picks.some(p=>cards[p.card].type===cards[card].type);
         minus.onclick=()=>{const i=picks.findIndex(p=>p.card===card&&p.unit===unit.id);if(i>=0)picks.splice(i,1);paint();};
         plus.onclick=()=>{picks.push({card,unit:unit.id});paint();};line.append(label,minus,value,plus);row.append(line);
       }panel.append(row);
