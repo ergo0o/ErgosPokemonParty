@@ -413,3 +413,33 @@ test('counter allocation decisions expose exact remaining budget for both attack
   assert.notEqual(g.decision?.prompt,'spreadCounter');
  }
 });
+
+test('Irida and Secret Box preserve ordered optional search categories',()=>{
+ const mon=id=>({stack:[id],energy:[]});
+ for(const [id,kind,limit] of [['ASR/147','irida',2],['TWM/163','secretBox',4]]){
+ const g=createMiniTcgMatch(['dragapult-hammers','dragapult-hammers'],{format:'standard',captureMotion:true,random:()=>.1,tutorialScenario:{turn:4,players:[
+ {active:mon('LOR/130'),bench:[],hand:[id,'SVE/5','SVE/5','SVE/5'],discard:[],deck:['PAL/60','TWM/163','ASR/147',...Array(20).fill('SVE/5')],prizes:Array(6).fill('SVE/5'),lostZone:[]},
+ {active:mon('LOR/130'),bench:[],hand:[],discard:[],deck:Array(20).fill('SVE/5'),prizes:Array(6).fill('SVE/5'),lostZone:[]}]}});
+ const play=g.decision.options.findIndex(a=>a.kind==='play'&&a.card===id);assert.ok(play>=0);g.dispatch(play);
+ for(let i=0;i<3&&g.decision.prompt==='discard';i++)g.dispatch(0);
+ for(let i=0;i<limit;i++){
+  assert.equal(g.decision.prompt,'searchHand');assert.equal(g.decision.context.batchKind,kind);assert.equal(g.decision.context.batchStep,i);
+  const pass=g.decision.options.findIndex(a=>a.kind==='pass');assert.ok(pass>=0);g.dispatch(pass);
+ }
+ assert.notEqual(g.decision?.prompt,'searchHand');
+ }
+});
+test('Baxcalibur repeatable ability attaches multiple water energies through legal choices',()=>{
+ const mon=id=>({stack:[id],energy:[]});
+ const g=createMiniTcgMatch(['dragapult-hammers','dragapult-hammers'],{format:'standard',captureMotion:true,random:()=>.1,tutorialScenario:{turn:4,players:[
+ {active:mon('PAL/60'),bench:[mon('PAL/60'),mon('PAL/61')],hand:['SVE/3','SVE/3','SVE/5'],discard:[],deck:Array(20).fill('SVE/5'),prizes:Array(6).fill('SVE/5'),lostZone:[]},
+ {active:mon('LOR/130'),bench:[],hand:[],discard:[],deck:Array(20).fill('SVE/5'),prizes:Array(6).fill('SVE/5'),lostZone:[]}]}});
+ const p=g.state.players[0];
+ for(const target of [p.active,p.bench[1]]){
+ const a=g.decision.options.findIndex(a=>a.kind==='ability'&&a.card==='PAL/60'&&a.target.id===p.active.id);assert.ok(a>=0);g.dispatch(a);
+ if(g.decision.prompt==='searchEnergyAttach'){assert.ok(g.decision.options.every(a=>a.card==='SVE/3'));g.dispatch(0);}
+ const i=g.decision.options.findIndex(a=>a.kind==='target'&&a.target.id===target.id);assert.ok(i>=0);g.dispatch(i);
+ assert.deepEqual(target.energy,['SVE/3']);
+ }
+ assert.ok(p.hand.includes('SVE/5'));
+});
