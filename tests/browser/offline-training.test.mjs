@@ -140,6 +140,35 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  assert.equal(await confirm.isEnabled(),true);
  await confirm.click();
  await allocation.waitFor({state:'detached'});
+ await allocationPage.waitForFunction(()=>Array.from(document.querySelectorAll('[data-seat="1"] .miniDamageMarker')).reduce((n,e)=>n+Number(e.textContent),0)===120);
+ // Start a fresh real board for each energy allocation scenario.
+ for(const mode of ['bax','gate']){
+  await allocationPage.evaluate(async mode=>{
+   const {startStandardTutorial}=await import('/src/mini-tcg-board.js');
+   const mon=id=>({stack:[id],energy:[]});
+   await startStandardTutorial({decks:['dragapult-hammers','dragapult-hammers'],hint:'Energy fixture',scenario:{turn:4,players:[
+    {active:mon('PAL/60'),bench:[mon('PAL/61')],hand:mode==='bax'?['SVE/3','SVE/3']:['LOR/163'],discard:[],deck:['SVE/3',...Array(20).fill('SVE/5')],prizes:Array(6).fill('SVE/5'),lostZone:Array(7).fill('SVE/5')},
+    {active:mon('LOR/130'),bench:[],hand:[],discard:[],deck:Array(20).fill('SVE/5'),prizes:Array(6).fill('SVE/5'),lostZone:[]}
+   ]}},()=>{});
+  },mode);
+  if(mode==='bax'){
+   await allocationPage.locator('.miniBoard [data-seat="0"][data-slot="-1"] .miniCardFace').click();
+   await allocationPage.locator('[data-mini-choice]').filter({hasText:/Super Cold|Superkälte/i}).first().click();
+  }else{
+   await allocationPage.locator('.miniBoard img[alt="Mirage Gate"]').first().click();
+   await allocationPage.locator('#modal [data-mini-choice]').first().click();
+  }
+  const rows=allocationPage.locator('.miniEffectDialog .miniAllocationRows');
+  await rows.waitFor();
+  const add=rows.getByRole('button',{name:'Energie hinzufügen'});
+  await add.first().click();
+  await rows.getByRole('button',{name:'Energie entfernen'}).first().click();
+  assert.equal(await rows.locator('output').first().innerText(),'0');
+  await add.first().click();
+  await add.last().click();
+  await allocationPage.getByRole('button',{name:'Energien anlegen',exact:true}).click();
+  await allocationPage.waitForFunction(()=>[-1,0].every(slot=>document.querySelector('[data-seat="0"][data-slot="'+slot+'"] .miniEnergyCounts')));
+ }
  await allocationPage.close();
  // Disable the connection. Fresh navigation and image rendering must use the SW.
  await context.setOffline(true);const requestsBefore=served.length,cdnBefore=cdnRequests.length;
