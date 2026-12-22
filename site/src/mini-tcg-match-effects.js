@@ -217,7 +217,7 @@ export const trainers = {
     yield* take(r,'hand','discard',any,2,id=>r.p.discard.push(id));
     const found=[];
     for(let i=0;i<4;i++){
-      const pick=yield* r.pickCards(r.p,'recover','discard',(id,index)=>index<prior-found.length&&r.basicEnergy(id),i>0&&!r.p.discard.slice(0,prior-found.length).some(r.basicEnergy));
+      const pick=yield* r.pickCards(r.p,'recover','discard',(id,index)=>index<prior-found.length&&r.basicEnergy(id),i>0&&!r.p.discard.slice(0,prior-found.length).some(r.basicEnergy),{selectionLimit:Math.min(4,r.p.discard.slice(0,prior-found.length).filter(r.basicEnergy).length+found.length),selectionStep:i});
       if(!pick)break;
       found.push(r.remove(r.p.discard,pick.index));
     }
