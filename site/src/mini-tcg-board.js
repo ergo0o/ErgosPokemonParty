@@ -890,7 +890,7 @@ function searchPlan(d) {
   if(rule==='Hilda')return {labels:['Entwicklungs-Pokémon','Energie'],filters:[id=>pokemon(id)&&cards[id].stage>0,energy],separate:true};
   if(rule==="Colress's Tenacity")return {labels:['Stadion','Energie'],filters:[kind('Stadium'),energy],separate:true};
   if(rule==='Irida'&&(c.batchStep??0)===0)return {labels:['Wasser-Pokémon','Item'],filters:[id=>pokemon(id)&&cards[id].type==='Water',kind('Item')],separate:true};
-  if(rule==='Secret Box')return {labels:['Item','Pokémon-Ausrüstung','Unterstützer','Stadion'],filters:['Item','Tool','Supporter','Stadium'].map(kind),separate:true};
+  if(rule==='Secret Box'&&(c.batchStep??0)===0)return {labels:['Item','Pokémon-Ausrüstung','Unterstützer','Stadion'],filters:['Item','Tool','Supporter','Stadium'].map(kind),separate:true};
   if(rule==="Brock's Scouting")return {labels:['Pokémon','Weiteres Basis-Pokémon'],filters:[generic,stage(0)],brock:true};
   if(rule==='Crispin')return {labels:['Basis-Energie 1','Basis-Energie 2'],filters:[kind('Basic Energy'),kind('Basic Energy')],crispin:true};
   if(c.selectionLimit>1&&c.selectionStep===0)return {labels:Array.from({length:c.selectionLimit},(_,i)=>(d.prompt==='searchBench'?'Basis-Pokémon ':'Karte ')+(i+1)),filters:Array(c.selectionLimit).fill(generic)};
@@ -958,6 +958,7 @@ function continueEnergyQueue(d){
   if(!d||d.player!==0||!q.steps.length){energyQueue=null;return false;}
   const step=q.steps[0];
   if(d.prompt!==step.prompt||(step.prompt!=='action'&&d.source!==q.source)){energyQueue=null;return false;}
+  if(online&&!online.requesting&&!onlineAllowed()){energyQueue=null;return false;}
   if(online?.requesting||busy){setTimeout(()=>{if(energyQueue===q&&match?.decision===d)continueEnergyQueue(d);},50);return true;}
   const index=d.options.findIndex(a=>step.prompt==='action'?a.kind==='ability'&&a.card===q.source&&a.target?.id===q.abilityUnit:step.prompt==='accelerate'?a.kind==='target'&&a.target?.id===step.unit:step.card===null?a.kind==='pass':a.kind==='card'&&a.card===step.card);
   if(index<0){energyQueue=null;return false;}
@@ -968,7 +969,7 @@ function bindEnergyDraft(dialog,d){
   const bax=d.source==='PAL/60',gate=cards[d.source]?.rule==='Mirage Gate';
   if(d.prompt!=='searchEnergyAttach'||(!bax&&!gate))return false;
   const available=d.options.filter(a=>a.kind==='card'),own=match.state.players[0],units=field(own);
-  const abilityUnit=bax?units.find(u=>u.stack.at(-1)==='PAL/60')?.id:null;
+  const abilityUnit=bax?d.context?.abilityUnit:null;
   if(bax&&abilityUnit==null)return false;
   const picks=[],limit=bax?available.length:Math.min(2-(d.context?.batchStep??0),available.length);
   const panel=document.createElement('section');panel.className='miniAllocationRows';
