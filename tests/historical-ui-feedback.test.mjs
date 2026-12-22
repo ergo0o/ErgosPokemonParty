@@ -360,3 +360,16 @@ test('every released arena has a non-neutral own accent without exposing opponen
  const expected=planFeedback(events);assert.ok(expected.length>0&&expected.length<=24);
  for(let i=0;i<10000;i++)assert.deepEqual(planFeedback(events),expected);
  });
+
+ test('signature feedback accepts only allowlisted effects on confirmed public units',async()=>{
+ const {planFeedback}=await import('../site/src/historical-ui-feedback.js');
+ const before=[{seat:0,units:[{id:1,conditions:[]}],hand:0,discard:0,prizes:0,lost:0}];
+ const after=structuredClone(before);
+ for(const effect of ['bossOrders','phantomDive','lostMine','starRequiem','itchyPollen']){
+ const event={kind:'specialEffect',effect,player:0,unit:1};
+ assert.deepEqual(feedbackChanges(before,after,[event]),[{kind:effect,unit:1}]);
+ assert.equal(planFeedback(feedbackChanges(before,after,[event]))[0].kind,effect);
+ assert.deepEqual(feedbackChanges(before,after,[{...event,unit:99},{...event,player:1},{...event,effect:'secret'}]),[]);
+ assert.deepEqual(feedbackChanges(before,after,[]),[]);
+ }
+ });
