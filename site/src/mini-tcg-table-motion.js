@@ -329,13 +329,13 @@ export function animateMiniTransfers(root, events, back, signal, played) {
       } else if (event.kind === 'draw') {
         const amount = event.count === 1 ? 'eine Karte' : event.count + ' Karten';
         note.textContent = owner ? 'Der Computer zieht ' + amount + '.' : 'Du ziehst ' + amount + '.';
-        await Promise.all(Array.from({ length: event.count }, (_, i) =>
+        await Promise.all(Array.from({ length: Math.min(event.count, 8) }, (_, i) =>
           fly(deck, hand, back, { width: owner ? 35 : 48, delay: i * 65, duration: 310 }, signal)));
       } else {
         note.textContent = owner ? 'Der Computer mischt seine Hand ins Deck.' : 'Du mischst deine Hand ins Deck.';
         const cardsInHand = owner ? [] : [...root.querySelectorAll('[data-mini-hand]')].filter(btn =>
           played?.player !== 0 || played.kind !== 'play' || Number(btn.dataset.miniHand) !== played.index);
-        await Promise.all(Array.from({ length: event.count }, (_, i) => {
+        await Promise.all(Array.from({ length: Math.min(event.count, 8) }, (_, i) => {
           const card = cardsInHand[i];
           const src = card?.querySelector('img').src ?? back;
           return fly(card ?? hand, deck, src, { width: owner ? 35 : 47, delay: i * 58, duration: 350, flipTo: card ? back : null }, signal);
