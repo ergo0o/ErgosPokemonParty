@@ -167,7 +167,10 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
   await add.first().click();
   await add.last().click();
   await allocationPage.getByRole('button',{name:'Energien anlegen',exact:true}).click();
-  await allocationPage.waitForFunction(()=>[-1,0].every(slot=>document.querySelector('[data-seat="0"][data-slot="'+slot+'"] .miniEnergyCounts')));
+  await allocationPage.waitForFunction(mode=>[-1,0].every((slot,i)=>{
+   const badges=document.querySelectorAll('[data-seat="0"][data-slot="'+slot+'"] .miniEnergyCount');
+   return badges.length===1&&badges[0].querySelector('.orb')?.dataset.type===(mode==='gate'&&i===1?'psychic':'water')&&badges[0].getAttribute('aria-label').startsWith('1 Energie-Einheit ·');
+  }),mode);
  }
  await allocationPage.close();
  // Disable the connection. Fresh navigation and image rendering must use the SW.
