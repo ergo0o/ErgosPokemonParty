@@ -123,7 +123,7 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  await allocationPage.evaluate(async()=>{
   const {startStandardTutorial}=await import('/src/mini-tcg-board.js');
   const mon=(id,energy=[])=>({stack:[id],energy});
-  await startStandardTutorial({decks:['dragapult-hammers','dragapult-hammers'],hint:'Allocation fixture',goal:state=>{window.allocationDamage=[state.players[1].active,...state.players[1].bench].map(u=>u.damage);return true;},onFinish:()=>{},scenario:{turn:4,players:[
+  await startStandardTutorial({decks:['dragapult-hammers','dragapult-hammers'],hint:'Allocation fixture',goal:state=>{window.allocationDamage=[state.players[1].active,...state.players[1].bench].filter(Boolean).map(u=>u.damage);return true;},onFinish:()=>{},scenario:{turn:4,players:[
    {active:mon('LOR/70',['SVE/5']),bench:[],hand:[],discard:[],deck:Array(20).fill('SVE/5'),prizes:Array(6).fill('SVE/5'),lostZone:Array(10).fill('SVE/5')},
    {active:mon('LOR/130'),bench:[mon('LOR/130'),mon('LOR/130')],hand:[],discard:[],deck:Array(20).fill('SVE/5'),prizes:Array(6).fill('SVE/5'),lostZone:[]}
   ]}},()=>{});
