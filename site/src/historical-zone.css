@@ -239,3 +239,5 @@
 [data-arena-motion=full] .historicalFeedback-starRequiem{animation:arenaEvolutionRise 1s ease-out both;color:#ffe099}
 [data-arena-motion=full] .historicalFeedback-itchyPollen{animation:arenaRestrictionPulse .9s ease-out both;color:#d3ed99}
 }
+
+.miniAllocationRows{display:grid;gap:4px;width:100%;max-height:32vh;overflow:auto}.miniAllocationRows>div{display:grid;grid-template-columns:minmax(0,1fr) 36px 28px 36px;align-items:center;gap:6px}.miniAllocationRows span{overflow-wrap:anywhere}.miniAllocationRows output{text-align:center;font-variant-numeric:tabular-nums}.miniAllocationRows button{min-height:36px;touch-action:manipulation}.miniAllocationRows button:disabled{opacity:.4}
