@@ -956,7 +956,9 @@ let energyQueue=null;
 function continueEnergyQueue(d){
   const q=energyQueue;if(!q)return false;
   if(!d||d.player!==0||!q.steps.length){energyQueue=null;return false;}
-  const step=q.steps[0];
+  let step=q.steps[0];
+  // The engine can auto-select the final eligible hand energy.
+  if(step.prompt==='searchEnergyAttach'&&step.card&&d.prompt==='accelerate'&&d.source===q.source&&d.context?.energy===step.card&&q.steps[1]?.prompt==='accelerate'){q.steps.shift();step=q.steps[0];}
   if(d.prompt!==step.prompt||(step.prompt!=='action'&&d.source!==q.source)){energyQueue=null;return false;}
   if(online&&!online.requesting&&!onlineAllowed()){energyQueue=null;return false;}
   if(online?.requesting||busy){setTimeout(()=>{if(energyQueue===q&&match?.decision===d)continueEnergyQueue(d);},50);return true;}
@@ -981,7 +983,7 @@ function bindEnergyDraft(dialog,d){
       const row=document.createElement('section'),name=document.createElement('b');name.textContent=cards[unit.stack.at(-1)].name;row.append(name);
       for(const card of new Set(available.map(a=>a.card))){
         const line=document.createElement('div'),label=document.createElement('span'),minus=document.createElement('button'),plus=document.createElement('button'),value=document.createElement('output');
-        label.textContent=cards[card].name;minus.type=plus.type='button';minus.textContent='−';plus.textContent='+';
+        label.textContent=cards[card].name;minus.type=plus.type='button';minus.textContent='−';plus.textContent='+';minus.setAttribute('aria-label','Energie entfernen');plus.setAttribute('aria-label','Energie hinzufügen');
         const n=picks.filter(p=>p.card===card&&p.unit===unit.id).length;value.textContent=String(n);
         minus.disabled=!n;plus.disabled=picks.length>=limit||picks.filter(p=>p.card===card).length>=available.filter(a=>a.card===card).length||gate&&picks.some(p=>cards[p.card].type===cards[card].type);
         minus.onclick=()=>{const i=picks.findIndex(p=>p.card===card&&p.unit===unit.id);if(i>=0)picks.splice(i,1);paint();};
