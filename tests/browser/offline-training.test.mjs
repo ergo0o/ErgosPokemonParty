@@ -201,6 +201,24 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  await active.locator('[data-inspect]').waitFor({timeout:15000});
  assert.equal(await active.locator('img').first().getAttribute('alt'),selected);
  await cdp.detach();
+ // Exercise transfer motion in the actual mobile browser without mutating the match.
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ const transferMotion=await page.evaluate(async()=>{
+  const {animateMiniTransfers}=await import('/src/mini-tcg-table-motion.js?v=historical-zone2');
+  const root=document.createElement('div');root.dataset.arenaMotion='calm';
+  root.innerHTML='<div data-seat="0" data-slot="-1" data-unit="101"><div class="miniSlotCard"></div></div><div data-seat="0" data-slot="0" data-unit="102"><div class="miniSlotCard"></div></div>';
+  document.body.append(root);
+  try{
+   const events=[{kind:'switch',player:0,active:101,target:102}],signal=new AbortController().signal;
+   const calm=animateMiniTransfers(root,events,'',signal)===null;
+   root.dataset.arenaMotion='full';
+   const full=animateMiniTransfers(root,events,'',signal);
+   const animated=root.querySelectorAll('.miniSlotCard')[0].getAnimations().length>0;
+   await full;
+   return {calm,animated};
+  }finally{root.remove();}
+ });
+ assert.deepEqual(transferMotion,{calm:true,animated:true});
  // Use a real mobile card node for simultaneous feedback. Status, impact and
  // resources must have disjoint vertical ranges even with multiple effects.
  await page.emulateMedia({reducedMotion:'no-preference'});
@@ -298,7 +316,7 @@ test('installed offline app activates a fresh shell only after old windows close
   // replacement is necessarily ready to control the next navigation.
   return registration?.active?.state==='activated'&&!registration.waiting&&keys.includes('ergo-offline-v2-core')&&!keys.includes('ergo-offline-v1-core');
  });
- await next.goto(origin+'/offline/');
+ await next.goto(origin+'/offline/',{waitUntil:'domcontentloaded'});
  await next.waitForFunction(()=>!!navigator.serviceWorker.controller);
  assert.match(await next.title(),/Offline update fixture/);
  await next.waitForFunction(()=>document.querySelector('p')?.textContent==='ergo-offline-v2',null,{timeout:10000});
