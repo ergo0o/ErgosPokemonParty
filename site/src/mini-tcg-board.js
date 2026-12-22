@@ -891,6 +891,7 @@ function searchPlan(d) {
   if(d.prompt==='bugCatchingSet'&&d.view.kind==='peek'&&(c.selectionStep??0)===0)
     return {labels:['Pflanzen-Pokémon / Energie 1','Pflanzen-Pokémon / Energie 2'],filters:[generic,generic]};
   if(d.prompt==='discard'&&d.view.zone==='hand'&&c.selectionLimit>1&&(c.selectionStep??0)===0)return {labels:Array.from({length:c.selectionLimit},(_,i)=>'Abwerfen '+(i+1)),filters:Array(c.selectionLimit).fill(generic),required:true};
+  if(rule==='Superior Energy Retrieval'&&d.prompt==='recover'&&d.view.zone==='discard'&&c.selectionStep===0&&c.selectionLimit>1)return {labels:Array.from({length:c.selectionLimit},(_,i)=>'Basis-Energie '+(i+1)),filters:Array(c.selectionLimit).fill(generic),required:true};
   if(d.view.zone!=='deck'||d.view.kind==='peek')return null;
   if(rule==="Ciphermaniac's Codebreaking")return {labels:['Obere Karte','Untere Karte'].slice(0,d.view.cards.length),filters:[generic,generic],required:true};
   if(rule==='Dawn')return {labels:['Basis-Pokémon','Phase-1-Pokémon','Phase-2-Pokémon'],filters:[stage(0),stage(1),stage(2)],separate:true};
