@@ -337,3 +337,19 @@ test('own archetype accents respect neutral mode and never expose hidden opponen
   state.players[1].deckId='charizard-pidgeot';assert.equal(appearance('matchup').foe,'#93a7c0');
  }
 });
+
+
+test('every released arena has a non-neutral own accent without exposing opponent decks',async()=>{
+ const {arenaAppearance}=await import('../site/src/historical-ui-feedback.js');
+ const {STANDARD_TCG_DECKS}=await import('../site/src/standard-tcg-decks.js');
+ const {HISTORICAL_TRAINING_DECKS}=await import('../site/src/historical-training.js');
+ for(const [historical,decks] of [[true,HISTORICAL_TRAINING_DECKS],[false,STANDARD_TCG_DECKS]])for(const deck of decks){
+  const state={historical,format:'standard',turn:0,players:[{deckId:deck.id},{deckId:decks[0].id}]};
+  const prefs={colour:'matchup',motion:'full'};
+  const first=arenaAppearance(state,decks,{}, {},prefs);
+  assert.notEqual(first.own,'#91c3b8',deck.id);
+  assert.equal(first.foe,'#93a7c0');
+  for(const opponent of decks){state.players[1].deckId=opponent.id;assert.deepEqual(arenaAppearance(state,decks,{}, {},prefs),first);}
+  assert.equal(arenaAppearance(state,decks,{}, {},{...prefs,colour:'neutral'}).own,'#91c3b8');
+ }
+});
