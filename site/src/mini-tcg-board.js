@@ -251,6 +251,8 @@ export function renderMiniTcgOnline(snapshot, send) {
     $('home').hidden = true;
     onlineClock = setInterval(updateOnlineClock, 250);
   }
+  // Never replay a local draft across a changed perspective or skipped server revision.
+  if(previous&&(!sameView||snapshot.revision>previous.revision+1||snapshot.paused)){energyQueue=null;counterQueue=null;queuedSearch=null;}
   online.send = send;
   online.offset = snapshot.serverNow - Date.now();
   online.snapshot = snapshot;
@@ -1002,6 +1004,7 @@ function continueSearch(decision){
   if(!queuedSearch)return false;
   const q=queuedSearch;
   if(!decision||decision.player!==0||decision.source!==q.source||decision.prompt!==q.prompt||!q.steps.length){queuedSearch=null;return false;}
+  if(online&&!online.requesting&&!onlineAllowed()){queuedSearch=null;return false;}
   // A snapshot may arrive before the preceding request's finally handler.
   if(online?.requesting){
     setTimeout(()=>{if(queuedSearch===q&&match?.decision===decision)continueSearch(decision);},50);
@@ -1400,6 +1403,7 @@ let counterQueue=null;
 function continueCounterQueue(d){
  const q=counterQueue;if(!q)return false;
  if(!d||d.prompt!=='spreadCounter'||d.source!==q.source||d.context?.batchKind!==q.kind||(d.context.batchLimit-d.context.batchStep)!==q.steps.length){counterQueue=null;return false;}
+ if(online&&!online.requesting&&!onlineAllowed()){counterQueue=null;return false;}
  if(online?.requesting||busy){setTimeout(()=>{if(counterQueue===q&&match?.decision===d)continueCounterQueue(d);},50);return true;}
  const index=d.options.findIndex(a=>a.kind==='target'&&a.target?.id===q.steps[0]);
  if(index<0){counterQueue=null;return false;}
