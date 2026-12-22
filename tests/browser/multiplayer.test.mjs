@@ -109,6 +109,50 @@ for(const mode of modes)test('real two-player browser lifecycle: '+mode,{timeout
  if(mode!=='catch'&&mode!=='mes'&&!turn.decision?.options?.length){actor=actor===a?b:a;turn=await snapshot(actor);}
  assert.ok(mode==='catch'||mode==='mes'||turn.decision?.options?.length);
  const played=await playAction(actor,turn,lobbyCode,mode);assert.ok(played.revision>turn.revision);
+
+ if(mode==='standard-tcg'){
+  // Construct a reproducible legal replay in the isolated database only.
+  const {newMiniLog}=await import('../../site/src/mini-tcg-replay-core.js');
+  const row=x.sqlite.prepare('SELECT state,revision FROM tcg_matches WHERE code=?').get(lobbyCode);
+  const stored=JSON.parse(row.state);
+  const replay={...stored.replay,first:0,seed:[1,2,3,4],events:[],deckLists:[
+   [...Array(20).fill('PAL/61'),...Array(20).fill('TWM/163'),...Array(20).fill('SVE/5')],
+   [...Array(20).fill('PAL/61'),...Array(40).fill('SVE/5')]
+  ]};
+  const game=newMiniLog(replay);
+  let found=false;
+  for(let i=0;i<200&&game.decision;i++){
+   const d=game.decision;
+   if(d.prompt==='discard'&&d.source==='TWM/163'){found=true;break;}
+   let index=d.options.findIndex(v=>d.prompt==='action'?v.kind==='play'&&v.card==='TWM/163':false);
+   if(index<0)index=d.options.findIndex(v=>v.kind==='end'||v.kind==='pass');
+   if(index<0)index=0;
+   game.dispatch(index);replay.events.push([index,i,false]);
+  }
+  assert.ok(found,'deterministic Secret Box discard fixture');
+  const now=Date.now();
+  Object.assign(stored,{replay,phase:'play',timed:true,turn:game.decision.player,startAt:now-1000,endAt:now+120000,actionAt:now+60000,acknowledged:[],motion:[],last:null,score:[0,0]});
+  x.sqlite.prepare('UPDATE tcg_matches SET state=?,revision=revision+1 WHERE code=?').run(JSON.stringify(stored),lobbyCode);
+  const picker=stored.turn===0?a:b;
+  await refresh(picker);
+  await picker.locator('.miniDraftSlot').first().waitFor();
+  assert.equal(await picker.locator('.miniDraftSlot').count(),3);
+  await picker.locator('.miniPoolEligible:enabled:visible').first().click();
+  const before=await snapshot(picker);
+  await picker.reload({waitUntil:'domcontentloaded'});await picker.locator('.menuTile[data-nav=profile]').waitFor();await multi(picker);
+  await picker.locator('.miniDraftSlot').first().waitFor();
+  const resumed=await snapshot(picker);
+  assert.equal(resumed.sequence,before.sequence);
+  assert.equal(await picker.locator('.miniDraftSlot img').count(),0);
+  // Expire the action server-side without sleeping for the full timer.
+  const pending=x.sqlite.prepare('SELECT state FROM tcg_matches WHERE code=?').get(lobbyCode);
+  const expired=JSON.parse(pending.state);expired.actionAt=Date.now()-1;
+  x.sqlite.prepare('UPDATE tcg_matches SET state=?,revision=revision+1 WHERE code=?').run(JSON.stringify(expired),lobbyCode);
+  const completed=await eventually(()=>snapshot(picker),v=>v.sequence>resumed.sequence);
+  assert.notEqual(completed.decision?.source,'TWM/163');
+  const final=JSON.parse(x.sqlite.prepare('SELECT state FROM tcg_matches WHERE code=?').get(lobbyCode).state);
+  assert.ok(final.replay.events.slice(resumed.sequence).every(e=>e[2]===true));
+ }
  // A new browser page with the same cookie resumes the stored game.
  await a.reload({waitUntil:'domcontentloaded'});await a.locator('.menuTile[data-nav=profile]').waitFor();await multi(a);
  await a.waitForFunction(selector=>document.querySelectorAll(selector).length>=2,badgeSelector,{timeout:35000});
