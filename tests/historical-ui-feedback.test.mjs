@@ -373,3 +373,11 @@ test('every released arena has a non-neutral own accent without exposing opponen
  assert.deepEqual(feedbackChanges(before,after,[]),[]);
  }
  });
+
+ test('signature animation survives ordinary frame and impact feedback',async()=>{
+ const {planFeedback}=await import('../site/src/historical-ui-feedback.js');
+ for(const kind of ['bossOrders','phantomDive','lostMine','starRequiem','itchyPollen']){
+ const plan=planFeedback([{kind:'ability',unit:1},{kind,unit:1},{kind:'damageCounters',unit:1,amount:30}]);
+ assert.ok(plan.some(e=>e.kind===kind));assert.ok(plan.some(e=>e.kind==='damageCounters'));
+ }
+ });
