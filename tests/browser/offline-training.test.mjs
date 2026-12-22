@@ -175,6 +175,46 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
    return badges.length===1&&badges[0].querySelector('.orb')?.dataset.type===(mode==='gate'&&i===1?'psychic':'water')&&badges[0].getAttribute('aria-label').startsWith('1 Energie-Einheit ·');
   }),mode);
  }
+
+ // Exercise ordered multi-category searches using the same mobile board.
+ for(const mode of ['irida','secretBox']){
+  await allocationPage.evaluate(async mode=>{
+   const {startStandardTutorial}=await import('/src/mini-tcg-board.js');
+   const mon=id=>({stack:[id],energy:[]});
+   const trainer=mode==='irida'?'ASR/147':'TWM/163';
+   await startStandardTutorial({decks:['dragapult-hammers','dragapult-hammers'],hint:'Search fixture',goal:state=>{
+    window.searchHand=state.players[0].hand.slice();return true;
+   },onFinish:()=>{},scenario:{turn:4,players:[
+    {active:mon('LOR/130'),bench:[],hand:[trainer,'SVE/5','SVE/5','SVE/5'],discard:[],deck:['SVE/5','PAL/60','LOR/163','ASR/147',...Array(20).fill('SVE/5')],prizes:Array(6).fill('SVE/5'),lostZone:[]},
+    {active:mon('LOR/130'),bench:[],hand:[],discard:[],deck:Array(20).fill('SVE/5'),prizes:Array(6).fill('SVE/5'),lostZone:[]}
+   ]}},()=>{});
+   window.searchHand=null;
+  },mode);
+  await allocationPage.locator('.miniBoard img[alt="'+(mode==='irida'?'Irida':'Secret Box')+'"]').first().click();
+  await allocationPage.locator('#modal [data-mini-choice]').first().click();
+  const dialog=allocationPage.locator('.miniEffectDialog');
+  if(mode==='secretBox'){
+   await dialog.locator('.miniDraftSlot').first().waitFor();
+   for(let i=0;i<3;i++)await dialog.locator('.miniPoolEligible:enabled:visible').first().click();
+   await dialog.locator('[data-draft-confirm]').click();
+  }
+  await dialog.locator('.miniDraftSlot').filter({hasText:'Item'}).waitFor();
+  assert.equal(await dialog.locator('.miniDraftSlot').count(),mode==='irida'?2:4);
+  if(mode==='irida')await dialog.locator('.miniPoolEligible').filter({hasText:'Baxcalibur'}).first().click();
+  await dialog.locator('.miniPoolEligible').filter({hasText:'Mirage Gate'}).first().click();
+  if(mode==='secretBox'){
+   await dialog.locator('.miniDraftSlot').filter({hasText:'Unterstützer'}).click();
+   await dialog.locator('.miniPoolEligible').filter({hasText:'Irida'}).first().click();
+  }
+  await dialog.locator('[data-draft-confirm]').click();
+  // Public reveal is an explicit engine acknowledgement when present.
+  const reveal=allocationPage.locator('.miniEffectDialog [data-mini-choice]').first();
+  if(await reveal.isVisible())await reveal.click();
+  await allocationPage.waitForFunction(()=>Array.isArray(window.searchHand));
+  const hand=await allocationPage.evaluate(()=>window.searchHand);
+  assert.ok(hand.includes('LOR/163'));
+  assert.ok(hand.includes(mode==='irida'?'PAL/60':'ASR/147'));
+ }
  await allocationPage.close();
  // Disable the connection. Fresh navigation and image rendering must use the SW.
  await context.setOffline(true);const requestsBefore=served.length,cdnBefore=cdnRequests.length;
