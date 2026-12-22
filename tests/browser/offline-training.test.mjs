@@ -204,21 +204,28 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  // Exercise transfer motion in the actual mobile browser without mutating the match.
  await page.emulateMedia({reducedMotion:'no-preference'});
  const transferMotion=await page.evaluate(async()=>{
-  const {animateMiniTransfers}=await import('/src/mini-tcg-table-motion.js?v=historical-zone2');
+  const {animateMiniTransfers,animateMiniAction,animateMiniPeek,animateMiniRecon,animateMiniSelection,animateMiniPublicReveal}=await import('/src/mini-tcg-table-motion.js?v=historical-zone2');
   const root=document.createElement('div');root.dataset.arenaMotion='calm';
   root.innerHTML='<div data-seat="0" data-slot="-1" data-unit="101"><div class="miniSlotCard"></div></div><div data-seat="0" data-slot="0" data-unit="102"><div class="miniSlotCard"></div></div>';
   document.body.append(root);
   try{
    const events=[{kind:'switch',player:0,active:101,target:102}],signal=new AbortController().signal;
    const calm=animateMiniTransfers(root,events,'',signal)===null;
+   const calmPaths=[
+    animateMiniAction(root,{}, {prompt:'action',player:0},{kind:'attack'},signal),
+    animateMiniPeek(root,{prompt:'publicReveal'},'',signal),
+    animateMiniRecon(root,{prompt:'recon'}, {},'',signal),
+    animateMiniSelection(root,{view:{kind:'grid'},prompt:'discard'},{kind:'card'},'',signal),
+    animateMiniPublicReveal(root,{prompt:'publicReveal'},{kind:'confirm'},'',signal)
+   ].every(result=>result===null);
    root.dataset.arenaMotion='full';
    const full=animateMiniTransfers(root,events,'',signal);
    const animated=root.querySelectorAll('.miniSlotCard')[0].getAnimations().length>0;
    await full;
-   return {calm,animated};
+   return {calm,animated,calmPaths};
   }finally{root.remove();}
  });
- assert.deepEqual(transferMotion,{calm:true,animated:true});
+ assert.deepEqual(transferMotion,{calm:true,animated:true,calmPaths:true});
  // Use a real mobile card node for simultaneous feedback. Status, impact and
  // resources must have disjoint vertical ranges even with multiple effects.
  await page.emulateMedia({reducedMotion:'no-preference'});
