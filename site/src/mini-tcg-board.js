@@ -133,13 +133,18 @@ function onlineTime(snapshot) {
   return snapshot.paused ? snapshot.serverNow : Date.now() + online.offset;
 }
 
+export function selectionSnapshotAllowed(s,now){
+  if(s.paused||s.spectator)return false;
+  if(s.phase==='coin')return s.you===0&&now<s.coinDeadline;
+  if(s.phase==='startChoice')return s.you===s.turn&&now>=s.choiceAt&&now<s.coinDeadline;
+  return s.phase==='play'&&Boolean(s.decision)&&now>=s.startAt&&(s.timed===false||now<Math.min(s.actionAt,s.endAt));
+}
+export function selectionSnapshotInvalidated(previous,snapshot){
+  return Boolean(previous&&(previous.id!==snapshot.id||previous.you!==snapshot.you||previous.spectator!==snapshot.spectator||snapshot.revision>previous.revision+1||snapshot.paused));
+}
 function onlineAllowed() {
   if (!online || online.replay || online.requesting) return false;
-  const s = online.snapshot, now = onlineTime(s);
-  if (s.paused || s.spectator) return false;
-  if (s.phase === 'coin') return s.you === 0 && now < s.coinDeadline;
-  if (s.phase === 'startChoice') return s.you===s.turn && now>=s.choiceAt && now<s.coinDeadline;
-  return s.phase === 'play' && Boolean(s.decision) && now >= s.startAt && (s.timed===false||now < Math.min(s.actionAt, s.endAt));
+  return selectionSnapshotAllowed(online.snapshot,onlineTime(online.snapshot));
 }
 
 function timerMarkup() {
@@ -252,7 +257,7 @@ export function renderMiniTcgOnline(snapshot, send) {
     onlineClock = setInterval(updateOnlineClock, 250);
   }
   // Never replay a local draft across a changed perspective or skipped server revision.
-  if(previous&&(!sameView||snapshot.revision>previous.revision+1||snapshot.paused)){energyQueue=null;counterQueue=null;queuedSearch=null;}
+  if(selectionSnapshotInvalidated(previous,snapshot)){energyQueue=null;counterQueue=null;queuedSearch=null;}
   online.send = send;
   online.offset = snapshot.serverNow - Date.now();
   online.snapshot = snapshot;
