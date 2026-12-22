@@ -1370,7 +1370,7 @@ function bindCounterTray(d){
   const tray=document.createElement('section');tray.className='miniCounterTray';
   const caption=document.createElement('b');caption.textContent=moving?'Wähle die Anzahl Schadensmarken zum Verschieben':'Verbleibende Schadensmarken';tray.append(caption);
   let amount=0;
-  const tokens=[];
+  const tokens=[],allocationControls=[];
   const valid=()=>match?.decision===d&&!busy&&(!online||onlineAllowed());
   function targetChoice(node){
     const id=Number(node?.closest('[data-unit]')?.dataset.unit);
@@ -1402,6 +1402,7 @@ function bindCounterTray(d){
     if(confirm)confirm.disabled=moving?amount===0:allocations.length!==count;
     caption.textContent=drafting?used+' von '+count+' Schadensmarken ausgewählt':'Verbleibende Schadensmarken';
     if(undo)undo.disabled=!used;
+    for(const {id,minus,plus,value} of allocationControls){const n=allocations.filter(x=>x===id).length;value.textContent=String(n);minus.disabled=!n;plus.disabled=used>=count;}
   }
   const confirm=drafting?document.createElement('button'):null;
   const undo=drafting?document.createElement('button'):null;
@@ -1430,6 +1431,17 @@ function bindCounterTray(d){
     confirm.type='button';confirm.className='primary';confirm.style.touchAction='manipulation';confirm.textContent='Bestätigen';confirm.onclick=()=>{const index=d.options.findIndex(a=>a.number===amount);if(index>=0&&valid())play(index);};confirm.onpointerup=e=>{if(e.pointerType==='touch'){e.preventDefault();confirm.onclick();}};tray.append(confirm);
   }
   if(!moving&&drafting){
+    const rows=document.createElement('div');rows.className='miniAllocationRows';
+    for(const option of d.options.filter(a=>a.kind==='target')){
+      const id=option.target.id,row=document.createElement('div'),name=document.createElement('span'),minus=document.createElement('button'),plus=document.createElement('button'),value=document.createElement('output');
+      name.textContent=cards[option.target.stack.at(-1)].name;
+      minus.type=plus.type='button';minus.textContent='−';plus.textContent='+';
+      minus.setAttribute('aria-label',name.textContent+' Schadensmarke entfernen');plus.setAttribute('aria-label',name.textContent+' Schadensmarke hinzufügen');
+      minus.onclick=()=>{if(!valid())return;const i=allocations.lastIndexOf(id);if(i>=0)allocations.splice(i,1);paint();};
+      plus.onclick=()=>{if(valid()&&allocations.length<count){allocations.push(id);paint();}};
+      row.append(name,minus,value,plus);rows.append(row);allocationControls.push({id,minus,plus,value});
+    }
+    tray.append(rows);
     root.querySelectorAll('[data-unit] .miniCardFace[data-mini-choice]').forEach(target=>{target.onclick=()=>apply(target);});
     confirm.type='button';confirm.className='primary';confirm.textContent='Bestätigen';confirm.onclick=()=>{if(!valid()||allocations.length!==count)return;counterQueue={steps:allocations.slice(),source:d.source,kind:context.batchKind};confirm.disabled=true;continueCounterQueue(d);};tray.append(confirm);
   }
