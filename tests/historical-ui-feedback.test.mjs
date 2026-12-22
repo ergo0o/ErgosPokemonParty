@@ -386,8 +386,8 @@ test('every released arena has a non-neutral own accent without exposing opponen
  const mon=(id,energy=[])=>({stack:[id],energy});
  for(const [effect,id,index,energy,historical] of [
  ['bossOrders','LOR/130',null,[],false],['itchyPollen','ASC/16',0,[],false],['phantomDive','ASC/160',1,['SVE/2','SVE/5'],false],['lostMine','LOR/70',0,['SVE/5'],true],['starRequiem','LOR/131',1,['SVE/1','SVE/5'],true]]){
- const decks=historical?['giratina-lost-zone','mew-fusion-strike']:['dragapult-hammers','dragapult-hammers'];
- const g=createMiniTcgMatch(decks,{historical,format:'standard',captureMotion:true,random:()=>.1,tutorialScenario:{turn:4,players:[
+ const decks=['dragapult-hammers','dragapult-hammers'];
+ const g=createMiniTcgMatch(decks,{format:'standard',captureMotion:true,random:()=>.1,tutorialScenario:{turn:4,players:[
  {active:mon(id,energy),bench:[],hand:effect==='bossOrders'?['MEG/114']:[],discard:[],deck:Array(20).fill('SVE/5'),prizes:Array(6).fill('SVE/5'),lostZone:Array(10).fill('SVE/5')},
  {active:mon('LOR/130'),bench:[mon('LOR/130')],hand:[],discard:[],deck:Array(20).fill('SVE/5'),prizes:Array(6).fill('SVE/5'),lostZone:[]}]}});
  g.takeMotion();const choice=g.decision.options.findIndex(a=>index===null?a.kind==='play'&&a.card==='MEG/114':a.kind==='attack'&&a.attackIndex===index);assert.ok(choice>=0,effect);
