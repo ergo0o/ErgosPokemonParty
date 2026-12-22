@@ -65,7 +65,29 @@ const palette=Object.freeze({Grass:'#79cc8c',Fire:'#f5a36b',Water:'#76b9ed',Ligh
 const deckArenaProfiles=Object.freeze({
   'charizard':{colour:'#ff9859'},'giratina':{colour:'#d5b46e'},
   'dragapult':{colour:'#a6b7f5'},'mew':{colour:'#f0a7d7'},
-  'banette':{colour:'#b39bdb'}
+  'banette':{colour:'#b39bdb'},
+  'chien-pao':{colour:'#82d5ee'},
+  'miraidon':{colour:'#e8d16a'},
+  'roaring-moon':{colour:'#a48bb9'},
+  'gardevoir':{colour:'#e8a9d1'},
+  'lost-box':{colour:'#a3c8e0'},
+  'lugia':{colour:'#c3d8e7'},
+  'arceus':{colour:'#e2c9a3'},
+  'iron-valiant':{colour:'#9ed9cc'},
+  'gholdengo':{colour:'#e5bf59'},
+  'palkia':{colour:'#91a9e9'},
+  'klawf':{colour:'#d9ad81'},
+  'regigigas':{colour:'#c9d5aa'},
+  'rapid-strike':{colour:'#80c6d9'},
+  'zoroark':{colour:'#a99ac5'},
+  'pidgeot':{colour:'#e1c6a4'},
+  'alakazam':{colour:'#e3b6e9'},
+  'basic-box':{colour:'#9bd0bc'},
+  'slowking':{colour:'#c4a5e0'},
+  'mega-excadrill':{colour:'#aebfc8'},
+  'ns-zoroark':{colour:'#8d9ac4'},
+  'hydrapple':{colour:'#a3d18a'},
+  'mega-lucario':{colour:'#d9b18b'}
 });
 export function arenaTheme(state,decks,cards,{spectator=false}={}){
   const [own,foe]=state.players;
@@ -88,7 +110,29 @@ export function arenaTheme(state,decks,cards,{spectator=false}={}){
 const patternFor=colour=>({
   '#79cc8c':'grass','#f5a36b':'fire','#76b9ed':'water','#f0d36f':'lightning',
   '#c9a2ef':'psychic','#dfaf8a':'fighting','#9ba8ce':'darkness','#b8c9d1':'metal',
-  '#e3c783':'dragon','#b5c5d0':'neutral', '#ff9859':'fire','#d5b46e':'dragon','#a6b7f5':'dragon','#f0a7d7':'psychic','#b39bdb':'psychic'
+  '#e3c783':'dragon','#b5c5d0':'neutral', '#ff9859':'fire','#d5b46e':'dragon','#a6b7f5':'dragon','#f0a7d7':'psychic','#b39bdb':'psychic',
+  '#82d5ee':'water',
+  '#e8d16a':'lightning',
+  '#a48bb9':'darkness',
+  '#e8a9d1':'psychic',
+  '#a3c8e0':'water',
+  '#c3d8e7':'neutral',
+  '#e2c9a3':'neutral',
+  '#9ed9cc':'psychic',
+  '#e5bf59':'metal',
+  '#91a9e9':'water',
+  '#d9ad81':'fighting',
+  '#c9d5aa':'neutral',
+  '#80c6d9':'fighting',
+  '#a99ac5':'darkness',
+  '#e1c6a4':'neutral',
+  '#e3b6e9':'psychic',
+  '#9bd0bc':'grass',
+  '#c4a5e0':'psychic',
+  '#aebfc8':'metal',
+  '#8d9ac4':'darkness',
+  '#a3d18a':'grass',
+  '#d9b18b':'fighting'
 })[colour]??'neutral';
 export function arenaAppearance(state,decks,cards,options={},prefs=arenaPreferences()){
   const theme=arenaTheme(state,decks,cards,options);
