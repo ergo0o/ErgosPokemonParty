@@ -120,6 +120,13 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  const allocationErrors=[];allocationPage.on('pageerror',e=>allocationErrors.push(e.message));
  await allocationPage.goto(origin+'/offline/',{waitUntil:'domcontentloaded'});
  await allocationPage.locator('.miniPlaySetup').waitFor();
+ const guardResults=await allocationPage.evaluate(async()=>{
+  const {selectionSnapshotAllowed:allowed,selectionSnapshotInvalidated:invalid}=await import('/src/mini-tcg-board.js');
+  const s={id:'fixture',you:0,spectator:false,revision:10,phase:'play',decision:{},startAt:100,actionAt:200,endAt:300};
+  return [allowed(s,199),allowed(s,200),allowed({...s,endAt:150},150),allowed({...s,timed:false},400),allowed({...s,paused:true},150),invalid(s,{...s,revision:11}),invalid(s,{...s,revision:12}),invalid(s,{...s,you:1}),invalid(s,{...s,paused:true}),invalid(s,{...s,id:'other'}),invalid(s,{...s,spectator:true})];
+ });
+ assert.deepEqual(guardResults,[true,false,false,true,false,false,true,true,true,true,true]);
+
  await allocationPage.evaluate(async()=>{
   const {startStandardTutorial}=await import('/src/mini-tcg-board.js');
   const mon=(id,energy=[])=>({stack:[id],energy});
