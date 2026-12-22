@@ -155,7 +155,7 @@ for(const mode of modes)test('real two-player browser lifecycle: '+mode,{timeout
   // Additional deterministic replay fixtures exercise the other two draft queues.
   for(const kind of ['energy','counter']){
    const deck=kind==='energy'
-    ? [...Array(12).fill('PAL/61'),...Array(12).fill('PAL/60'),...Array(12).fill('PAL/57'),...Array(12).fill('SVI/191'),...Array(12).fill('SVE/3')]
+    ? [...Array(12).fill('PAL/61'),...Array(12).fill('PAL/60'),...Array(12).fill('PAL/58'),...Array(12).fill('PAL/59'),...Array(12).fill('SVE/3')]
     : [...Array(12).fill('ASC/158'),...Array(12).fill('ASC/159'),...Array(12).fill('ASC/160'),...Array(12).fill('SVE/2'),...Array(12).fill('SVE/5')];
    const log={...replay,seed:[1,2,3,4],events:[],deckLists:[deck,[...Array(30).fill('PAL/61'),...Array(30).fill('SVE/5')]]};
    const g=newMiniLog(log);
@@ -163,13 +163,13 @@ for(const mode of modes)test('real two-player browser lifecycle: '+mode,{timeout
    for(let i=0;i<500&&g.decision;i++){
     const d=g.decision;
     if(kind==='energy'?d.prompt==='searchEnergyAttach'&&d.source==='PAL/60':d.prompt==='spreadCounter'&&d.context?.batchKind==='phantomDive'){reached=true;break;}
-    const priorities=d.player===0?['evolve','attach','ability','play','bench','attack','end','pass']:['end','pass'];
+    const priorities=d.player===0?['evolve','ability','bench','attach','play','attack','end','pass']:['end','pass'];
     let index=-1;
     for(const k of priorities){index=d.options.findIndex(v=>v.kind===k&&(k!=='ability'||v.card==='PAL/60'));if(index>=0)break;}
     if(index<0)index=0;
     g.dispatch(index);log.events.push([index,i,false]);
    }
-   assert.ok(reached,'deterministic '+kind+' fixture');
+   assert.ok(reached,'deterministic '+kind+' fixture: '+JSON.stringify({turn:g.state.turn,result:g.state.result,players:g.state.players.map(p=>({active:p.active?.stack,bench:p.bench.filter(Boolean).map(u=>u.stack),hand:p.hand})),prompt:g.decision?.prompt}));
    const at=Date.now();
    Object.assign(stored,{replay:log,phase:'play',timed:true,turn:g.decision.player,startAt:at-1000,endAt:at+120000,actionAt:at+60000,acknowledged:[],motion:[],last:null,score:[0,0]});
    x.sqlite.prepare('UPDATE tcg_matches SET state=?,revision=revision+2 WHERE code=?').run(JSON.stringify(stored),lobbyCode);
