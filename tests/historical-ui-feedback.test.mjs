@@ -443,3 +443,20 @@ test('Baxcalibur repeatable ability attaches multiple water energies through leg
  }
  assert.ok(p.hand.includes('SVE/5'));
 });
+
+test('Mirage Gate attaches different basic energy types to independent targets',()=>{
+ const mon=id=>({stack:[id],energy:[]});
+ const g=createMiniTcgMatch(['dragapult-hammers','dragapult-hammers'],{format:'standard',captureMotion:true,random:()=>.1,tutorialScenario:{turn:4,players:[
+ {active:mon('LOR/130'),bench:[mon('LOR/130')],hand:['LOR/163'],discard:[],deck:['SVE/3','SVE/3',...Array(20).fill('SVE/5')],prizes:Array(6).fill('SVE/5'),lostZone:Array(7).fill('SVE/5')},
+ {active:mon('LOR/130'),bench:[],hand:[],discard:[],deck:Array(20).fill('SVE/5'),prizes:Array(6).fill('SVE/5'),lostZone:[]}]}});
+ const p=g.state.players[0],play=g.decision.options.findIndex(a=>a.kind==='play'&&a.card==='LOR/163');assert.ok(play>=0);g.dispatch(play);
+ for(const [step,card,target] of [[0,'SVE/3',p.active],[1,'SVE/5',p.bench[0]]]){
+ assert.equal(g.decision.prompt,'searchEnergyAttach');assert.equal(g.decision.context.batchStep,step);
+ if(step)assert.ok(!g.decision.options.some(a=>a.card==='SVE/3'));
+ const i=g.decision.options.findIndex(a=>a.card===card);assert.ok(i>=0);g.dispatch(i);
+ assert.equal(g.decision.prompt,'accelerate');assert.equal(g.decision.context.batchStep,step);
+ const j=g.decision.options.findIndex(a=>a.target?.id===target.id);assert.ok(j>=0);g.dispatch(j);
+ assert.deepEqual(target.energy,[card]);
+ }
+ assert.notEqual(g.decision?.prompt,'searchEnergyAttach');
+});
