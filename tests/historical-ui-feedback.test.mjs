@@ -396,3 +396,20 @@ test('every released arena has a non-neutral own accent without exposing opponen
  assert.equal(trace.filter(e=>e.kind==='specialEffect'&&e.effect===effect).length,1,effect);
  }
  });
+
+test('counter allocation decisions expose exact remaining budget for both attacks',()=>{
+ for(const [id,attackIndex,energy,limit,kind] of [['ASC/160',1,['SVE/2','SVE/5'],6,'phantomDive'],['LOR/70',0,['SVE/5'],12,'lostMine']]){
+  const mon=(id,energy=[])=>({stack:[id],energy});
+  const g=createMiniTcgMatch(['dragapult-hammers','dragapult-hammers'],{format:'standard',captureMotion:true,random:()=>.1,tutorialScenario:{turn:4,players:[
+   {active:mon(id,energy),bench:[],hand:[],discard:[],deck:Array(20).fill('SVE/5'),prizes:Array(6).fill('SVE/5'),lostZone:Array(10).fill('SVE/5')},
+   {active:mon('LOR/130'),bench:[mon('LOR/130'),mon('LOR/130')],hand:[],discard:[],deck:Array(20).fill('SVE/5'),prizes:Array(6).fill('SVE/5'),lostZone:[]}]}});
+  const attack=g.decision.options.findIndex(a=>a.kind==='attack'&&a.attackIndex===attackIndex);assert.ok(attack>=0);
+  g.dispatch(attack);
+  for(let i=0;i<limit;i++){
+   assert.equal(g.decision.prompt,'spreadCounter');assert.equal(g.decision.context.batchKind,kind);
+   assert.equal(g.decision.context.batchStep,i);assert.equal(g.decision.context.batchLimit,limit);
+   g.dispatch(i%2);
+  }
+  assert.notEqual(g.decision?.prompt,'spreadCounter');
+ }
+});
