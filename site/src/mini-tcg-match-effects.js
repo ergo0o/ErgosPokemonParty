@@ -204,8 +204,8 @@ export const trainers = {
 
   Irida: effect(deckHasCards,function* (r){
     const found=[];
-    for(const filter of [id=>r.pokemon(id)&&r.cards[id].type==='Water',id=>r.cards[id].kind==='Item'])
-      yield* take(r,'deck','searchHand',filter,1,id=>found.push(id),{optional:true});
+    for(const [step,filter] of [id=>r.pokemon(id)&&r.cards[id].type==='Water',id=>r.cards[id].kind==='Item'].entries())
+      yield* take(r,'deck','searchHand',filter,1,id=>found.push(id),{optional:true,context:{batchKind:'irida',batchStep:step,batchLimit:2}});
     yield* finishSearch(r,found);
   }),
   'Earthen Vessel': effect(r=>r.p.hand.length>=2&&deckHasCards(r),function* (r){
@@ -295,9 +295,9 @@ export const trainers = {
   "Mirage Gate": effect(r=>r.p.lostZone.length>=7&&deckHasCards(r),function* (r){
     const types=new Set();
     for(let i=0;i<2;i++){
-      const pick=yield* r.pickCards(r.p,'searchEnergyAttach','deck',id=>r.basicEnergy(id)&&!types.has(r.cards[id].type),true);
+      const pick=yield* r.pickCards(r.p,'searchEnergyAttach','deck',id=>r.basicEnergy(id)&&!types.has(r.cards[id].type),true,{batchKind:'mirageGate',batchStep:i,batchLimit:2});
       if(!pick)break;
-      const target=yield* r.pickUnits(r.p,'accelerate',r.field(r.p),false,{energy:pick.card});
+      const target=yield* r.pickUnits(r.p,'accelerate',r.field(r.p),false,{energy:pick.card,batchKind:'mirageGate',batchStep:i,batchLimit:2});
       const id=r.takeDeckCard(r.p,pick.index);types.add(r.cards[id].type);r.attach(target.target,id,'deck');
     }
     r.shuffle(r.p.deck);
@@ -333,7 +333,7 @@ export const trainers = {
   "Secret Box": effect(r=>r.p.hand.length>=4&&deckHasCards(r),function* (r){
     yield* take(r,'hand','discard',any,3,id=>r.p.discard.push(id));
     const found=[];
-    for(const kind of ['Item','Tool','Supporter','Stadium'])yield* take(r,'deck','searchHand',id=>r.cards[id].kind===kind,1,id=>found.push(id),{optional:true});
+    for(const [step,kind] of ['Item','Tool','Supporter','Stadium'].entries())yield* take(r,'deck','searchHand',id=>r.cards[id].kind===kind,1,id=>found.push(id),{optional:true,context:{batchKind:'secretBox',batchStep:step,batchLimit:4}});
     yield* finishSearch(r,found);
   }),
   "Glass Trumpet": effect(r=>r.field(r.p).some(u=>r.cardOf(u).tera)&&r.benched(r.p).some(u=>r.cardOf(u).type==='Colorless')&&r.p.discard.some(r.basicEnergy),function* (r){
@@ -1036,7 +1036,7 @@ export const attacks = {
   'LOR/50':[function* (r,a,t,n){r.deal(a,t,n,{ignoreWeakness:true});}],
   'LOR/70':[function* (r){
     if(r.p.lostZone.length<10)return;
-    for(let i=0;i<12;i++){const pick=yield* r.pickUnits(r.p,'spreadCounter',r.field(r.q),false,{counterDamage:10});if(pick)r.placeCounters(pick.target,10);}
+    for(let i=0;i<12;i++){const pick=yield* r.pickUnits(r.p,'spreadCounter',r.field(r.q),false,{counterDamage:10,batchKind:'lostMine',batchStep:i,batchLimit:12});if(pick)r.placeCounters(pick.target,10);}
   }],
   'LOR/131':[function* (r,a,t,n){
     r.deal(a,t,n);
@@ -1232,7 +1232,7 @@ export const attacks = {
   'ASC/160': [null, function* (r, attacker, target, n) {
     r.deal(attacker, target, n);
     for (let i = 0; i < 6 && r.benched(r.q).length; i++) {
-      const { target: selected } = yield* r.pickUnits(r.p, 'spreadCounter', r.benched(r.q),false,{phantomDive:true,remaining:6-i});
+      const { target: selected } = yield* r.pickUnits(r.p, 'spreadCounter', r.benched(r.q),false,{phantomDive:true,remaining:6-i,batchKind:'phantomDive',batchStep:i,batchLimit:6});
       r.placeCounters(selected, 10);
     }
   }],
