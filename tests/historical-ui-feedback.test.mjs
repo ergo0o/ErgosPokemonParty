@@ -353,3 +353,10 @@ test('every released arena has a non-neutral own accent without exposing opponen
   assert.equal(arenaAppearance(state,decks,{}, {},{...prefs,colour:'neutral'}).own,'#91c3b8');
  }
 });
+
+ test('10000 repeated public feedback plans remain bounded and deterministic',async()=>{
+ const {planFeedback}=await import('../site/src/historical-ui-feedback.js');
+ const events=Array.from({length:300},(_,i)=>({kind:i%2?'damageCounters':'energyTransfer',unit:i%18,amount:30}));
+ const expected=planFeedback(events);assert.ok(expected.length>0&&expected.length<=24);
+ for(let i=0;i<10000;i++)assert.deepEqual(planFeedback(events),expected);
+ });
