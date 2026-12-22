@@ -117,6 +117,7 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
 
  // Exercise the actual board's allocation controls in a deterministic tutorial fixture.
  const allocationPage=await context.newPage();
+ const allocationErrors=[];allocationPage.on('pageerror',e=>allocationErrors.push(e.message));
  await allocationPage.goto(origin+'/offline/',{waitUntil:'domcontentloaded'});
  await allocationPage.locator('.miniPlaySetup').waitFor();
  await allocationPage.evaluate(async()=>{
@@ -140,7 +141,7 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  assert.equal(await confirm.isEnabled(),true);
  await confirm.click();
  await allocation.waitFor({state:'detached'});
- await allocationPage.waitForFunction(()=>Array.isArray(window.allocationDamage));
+ await allocationPage.waitForFunction(()=>Array.isArray(window.allocationDamage),null,{timeout:12000}).catch(async e=>{throw new Error('Allocation did not finish: '+JSON.stringify({errors:allocationErrors,board:await allocationPage.locator('.miniBoard').innerText().catch(()=> 'closed')}),{cause:e});});
  assert.deepEqual(await allocationPage.evaluate(()=>window.allocationDamage),[10,110,0]);
  // Start a fresh real board for each energy allocation scenario.
  for(const mode of ['bax','gate']){
