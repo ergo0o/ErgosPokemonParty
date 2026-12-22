@@ -231,3 +231,11 @@
 
 /* Keep compact status and energy lanes legible without horizontal overflow. */
 @media(max-width:480px){.standardTcgField .miniEnergyCounts{min-width:0;flex-wrap:wrap;gap:2px}.standardTcgField .miniPokemonName{overflow-wrap:anywhere}.standardTcgField .historicalFeedback-lane-status{max-width:100%;overflow-wrap:anywhere}}
+
+@media(prefers-reduced-motion:no-preference){
+[data-arena-motion=full] .historicalFeedback-bossOrders{animation:arenaSwitchSlide .8s ease-out both;color:#ffd19a}
+[data-arena-motion=full] .historicalFeedback-phantomDive{animation:arenaCounterPulse .8s ease-out both;color:#d7b3ff}
+[data-arena-motion=full] .historicalFeedback-lostMine{animation:arenaCounterPulse .9s ease-out both;color:#ffb8dc}
+[data-arena-motion=full] .historicalFeedback-starRequiem{animation:arenaEvolutionRise 1s ease-out both;color:#ffe099}
+[data-arena-motion=full] .historicalFeedback-itchyPollen{animation:arenaRestrictionPulse .9s ease-out both;color:#d3ed99}
+}
