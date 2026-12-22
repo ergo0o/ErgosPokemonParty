@@ -190,7 +190,7 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
    ]}},()=>{});
    window.searchHand=null;
   },mode);
-  await allocationPage.locator('.miniBoard img[alt="'+(mode==='irida'?'Irida':'Secret Box')+'"]').first().click();
+  await allocationPage.locator('.miniBoard img[alt="'+(mode==='irida'?'Irida':'Geheime Box')+'"]').first().click();
   await allocationPage.locator('#modal [data-mini-choice]').first().click();
   const dialog=allocationPage.locator('.miniEffectDialog');
   if(mode==='secretBox'){
