@@ -328,6 +328,7 @@ function buildFeedback(events,resolve){
     let item=lanes.get(lane);
     if(!item){item={selector,target,lane,kind:event.kind,labels:[],overflow:0,seen:new Set()};lanes.set(lane,item);}
     if(item.kind==='move'&&event.kind!=='move')item.kind=event.kind;
+    if(['bossOrders','phantomDive','lostMine','starRequiem','itchyPollen'].includes(event.kind))item.kind=event.kind;
     if(event.kind==='lock')item.kind='lock';
     if(label&&!item.seen.has(label)){
       item.seen.add(label);
