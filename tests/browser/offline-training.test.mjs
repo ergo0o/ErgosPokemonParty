@@ -116,7 +116,10 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  assert.match(await page.locator('#allPackState').innerText(),/424 \/ 424/);
 
  // Exercise the actual board's allocation controls in a deterministic tutorial fixture.
- await peer.evaluate(async()=>{
+ const allocationPage=await context.newPage();
+ await allocationPage.goto(origin+'/offline/',{waitUntil:'domcontentloaded'});
+ await allocationPage.locator('.miniPlaySetup').waitFor();
+ await allocationPage.evaluate(async()=>{
   const {startStandardTutorial}=await import('/src/mini-tcg-board.js');
   const mon=(id,energy=[])=>({stack:[id],energy});
   await startStandardTutorial({decks:['dragapult-hammers','dragapult-hammers'],hint:'Allocation fixture',scenario:{turn:4,players:[
@@ -124,12 +127,12 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
    {active:mon('LOR/130'),bench:[mon('LOR/130'),mon('LOR/130')],hand:[],discard:[],deck:Array(20).fill('SVE/5'),prizes:Array(6).fill('SVE/5'),lostZone:[]}
   ]}},()=>{});
  });
- await peer.locator('.miniBoard [data-seat="0"][data-slot="-1"] .miniCardFace').click();
- await peer.locator('[data-mini-choice]').filter({hasText:/Lost Mine|Verlorene Mine/i}).first().click();
- const allocation=peer.locator('.miniAllocationRows');
+ await allocationPage.locator('.miniBoard [data-seat="0"][data-slot="-1"] .miniCardFace').click();
+ await allocationPage.locator('[data-mini-choice]').filter({hasText:/Lost Mine|Verlorene Mine/i}).first().click();
+ const allocation=allocationPage.locator('.miniAllocationRows');
  await allocation.waitFor();
  const plus=allocation.getByRole('button',{name:/Schadensmarke hinzufügen/}),minus=allocation.getByRole('button',{name:/Schadensmarke entfernen/});
- const confirm=peer.locator('.miniCounterTray').getByRole('button',{name:'Bestätigen'});
+ const confirm=allocationPage.locator('.miniCounterTray').getByRole('button',{name:'Bestätigen'});
  assert.equal(await confirm.isDisabled(),true);
  await plus.first().click();await plus.first().click();await minus.first().click();
  assert.equal(await allocation.locator('output').first().innerText(),'1');
@@ -137,7 +140,7 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  assert.equal(await confirm.isEnabled(),true);
  await confirm.click();
  await allocation.waitFor({state:'detached'});
- await peer.close();
+ await allocationPage.close();
  // Disable the connection. Fresh navigation and image rendering must use the SW.
  await context.setOffline(true);const requestsBefore=served.length,cdnBefore=cdnRequests.length;
  await page.reload({waitUntil:'domcontentloaded'});
