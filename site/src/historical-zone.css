@@ -241,3 +241,5 @@
 }
 
 .miniAllocationRows{display:grid;gap:4px;width:100%;max-height:32vh;overflow:auto}.miniAllocationRows>div{display:grid;grid-template-columns:minmax(0,1fr) 36px 28px 36px;align-items:center;gap:6px}.miniAllocationRows span{overflow-wrap:anywhere}.miniAllocationRows output{text-align:center;font-variant-numeric:tabular-nums}.miniAllocationRows button{min-height:36px;touch-action:manipulation}.miniAllocationRows button:disabled{opacity:.4}
+
+.miniAllocationRows>section>div{display:grid;grid-template-columns:minmax(0,1fr) 44px 28px 44px;align-items:center;gap:6px}.miniAllocationRows button{min-height:44px}.miniAllocationRows>section{min-width:0}
