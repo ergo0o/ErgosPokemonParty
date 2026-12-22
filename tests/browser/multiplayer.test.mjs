@@ -152,6 +152,43 @@ for(const mode of modes)test('real two-player browser lifecycle: '+mode,{timeout
   assert.notEqual(completed.decision?.source,'TWM/163');
   const final=JSON.parse(x.sqlite.prepare('SELECT state FROM tcg_matches WHERE code=?').get(lobbyCode).state);
   assert.ok(final.replay.events.slice(resumed.sequence).every(e=>e[2]===true));
+  // Additional deterministic replay fixtures exercise the other two draft queues.
+  for(const kind of ['energy','counter']){
+   const deck=kind==='energy'
+    ? [...Array(12).fill('PAL/61'),...Array(12).fill('PAL/60'),...Array(12).fill('PAL/57'),...Array(12).fill('SVI/191'),...Array(12).fill('SVE/3')]
+    : [...Array(12).fill('ASC/158'),...Array(12).fill('ASC/159'),...Array(12).fill('ASC/160'),...Array(12).fill('SVE/2'),...Array(12).fill('SVE/5')];
+   const log={...replay,seed:[1,2,3,4],events:[],deckLists:[deck,[...Array(30).fill('PAL/61'),...Array(30).fill('SVE/5')]]};
+   const g=newMiniLog(log);
+   let reached=false;
+   for(let i=0;i<500&&g.decision;i++){
+    const d=g.decision;
+    if(kind==='energy'?d.prompt==='searchEnergyAttach'&&d.source==='PAL/60':d.prompt==='spreadCounter'&&d.context?.batchKind==='phantomDive'){reached=true;break;}
+    const priorities=d.player===0?['evolve','attach','ability','play','bench','attack','end','pass']:['end','pass'];
+    let index=-1;
+    for(const k of priorities){index=d.options.findIndex(v=>v.kind===k&&(k!=='ability'||v.card==='PAL/60'));if(index>=0)break;}
+    if(index<0)index=0;
+    g.dispatch(index);log.events.push([index,i,false]);
+   }
+   assert.ok(reached,'deterministic '+kind+' fixture');
+   const at=Date.now();
+   Object.assign(stored,{replay:log,phase:'play',timed:true,turn:g.decision.player,startAt:at-1000,endAt:at+120000,actionAt:at+60000,acknowledged:[],motion:[],last:null,score:[0,0]});
+   x.sqlite.prepare('UPDATE tcg_matches SET state=?,revision=revision+2 WHERE code=?').run(JSON.stringify(stored),lobbyCode);
+   const p=stored.turn===0?a:b;
+   await refresh(p);
+   const rows=p.locator('.miniAllocationRows');
+   await rows.waitFor();
+   await rows.getByRole('button',{name:kind==='energy'?'Energie hinzufügen':'Schadensmarke hinzufügen'}).first().click();
+   const initial=await snapshot(p);
+   await p.reload({waitUntil:'domcontentloaded'});await p.locator('.menuTile[data-nav=profile]').waitFor();await multi(p);
+   await rows.waitFor();
+   assert.equal((await snapshot(p)).sequence,initial.sequence);
+   assert.ok((await rows.locator('output').allTextContents()).every(v=>v==='0'));
+   stored.actionAt=Date.now()-1;
+   x.sqlite.prepare('UPDATE tcg_matches SET state=?,revision=revision+1 WHERE code=?').run(JSON.stringify(stored),lobbyCode);
+   const done=await eventually(()=>snapshot(p),v=>v.sequence>initial.sequence);
+   assert.notEqual(done.decision?.prompt,kind==='energy'?'searchEnergyAttach':'spreadCounter');
+  }
+
  }
  // A new browser page with the same cookie resumes the stored game.
  await a.reload({waitUntil:'domcontentloaded'});await a.locator('.menuTile[data-nav=profile]').waitFor();await multi(a);
