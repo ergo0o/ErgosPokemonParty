@@ -228,3 +228,6 @@
 .standardTcgField .historicalFeedback-lock{background:#344523ed;border-color:#cde58c;color:#f1ffd5}
 .standardTcgField .historicalFeedback-retreatLock{background:#493524ed;border-color:#ffc68e;color:#fff0dc}
 .standardTcgField .historicalFeedback-attackLock{background:#492d3ded;border-color:#ffb4c8;color:#ffe9ef}
+
+/* Keep compact status and energy lanes legible without horizontal overflow. */
+@media(max-width:480px){.standardTcgField .miniEnergyCounts{min-width:0;flex-wrap:wrap;gap:2px}.standardTcgField .miniPokemonName{overflow-wrap:anywhere}.standardTcgField .historicalFeedback-lane-status{max-width:100%;overflow-wrap:anywhere}}
