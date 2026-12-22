@@ -122,7 +122,7 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  await allocationPage.evaluate(async()=>{
   const {startStandardTutorial}=await import('/src/mini-tcg-board.js');
   const mon=(id,energy=[])=>({stack:[id],energy});
-  await startStandardTutorial({decks:['dragapult-hammers','dragapult-hammers'],hint:'Allocation fixture',scenario:{turn:4,players:[
+  await startStandardTutorial({decks:['dragapult-hammers','dragapult-hammers'],hint:'Allocation fixture',goal:state=>{window.allocationDamage=[state.players[1].active,...state.players[1].bench].map(u=>u.damage);return true;},onFinish:()=>{},scenario:{turn:4,players:[
    {active:mon('LOR/70',['SVE/5']),bench:[],hand:[],discard:[],deck:Array(20).fill('SVE/5'),prizes:Array(6).fill('SVE/5'),lostZone:Array(10).fill('SVE/5')},
    {active:mon('LOR/130'),bench:[mon('LOR/130'),mon('LOR/130')],hand:[],discard:[],deck:Array(20).fill('SVE/5'),prizes:Array(6).fill('SVE/5'),lostZone:[]}
   ]}},()=>{});
@@ -140,13 +140,14 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  assert.equal(await confirm.isEnabled(),true);
  await confirm.click();
  await allocation.waitFor({state:'detached'});
- await allocationPage.waitForFunction(()=>Array.from(document.querySelectorAll('[data-seat="1"] .miniDamageMarker')).reduce((n,e)=>n+Number(e.textContent),0)===120);
+ await allocationPage.waitForFunction(()=>Array.isArray(window.allocationDamage));
+ assert.deepEqual(await allocationPage.evaluate(()=>window.allocationDamage),[10,110,0]);
  // Start a fresh real board for each energy allocation scenario.
  for(const mode of ['bax','gate']){
   await allocationPage.evaluate(async mode=>{
    const {startStandardTutorial}=await import('/src/mini-tcg-board.js');
    const mon=id=>({stack:[id],energy:[]});
-   await startStandardTutorial({decks:['dragapult-hammers','dragapult-hammers'],hint:'Energy fixture',scenario:{turn:4,players:[
+   await startStandardTutorial({decks:['dragapult-hammers','dragapult-hammers'],hint:'Energy fixture',goal:()=>false,onFinish:()=>{},scenario:{turn:4,players:[
     {active:mon('PAL/60'),bench:[mon('PAL/61')],hand:mode==='bax'?['SVE/3','SVE/3']:['LOR/163'],discard:[],deck:['SVE/3',...Array(20).fill('SVE/5')],prizes:Array(6).fill('SVE/5'),lostZone:Array(7).fill('SVE/5')},
     {active:mon('LOR/130'),bench:[],hand:[],discard:[],deck:Array(20).fill('SVE/5'),prizes:Array(6).fill('SVE/5'),lostZone:[]}
    ]}},()=>{});
