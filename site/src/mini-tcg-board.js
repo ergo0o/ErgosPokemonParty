@@ -238,6 +238,7 @@ export function renderMiniTcgOnline(snapshot, send) {
   const sameView=previous?.id===snapshot.id&&previous.you===snapshot.you&&previous.spectator===snapshot.spectator;
   if(previous?.id===snapshot.id&&Number.isSafeInteger(snapshot.revision)&&Number.isSafeInteger(previous.revision)&&snapshot.revision<previous.revision)return;
   if (snapshot.id !== previous?.id) {
+    energyQueue=null;
     counterQueue=null;
     queuedSearch=null;
     stopMiniTcgOnline();
@@ -451,6 +452,7 @@ async function start(decks, { tiebreaker = false, difficulty, practice = false, 
 
 function leave(destination) {
   starterPreview = null;
+  energyQueue=null;
   counterQueue=null;
   queuedSearch=null;
   stopStandardClock();
@@ -948,6 +950,50 @@ function bindSelectionDraft(dialog, decision) {
     queuedSearch={source:decision.source,prompt:decision.prompt,steps};
     continueSearch(decision);
   };paint();
+}
+// Queue only explicit legal choices; never mutate the match from the draft.
+let energyQueue=null;
+function continueEnergyQueue(d){
+  const q=energyQueue;if(!q)return false;
+  if(!d||d.player!==0||!q.steps.length){energyQueue=null;return false;}
+  const step=q.steps[0];
+  if(d.prompt!==step.prompt||(step.prompt!=='action'&&d.source!==q.source)){energyQueue=null;return false;}
+  if(online?.requesting||busy){setTimeout(()=>{if(energyQueue===q&&match?.decision===d)continueEnergyQueue(d);},50);return true;}
+  const index=d.options.findIndex(a=>step.prompt==='action'?a.kind==='ability'&&a.card===q.source&&a.target?.id===q.abilityUnit:step.prompt==='accelerate'?a.kind==='target'&&a.target?.id===step.unit:step.card===null?a.kind==='pass':a.kind==='card'&&a.card===step.card);
+  if(index<0){energyQueue=null;return false;}
+  q.steps.shift();if(!q.steps.length)energyQueue=null;
+  queueMicrotask(()=>{if(match?.decision===d&&!busy)play(index);else energyQueue=null;});return true;
+}
+function bindEnergyDraft(dialog,d){
+  const bax=d.source==='PAL/60',gate=cards[d.source]?.rule==='Mirage Gate';
+  if(d.prompt!=='searchEnergyAttach'||(!bax&&!gate))return false;
+  const available=d.options.filter(a=>a.kind==='card'),own=match.state.players[0],units=field(own);
+  const abilityUnit=bax?units.find(u=>u.stack.at(-1)==='PAL/60')?.id:null;
+  if(bax&&abilityUnit==null)return false;
+  const picks=[],limit=bax?available.length:Math.min(2-(d.context?.batchStep??0),available.length);
+  const panel=document.createElement('section');panel.className='miniAllocationRows';
+  const status=document.createElement('b'),confirm=document.createElement('button');confirm.type='button';confirm.className='primary';confirm.textContent='Energien anlegen';
+  dialog.querySelector('.miniCardPool')?.remove();dialog.querySelector('.miniSelectionActions')?.remove();dialog.append(status,panel,confirm);
+  function paint(){
+    panel.replaceChildren();status.textContent=picks.length+' / '+limit+' Energien ausgewählt';
+    for(const unit of units){
+      const row=document.createElement('section'),name=document.createElement('b');name.textContent=cards[unit.stack.at(-1)].name;row.append(name);
+      for(const card of new Set(available.map(a=>a.card))){
+        const line=document.createElement('div'),label=document.createElement('span'),minus=document.createElement('button'),plus=document.createElement('button'),value=document.createElement('output');
+        label.textContent=cards[card].name;minus.type=plus.type='button';minus.textContent='−';plus.textContent='+';
+        const n=picks.filter(p=>p.card===card&&p.unit===unit.id).length;value.textContent=String(n);
+        minus.disabled=!n;plus.disabled=picks.length>=limit||picks.filter(p=>p.card===card).length>=available.filter(a=>a.card===card).length||gate&&picks.some(p=>cards[p.card].type===cards[card].type);
+        minus.onclick=()=>{const i=picks.findIndex(p=>p.card===card&&p.unit===unit.id);if(i>=0)picks.splice(i,1);paint();};
+        plus.onclick=()=>{picks.push({card,unit:unit.id});paint();};line.append(label,minus,value,plus);row.append(line);
+      }panel.append(row);
+    }confirm.disabled=bax&&!picks.length;
+  }
+  confirm.onclick=()=>{
+    if(match?.decision!==d||busy)return;
+    const steps=picks.flatMap((p,i)=>[...(bax&&i?[{prompt:'action'}]:[]),{prompt:'searchEnergyAttach',card:p.card},{prompt:'accelerate',unit:p.unit}]);
+    if(gate&&picks.length<2-(d.context?.batchStep??0))steps.push({prompt:'searchEnergyAttach',card:null});
+    energyQueue={source:d.source,abilityUnit,steps};continueEnergyQueue(d);
+  };paint();return true;
 }
 function continueSearch(decision){
   if(!queuedSearch)return false;
@@ -1531,6 +1577,7 @@ function bind(decision) {
   });
 
   if(!decision||decision.prompt!=='spreadCounter')counterQueue=null;
+  if(continueEnergyQueue(decision))return;
   bindCounterTray(decision);
   const dialog = root.querySelector('.miniEffectDialog');
   if (dialog) {
@@ -1566,7 +1613,7 @@ function bind(decision) {
     });
     if ($('modal').open) $('modal').close();
     if(continueSearch(decision))return;
-    bindSelectionDraft(dialog, decision);
+    if(!bindEnergyDraft(dialog,decision))bindSelectionDraft(dialog, decision);
     const tools=document.createElement('div');tools.className='miniSelectionActions';
     const view=document.createElement('button');view.type='button';view.textContent='Spielfeld ansehen';tools.append(view);dialog.prepend(tools);
     view.onclick=()=>{dialog.close();const back=document.createElement('button');back.type='button';back.className='primary';back.textContent='Zur Auswahl zurück';root.querySelector('.miniMessageActions').append(back);back.onclick=()=>{if(match?.decision!==decision)return; if($('modal').open)$('modal').close();back.remove();dialog.showModal();};};
