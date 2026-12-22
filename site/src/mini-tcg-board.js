@@ -887,6 +887,7 @@ function searchPlan(d) {
   if(rule==='Dawn')return {labels:['Basis-Pokémon','Phase-1-Pokémon','Phase-2-Pokémon'],filters:[stage(0),stage(1),stage(2)],separate:true};
   if(rule==='Hilda')return {labels:['Entwicklungs-Pokémon','Energie'],filters:[id=>pokemon(id)&&cards[id].stage>0,energy],separate:true};
   if(rule==="Colress's Tenacity")return {labels:['Stadion','Energie'],filters:[kind('Stadium'),energy],separate:true};
+  if(rule==='Irida'&&(c.batchStep??0)===0)return {labels:['Wasser-Pokémon','Item'],filters:[id=>pokemon(id)&&cards[id].type==='Water',kind('Item')],separate:true};
   if(rule==='Secret Box')return {labels:['Item','Pokémon-Ausrüstung','Unterstützer','Stadion'],filters:['Item','Tool','Supporter','Stadium'].map(kind),separate:true};
   if(rule==="Brock's Scouting")return {labels:['Pokémon','Weiteres Basis-Pokémon'],filters:[generic,stage(0)],brock:true};
   if(rule==='Crispin')return {labels:['Basis-Energie 1','Basis-Energie 2'],filters:[kind('Basic Energy'),kind('Basic Energy')],crispin:true};
@@ -1349,7 +1350,7 @@ function hand(player, decision) {
 let counterQueue=null;
 function continueCounterQueue(d){
  const q=counterQueue;if(!q)return false;
- if(!d||d.prompt!=='spreadCounter'||!d.context?.phantomDive||d.context.remaining!==q.steps.length){counterQueue=null;return false;}
+ if(!d||d.prompt!=='spreadCounter'||d.source!==q.source||d.context?.batchKind!==q.kind||(d.context.batchLimit-d.context.batchStep)!==q.steps.length){counterQueue=null;return false;}
  if(online?.requesting||busy){setTimeout(()=>{if(counterQueue===q&&match?.decision===d)continueCounterQueue(d);},50);return true;}
  const index=d.options.findIndex(a=>a.kind==='target'&&a.target?.id===q.steps[0]);
  if(index<0){counterQueue=null;return false;}
@@ -1362,10 +1363,10 @@ function bindCounterTray(d){
   const context=d.context??{};
   // Munkidori first selects a recipient, then the number of counters.
   if(d.prompt==='moveCountersTo')return;
-  const moving=d.prompt==='moveCounterCount',drafting=moving||Boolean(context.phantomDive);
+  const moving=d.prompt==='moveCounterCount',drafting=moving||['phantomDive','lostMine'].includes(context.batchKind);
   const allocations=[];
   const count=moving?Math.max(0,...d.options.map(a=>a.number??0)):
-    context.phantomDive?(context.remaining??6):Math.max(1,(context.counterDamage??10)/10);
+    drafting?(context.batchLimit-context.batchStep):Math.max(1,(context.counterDamage??10)/10);
   const tray=document.createElement('section');tray.className='miniCounterTray';
   const caption=document.createElement('b');caption.textContent=moving?'Wähle die Anzahl Schadensmarken zum Verschieben':'Verbleibende Schadensmarken';tray.append(caption);
   let amount=0;
@@ -1430,7 +1431,7 @@ function bindCounterTray(d){
   }
   if(!moving&&drafting){
     root.querySelectorAll('[data-unit] .miniCardFace[data-mini-choice]').forEach(target=>{target.onclick=()=>apply(target);});
-    confirm.type='button';confirm.className='primary';confirm.textContent='Bestätigen';confirm.onclick=()=>{if(!valid()||allocations.length!==count)return;counterQueue={steps:allocations.slice()};confirm.disabled=true;continueCounterQueue(d);};tray.append(confirm);
+    confirm.type='button';confirm.className='primary';confirm.textContent='Bestätigen';confirm.onclick=()=>{if(!valid()||allocations.length!==count)return;counterQueue={steps:allocations.slice(),source:d.source,kind:context.batchKind};confirm.disabled=true;continueCounterQueue(d);};tray.append(confirm);
   }
   if(undo)tray.insertBefore(undo,confirm);
   root.querySelector('.miniMessage').after(tray);paint();
