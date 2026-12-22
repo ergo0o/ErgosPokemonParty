@@ -114,6 +114,30 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  await page.locator('#packState').filter({hasText:'Offline-Paket gespeichert. Du kannst die App jetzt ohne Internet öffnen.'}).waitFor({timeout:45000});
  assert.equal(relayRequests.length,426);
  assert.match(await page.locator('#allPackState').innerText(),/424 \/ 424/);
+
+ // Exercise the actual board's allocation controls in a deterministic tutorial fixture.
+ await peer.evaluate(async()=>{
+  const {startStandardTutorial}=await import('/src/mini-tcg-board.js');
+  const mon=(id,energy=[])=>({stack:[id],energy});
+  await startStandardTutorial({decks:['dragapult-hammers','dragapult-hammers'],hint:'Allocation fixture',scenario:{turn:4,players:[
+   {active:mon('LOR/70',['SVE/5']),bench:[],hand:[],discard:[],deck:Array(20).fill('SVE/5'),prizes:Array(6).fill('SVE/5'),lostZone:Array(10).fill('SVE/5')},
+   {active:mon('LOR/130'),bench:[mon('LOR/130'),mon('LOR/130')],hand:[],discard:[],deck:Array(20).fill('SVE/5'),prizes:Array(6).fill('SVE/5'),lostZone:[]}
+  ]}},()=>{});
+ });
+ await peer.locator('.miniBoard [data-seat="0"][data-slot="-1"] .miniCardFace').click();
+ await peer.locator('[data-mini-choice]').filter({hasText:/Lost Mine|Verlorene Mine/i}).first().click();
+ const allocation=peer.locator('.miniAllocationRows');
+ await allocation.waitFor();
+ const plus=allocation.getByRole('button',{name:/Schadensmarke hinzufügen/}),minus=allocation.getByRole('button',{name:/Schadensmarke entfernen/});
+ const confirm=peer.locator('.miniCounterTray').getByRole('button',{name:'Bestätigen'});
+ assert.equal(await confirm.isDisabled(),true);
+ await plus.first().click();await plus.first().click();await minus.first().click();
+ assert.equal(await allocation.locator('output').first().innerText(),'1');
+ for(let i=0;i<11;i++)await plus.nth(1).click();
+ assert.equal(await confirm.isEnabled(),true);
+ await confirm.click();
+ await allocation.waitFor({state:'detached'});
+ await peer.close();
  // Disable the connection. Fresh navigation and image rendering must use the SW.
  await context.setOffline(true);const requestsBefore=served.length,cdnBefore=cdnRequests.length;
  await page.reload({waitUntil:'domcontentloaded'});
