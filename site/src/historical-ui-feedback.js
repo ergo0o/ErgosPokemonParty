@@ -162,6 +162,7 @@ export function feedbackSnapshot(state) {
 export function feedbackChanges(before, after, motion=[]) {
   if (!before || !after || before===after) return [];
   const changes=[],byUnit=new Map(),fromUnit=new Map();
+  for(const e of motion)if(e.kind==='specialEffect'&&["bossOrders","phantomDive","lostMine","starRequiem","itchyPollen"].includes(e.effect)&&after.some(p=>p.seat===e.player&&p.units.some(u=>u.id===e.unit)))changes.push({kind:e.effect,unit:e.unit});
   // Index the public event batch once; no repeated scans for every card.
   for(const event of motion){
     if(Number.isSafeInteger(event.unit)){
@@ -264,7 +265,7 @@ export function clearFeedback(root){
 const laneFor=kind=>['damage','heal','knockout','conditionDamage','damageCounters'].includes(kind)?'impact':
   ['condition','conditionClear','lock','attackLock','retreatLock','evolutionLock'].includes(kind)?'status':
   ['energy','energyLoss','energyDeck','energyRecover','energyTransfer','energyTransferOut','tool','prize','lost','draw','returnUnit','benchDiscard'].includes(kind)?'resource':'frame';
-const knownKinds=new Set(['energyDeck','energyRecover','energyTransfer','energyTransferOut','damageCounters','ability','conditionDamage','damage','heal','knockout','condition','conditionClear','lock','attackLock','retreatLock','evolutionLock','energy','energyLoss','tool','prize','lost','draw','returnUnit','benchDiscard','power','switch','evolution','stadium','move']);
+const knownKinds=new Set(['bossOrders','phantomDive','lostMine','starRequiem','itchyPollen','energyDeck','energyRecover','energyTransfer','energyTransferOut','damageCounters','ability','conditionDamage','damage','heal','knockout','condition','conditionClear','lock','attackLock','retreatLock','evolutionLock','energy','energyLoss','tool','prize','lost','draw','returnUnit','benchDiscard','power','switch','evolution','stadium','move']);
 function targetFor(event){
   const side=event.seat===0?'Your':'Opponent',hand=event.seat===0?'.miniOwnHandCards':'.miniFoeHandCards';
   if(event.kind==='stadium')return '.miniStadiumSpot';
@@ -282,6 +283,8 @@ function targetFor(event){
   return '[data-unit="'+event.unit+'"] .miniSlotCard';
 }
 function labelFor(event){
+  const signature={bossOrders:'↕ Boss',phantomDive:'✦ Phantom Dive',lostMine:'◉ Lost Mine',starRequiem:'✧ Star Requiem',itchyPollen:'✿ Itchy Pollen'};
+  if(Object.hasOwn(signature,event.kind))return signature[event.kind];
   const amount=Number.isSafeInteger(event.amount)&&event.amount>0?event.amount:null;
   if(event.kind==='conditionDamage')return amount?(event.condition==='stadium'?'Stadion':conditionSymbols[event.condition]??'')+' −'+amount:'';
   if(event.kind==='damageCounters')return amount?'◉ −'+amount:'';
