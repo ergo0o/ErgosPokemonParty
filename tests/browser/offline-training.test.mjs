@@ -149,7 +149,7 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
    const {startStandardTutorial}=await import('/src/mini-tcg-board.js');
    const mon=id=>({stack:[id],energy:[]});
    await startStandardTutorial({decks:['dragapult-hammers','dragapult-hammers'],hint:'Energy fixture',goal:()=>false,onFinish:()=>{},scenario:{turn:4,players:[
-    {active:mon('PAL/60'),bench:[mon('PAL/61')],hand:mode==='bax'?['SVE/3','SVE/3']:['LOR/163'],discard:[],deck:['SVE/3',...Array(20).fill('SVE/5')],prizes:Array(6).fill('SVE/5'),lostZone:Array(7).fill('SVE/5')},
+    {active:mon('PAL/60'),bench:[mon('PAL/61')],hand:mode==='bax'?['SVE/3','SVE/3']:['LOR/163'],discard:[],deck:['SVE/5','SVE/3',...Array(20).fill('SVE/5')],prizes:Array(6).fill('SVE/5'),lostZone:Array(7).fill('SVE/5')},
     {active:mon('LOR/130'),bench:[],hand:[],discard:[],deck:Array(20).fill('SVE/5'),prizes:Array(6).fill('SVE/5'),lostZone:[]}
    ]}},()=>{});
   },mode);
@@ -167,6 +167,7 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
   await rows.getByRole('button',{name:'Energie entfernen'}).first().click();
   assert.equal(await rows.locator('output').first().innerText(),'0');
   await add.first().click();
+  assert.equal(await add.last().isEnabled(),true,mode+' second recipient must be eligible: '+await rows.innerText());
   await add.last().click();
   await allocationPage.getByRole('button',{name:'Energien anlegen',exact:true}).click();
   await allocationPage.waitForFunction(mode=>[-1,0].every((slot,i)=>{
