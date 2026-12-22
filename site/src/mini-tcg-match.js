@@ -664,7 +664,7 @@ function* apply(r, action) {
       if (p.active.confused && !r.coin('confusion', p.active)) r.placeCounters(p.active, 30);
       else {
         const run = attacks[action.copyCard ?? card]?.[action.attackIndex];
-        const visualEffect=({'ASC/160:1':'phantomDive','LOR/70:0':'lostMine','LOR/131:1':'starRequiem','BRS/3:0':'itchyPollen'})[(action.copyCard ?? card)+':'+action.attackIndex];
+        const visualEffect=({'ASC/160:1':'phantomDive','LOR/70:0':'lostMine','LOR/131:1':'starRequiem','ASC/16:0':'itchyPollen'})[(action.copyCard ?? card)+':'+action.attackIndex];
         if(visualEffect) state.motion?.push({kind:'specialEffect',effect:visualEffect,player:p.index,unit:p.active.id});
         state.resolvingAttack = true;
         state.attackUser = p.active;
