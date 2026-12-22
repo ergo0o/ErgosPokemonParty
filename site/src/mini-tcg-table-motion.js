@@ -4,7 +4,7 @@ const cards={...MINI_DECK_CARDS,...HISTORICAL_ENGINE_CARDS};
 
 const endEase = 'cubic-bezier(.22,.72,.32,1)';
 const seatSlot = (player, slot) => '[data-seat="' + player + '"][data-slot="' + slot + '"]';
-const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduceMotion = root => window.matchMedia('(prefers-reduced-motion: reduce)').matches || Boolean(root?.matches?.('[data-arena-motion="calm"]') || root?.querySelector?.('[data-arena-motion="calm"]'));
 
 function center(element) {
   if (Array.isArray(element)) return element;
@@ -81,7 +81,7 @@ function deckAndHand(root, owner) {
 }
 
 export function animateMiniPeek(root, decision, back, signal) {
-  if (reduceMotion()) return null;
+  if (reduceMotion(root)) return null;
   const publicReveal = decision.prompt === 'publicReveal';
   if (!publicReveal && (decision.view?.kind !== 'peek' || decision.player !== 0)) return null;
   const owner = publicReveal ? decision.shownBy : decision.player;
@@ -103,7 +103,7 @@ function shuffleCards(deck, signal) {
 }
 
 export function animateMiniPublicReveal(root, decision, choice, back, signal) {
-  if (decision.prompt !== 'publicReveal' || choice.kind !== 'confirm' || reduceMotion()) return null;
+  if (decision.prompt !== 'publicReveal' || choice.kind !== 'confirm' || reduceMotion(root)) return null;
   const { deck, hand } = deckAndHand(root, decision.shownBy);
   const discard = discardPile(root, decision.shownBy);
   const rows = [...root.querySelectorAll('[data-mini-revealed]')].map(center);
@@ -121,7 +121,7 @@ export function animateMiniPublicReveal(root, decision, choice, back, signal) {
 }
 
 export function animateMiniRecon(root, decision, choice, back, signal) {
-  if (decision.prompt !== 'recon' || reduceMotion()) return null;
+  if (decision.prompt !== 'recon' || reduceMotion(root)) return null;
   const { deck, hand } = deckAndHand(root, decision.player);
   if (decision.player !== 0) return (async()=>{
     const line=root.querySelector('.miniFieldLine');if(!line)return;
@@ -145,7 +145,7 @@ export function animateMiniRecon(root, decision, choice, back, signal) {
 }
 
 export function animateMiniSelection(root, decision, action, back, signal) {
-  if (decision.view?.kind !== 'grid' || action.kind !== 'card' || reduceMotion()) return null;
+  if (decision.view?.kind !== 'grid' || action.kind !== 'card' || reduceMotion(root)) return null;
   if (!['searchBench', 'discard', 'bottom'].includes(decision.prompt)) return null;
   const source = root.querySelector('[data-mini-pool-index="' + action.index + '"]');
   if (!source) return null;
@@ -160,7 +160,7 @@ export function animateMiniSelection(root, decision, action, back, signal) {
 }
 
 export function animateMiniAction(root, state, decision, action, signal) {
-  if (decision.prompt !== 'action' || reduceMotion()) return null;
+  if (decision.prompt !== 'action' || reduceMotion(root)) return null;
   if (!['attack', 'retreat'].includes(action.kind)) return null;
   const owner = decision.player;
   const active = root.querySelector(seatSlot(owner, -1) + ' .miniSlotCard');
@@ -222,7 +222,7 @@ export async function animateMiniCoin(root, event, signal) {
   dialog.querySelector('h2').textContent = title + ' · ' + event.name;
   dialog.addEventListener('cancel', e => e.preventDefault());
   const coin = dialog.querySelector('.coin');
-  const reduced = reduceMotion();
+  const reduced = reduceMotion(root);
   root.append(dialog);
   dialog.showModal();
   try {
@@ -242,7 +242,7 @@ export async function animateMiniCoin(root, event, signal) {
 }
 
 export function animateMiniTransfers(root, events, back, signal, played) {
-  const reduced = reduceMotion() || Boolean(root.matches('[data-arena-motion="calm"]') || root.querySelector('[data-arena-motion="calm"]'));
+  const reduced = reduceMotion(root);
   const moves = events.filter(event => event.kind === 'coin' || ['condition', 'conditionDamage', 'attackLock'].includes(event.kind) ||
     (!reduced && (['prize', 'attach', 'switch', 'discardHand', 'discardAttached', 'knockout', 'returnUnit','lostPeek','lostRoute'].includes(event.kind) || (['draw', 'shuffleHand'].includes(event.kind) && event.count))));
   if (!moves.length) return null;
