@@ -643,8 +643,8 @@ export const abilities = {
   'BRS/40': {...search((r,id)=>r.cards[id].kind==='Supporter'),onPlay:true},
 
   'PAL/61': effect((r,u)=>r.p.active===u&&deckHasCards(r),function* (r){yield* searchHand(r,id=>r.basicEnergy(id)&&r.cards[id].type==='Water',2);}),
-  'PAL/60': {...effect(r=>r.p.hand.some(id=>r.basicEnergy(id)&&r.cards[id].type==='Water'),function* (r){
-    const pick=yield* r.pickCards(r.p,'searchEnergyAttach','hand',id=>r.basicEnergy(id)&&r.cards[id].type==='Water');
+  'PAL/60': {...effect(r=>r.p.hand.some(id=>r.basicEnergy(id)&&r.cards[id].type==='Water'),function* (r,u){
+    const pick=yield* r.pickCards(r.p,'searchEnergyAttach','hand',id=>r.basicEnergy(id)&&r.cards[id].type==='Water',false,{batchKind:'baxcalibur',abilityUnit:u.id});
     const {target}=yield* r.pickUnits(r.p,'accelerate',r.field(r.p),false,{energy:pick.card});
     r.attach(target,r.remove(r.p.hand,pick.index),'hand');
   }),repeatable:true},
