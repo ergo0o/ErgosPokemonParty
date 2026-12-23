@@ -50,7 +50,7 @@ async function renderMiniPage(page, mount, resume){
     } else if(page==='miniSetup'||page==='standardSetup'||page==='historicalSetup') {
       const {mountMiniTcgSetup}=await import('./mini-tcg-board.js?v=feedback8');
       const standard=page!=='miniSetup';
-      if(mount.isConnected)mountMiniTcgSetup(mount, direction=>show(direction==='restart'?page:standard?'standard':'mini'),standard?'standard':'mini',page==='historicalSetup');
+      if(mount.isConnected)mountMiniTcgSetup(mount, direction=>{if(direction!=='restart'&&page==='historicalSetup')standardFormat='TEF-DLR';show(direction==='restart'?page:standard?'standard':'mini');},standard?'standard':'mini',page==='historicalSetup');
     } else {
       const {mountMiniLearning}=await import('./mini-tcg-learning.js?v=0300');
       if(mount.isConnected)mountMiniLearning(mount, ['miniRules','standardRules'].includes(page)?'rules':'tutorial', { format:page==='standardRules'?'standard':'mini',resume, onPractice:async()=>{
