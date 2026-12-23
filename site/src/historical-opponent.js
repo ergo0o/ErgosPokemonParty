@@ -1183,7 +1183,11 @@ function toolboxScore(state,d,a,p,q){
    if(cid==='EVS/103'&&u!==p.active&&id==='PAL/190'&&cur>=500)return -20;
    return gain>0?(cid==='EVS/103'&&p.discard.some(c=>attackers.includes(c)&&transformValue(c)>100)&&u===p.active?-20:850+gain*100+(u===p.active?200:0)):-20;
   }
-  if(k==='retreat')return power(u)>cur+50?600+Math.min(700,power(u)):-20;
+  if(k==='retreat'){
+   const transformed=top(u)==='EVS/103'&&u.usedTurn!==state.turn&&!historicalAbilityDisabled(state,u)?Math.max(0,...p.discard.filter(c=>attackers.includes(c)).map(c=>transformValue(c,u,q.active))):0;
+   const next=Math.max(power(u),transformed);
+   return next>cur+50?600+Math.min(700,next):-20;
+  }
   if(k==='attack')return 100+value(p.active,a.attackIndex,a.attack);
   if(k==='stadium')return 500;
   if(k==='useStadium')return f.length<5?1500:-20;
