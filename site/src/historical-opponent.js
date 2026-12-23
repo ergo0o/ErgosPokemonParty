@@ -1113,6 +1113,12 @@ function rapidScore(state,d,a,p,q){
  return null;
 }
 
+export function toolboxPrizeValue(prizes,remaining,replyRisk=0){
+ return prizes>=remaining?10000:1300+100*(prizes-1)-Math.min(100,Math.max(0,replyRisk));
+}
+export function toolboxPreserveEnergy({isZoroark,transformationReady,attached,transformPower,currentPower}){
+ return isZoroark&&transformationReady&&!attached&&transformPower>Math.max(100,currentPower+20);
+}
 function toolboxScore(state,d,a,p,q){
  const id=a.card,u=a.target,cid=top(u),k=a.kind,pr=d.prompt,f=field(p),behind=p.prizes.length>q.prizes.length;
  const attackers=['PAF/12','EVS/120','ASR/85','PGO/20','ASR/96','SVI/57','SVI/29'];
@@ -1146,7 +1152,7 @@ function toolboxScore(state,d,a,p,q){
   if(x==='PAF/12'&&i===1&&!v.energy.some(e=>/[F*]/.test(energyUnits(v,e,state))))n=120;
   if(x==='SVI/29'&&i===1&&!v.energy.some(e=>/[R*]/.test(energyUnits(v,e,state))))n=90;
   const projected=target===q.active?state:{...state,players:state.players.map(pl=>pl===q?{...q,active:target,bench:benched(q).map(b=>b===target?q.active:b)}:pl)};
-  const damage=damageAmount(projected,v,target,n);return damage>=remainingHp(state,target)?((cardOf(target).prizeValue??1)>=p.prizes.length?10000:1300):damage;
+  const damage=damageAmount(projected,v,target,n);return damage>=remainingHp(state,target)?toolboxPrizeValue(cardOf(target).prizeValue??1,p.prizes.length):damage;
  }
  const power=(v,target=q.active)=>v?Math.max(0,...cardOf(v).attacks.map((at,i)=>value(v,i,at,target))):0,cur=power(p.active);
  const reachable=target=>{
@@ -1173,6 +1179,7 @@ function toolboxScore(state,d,a,p,q){
   }
   if(k==='attach'){
    const after={...u,energy:[...u.energy,id]};
+   if(toolboxPreserveEnergy({isZoroark:cid==='EVS/103',transformationReady:u.usedTurn!==state.turn&&!historicalAbilityDisabled(state,u),attached:state.attached,transformPower:Math.max(0,...p.discard.filter(c=>attackers.includes(c)).map(c=>transformValue(c,u,q.active,true))),currentPower:power(after)}))return -20;
    if(id==='PAL/192'&&!behind&&['ASR/60','SIT/68','ASR/62','EVS/102','EVS/103'].includes(cid)&&power(after)<=power(u))return -20;
    if(id==='PAL/190'&&u!==p.active&&cur>=1000&&power(after)<cur)return -20;
    if(['ASR/60','SIT/68'].includes(cid)&&power(after)<=power(u)&&f.some(v=>top(v)==='EVS/103'))return -20;
