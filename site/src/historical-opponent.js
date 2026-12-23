@@ -73,9 +73,19 @@ function cardPriority(p,id){
 }
 // Overrides only the released historical deck, never TEF–DLR or online AI.
 // Decision scoring uses legal actions and visible board, not opponent hidden cards.
+export function historicalDeckReserveScore(p,a,prompt){
+ if(!['banette','zoroark-toolbox'].includes(p.deckId)||prompt!=='action')return null;
+ const n=p.deck.length,id=a.card,k=a.kind;
+ if(k==='useStadium'&&id==='PGO/68'&&n<=5)return -1000;
+ if(k==='ability'&&id==='SIT/68'&&n<=4)return -1000;
+ if(k==='ability'&&id==='MEW/151'&&(p.hand.length>=3||n-Math.max(0,3-p.hand.length)<2))return -1000;
+ if(k==='play'&&id==='PAL/185'&&n+p.hand.length-1-p.prizes.length<Math.min(n,3))return -1000;
+ return null;
+}
 export function historicalDecisionScore(state,decision,a){
  const p=state.players[decision.player],q=state.players[1-decision.player],id=a.card,u=a.target,cid=top(u),prompt=decision.prompt;
  if(!state.historical)return null;
+ const reserve=historicalDeckReserveScore(p,a,prompt);if(reserve!==null)return reserve;
  if(['mew-dte','mew-fusion-strike'].includes(p.deckId))return mewScore(state,decision,a,p,q);
  if(['lugia-colorless','arceus-armarouge','iron-valiant-entei'].includes(p.deckId))return setupDeckScore(state,decision,a,p,q);
  if(['gholdengo','palkia-ice-rider'].includes(p.deckId))return waterMetalScore(state,decision,a,p,q);
