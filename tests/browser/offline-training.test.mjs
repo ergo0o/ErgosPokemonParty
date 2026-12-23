@@ -137,7 +137,7 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
   ]}},()=>{});
  });
  await allocationPage.locator('.miniBoard [data-seat="0"][data-slot="-1"] .miniCardFace').click();
- await allocationPage.locator('[data-mini-choice]').filter({hasText:/Lost Mine|Verlorene Mine/i}).first().click();
+ await allocationPage.locator('[data-mini-choice]').filter({hasText:/Nirgendwo-Mine/i}).first().click();
  const allocation=allocationPage.locator('.miniAllocationRows');
  await allocation.waitFor();
  const plus=allocation.getByRole('button',{name:/Schadensmarke hinzufügen/}),minus=allocation.getByRole('button',{name:/Schadensmarke entfernen/});

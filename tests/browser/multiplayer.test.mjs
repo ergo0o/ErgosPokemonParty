@@ -289,7 +289,7 @@ if(!process.env.PARTY_MODE||process.env.PARTY_MODE==='catch')test('historical lo
  await page.setViewportSize({width:390,height:844});
  await page.emulateMedia({reducedMotion:'no-preference'});
  await page.locator('.miniYourActive [data-inspect]').click();
- await page.locator('#modal').getByRole('button',{name:/Flower Selecting/}).first().click();
+ await page.locator('#modal').getByRole('button',{name:/Blumenauslese/}).first().click();
  await page.locator('.miniEffectDialog[open] .miniCardPool .miniPoolEligible').first().click();
  await page.locator('.miniEffectDialog[open] [data-draft-confirm]').click();
  const filled=page.locator('[data-lost-zone="0"]');
