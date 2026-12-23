@@ -1209,11 +1209,14 @@ function toolboxScore(state,d,a,p,q){
  if(pr==='discardAttached'&&top(p.active)==='PAF/12')return k==='pass'?0:100;
  if(pr==='recycle'&&d.source==='PAL/188')return k==='pass'?p.deck.length<=3?-20:20:attackers.includes(id)?p.deck.length<=3?30:-50:id==='EVS/102'||id==='EVS/103'?220:prio(id);
  if(pr==='discard'){
-  if(energy(id)&&p.hand.filter(energy).length===1&&!state.attached&&p.active&&(top(p.active)==='EVS/103'||gap(state,p.active,costFor(top(p.active)))>0))return -500;
+  if(energy(id)&&p.hand.filter(energy).length===1&&f.some(v=>top(v)==='EVS/103'||attackers.includes(top(v))&&gap(state,v,costFor(top(v)))>0))return -500;
   return attackers.includes(id)?350+transformValue(id)*.05:-prio(id);
  }
  if(pr==='thortonTarget')return cid==='EVS/102'?-20:100;
- if(['switch','promote','forcedSwitch'].includes(pr))return power(u)+(cid==='EVS/103'?200:0)+prio(cid);
+ if(['switch','promote','forcedSwitch'].includes(pr)){
+  const transformed=cid==='EVS/103'&&!historicalAbilityDisabled(state,u)?Math.max(0,...p.discard.filter(c=>attackers.includes(c)).map(c=>transformValue(c,u,q.active))):0;
+  return Math.max(power(u),transformed)+(cid==='EVS/103'?200:0)+prio(cid);
+ }
  if(['searchHand','searchBench','recover','recycle'].includes(pr))return k==='pass'?0:prio(id);
  return null;
 }
