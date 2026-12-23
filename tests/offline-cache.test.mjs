@@ -84,13 +84,18 @@ test('a fresh worker bypasses HTTP cache but waits for open old-version clients 
  for(const alreadyActive of [false,true]){
   const callbacks={},removed=[],requests=[];let skipped=0,claimed=0,fail=false;
   const cache={addAll:async values=>{requests.push(...values);if(fail)throw Error('network');}};
-  runInNewContext(read('offline/sw.js'),{URL,Request,self:{location:{origin:'https://offline.test'},registration:{active:alreadyActive?{}:null},addEventListener:(n,f)=>callbacks[n]=f,skipWaiting:async()=>skipped++,clients:{claim:async()=>claimed++}},caches:{open:async()=>cache,keys:async()=>['ergo-offline-old-core','ergo-offline-v1-core','ergo-offline-media-v3','unrelated'],delete:async key=>removed.push(key)}});
+  const cdn='https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/FST/FST_113_R_';
+  const obsolete=cdn+'EN_LG.png',german=cdn+'DE_LG.png',other='https://offline.test/other.png';
+  const mediaEntries=new Set([obsolete,german,other]);
+  const media={keys:async()=>[...mediaEntries].map(url=>new Request(url)),delete:async req=>mediaEntries.delete(req.url)};
+  runInNewContext(read('offline/sw.js'),{URL,Request,self:{location:{origin:'https://offline.test'},registration:{active:alreadyActive?{}:null},addEventListener:(n,f)=>callbacks[n]=f,skipWaiting:async()=>skipped++,clients:{claim:async()=>claimed++}},caches:{open:async name=>name==='ergo-offline-media-v3'?media:cache,keys:async()=>['ergo-offline-old-core','ergo-offline-v1-core','ergo-offline-media-v3','unrelated'],delete:async key=>removed.push(key)}});
   let task;callbacks.install({waitUntil:p=>task=p});await task;
   assert.ok(requests.length>20);assert.ok(requests.every(r=>r.cache==='no-store'));
   assert.equal(skipped,alreadyActive?0:1);assert.deepEqual(removed,[]);
   fail=true;callbacks.install({waitUntil:p=>task=p});await assert.rejects(task,/network/);assert.deepEqual(removed,[]);
   callbacks.activate({waitUntil:p=>task=p});await task;
   assert.ok(removed.includes('ergo-offline-old-core'));assert.ok(!removed.includes('ergo-offline-media-v3'));assert.ok(!removed.includes('unrelated'));assert.equal(claimed,1);
+  assert.deepEqual([...mediaEntries],[german,other]);
  }
 });
 
