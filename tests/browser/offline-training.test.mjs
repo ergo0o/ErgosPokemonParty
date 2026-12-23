@@ -8,7 +8,7 @@ import {createRequire} from 'node:module';
 
 const {chromium}=createRequire(import.meta.url)('playwright');
 const site=fileURLToPath(new URL('../../site/',import.meta.url));
-const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp'};
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp','.woff':'font/woff'};
 test('mobile offline PWA caches the independent shell and card pack, reloads and starts a historical match without network',{timeout:210000},async t=>{
  const png=await readFile(resolve(site,'offline/icon-192.png'));
  const served=[],cdnRequests=[],relayRequests=[];
@@ -59,6 +59,8 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  assert.equal(await page.locator('#offlineArenaColour').inputValue(),'brand');
  assert.equal(await page.locator('.brandLogo').evaluate(img=>img.decode().then(()=>img.naturalWidth)),192);
  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--brand-red').trim()),'#e52d3b');
+ const retro=await page.evaluate(async()=>{await document.fonts.ready;const face=[...document.fonts].find(f=>f.family.replace(/["']/g,'')==='Ergos Pixel');const heading=document.querySelector('.offlineIntro h1'),panel=document.querySelector('.offlinePanel');return {loaded:face?.status==='loaded',heading:getComputedStyle(heading).fontFamily.includes('Ergos Pixel'),panelRadius:getComputedStyle(panel).borderTopLeftRadius,bodyDisplay:getComputedStyle(document.body).fontFamily.includes('Ergos Pixel'),fits:document.documentElement.scrollWidth<=innerWidth};});
+ assert.deepEqual(retro,{loaded:true,heading:true,panelRadius:'2px',bodyDisplay:false,fits:true});
  await page.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith('/offline/sw.js'),{timeout:35000});
  await page.locator('#packState').filter({hasText:/Kartenbilder gespeichert/}).waitFor();
  assert.equal(await page.locator('[name=own] option').count(),24);
@@ -233,6 +235,8 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  await page.locator('#connection').filter({hasText:'Offline'}).waitFor();
  assert.equal(await page.locator('.brandLogo').evaluate(img=>img.decode().then(()=>img.naturalWidth)),192);
  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--brand-red').trim()),'#e52d3b');
+ assert.equal(await page.evaluate(async()=>{await document.fonts.ready;return [...document.fonts].some(f=>f.family.replace(/["']/g,'')==='Ergos Pixel'&&f.status==='loaded');}),true);
+ assert.equal(await page.evaluate(async()=>{for(const key of await caches.keys()){if(await (await caches.open(key)).match('/src/ergos-pixel.woff'))return true;}return false;}),true);
  await page.locator('#packState').filter({hasText:'Paket auf diesem Gerät gespeichert.'}).waitFor();
  assert.equal(await page.locator('[name=own] option').count(),24);
  const form=page.locator('.miniPlaySetup');
@@ -252,6 +256,8 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  if(await first.isVisible())await first.click();
  await board.waitFor({timeout:25000});
  assert.match(await page.locator('.miniHeader h1').innerText(),/Historisches TCG/);
+ assert.equal(await page.locator('.standardTcgField').evaluate(el=>getComputedStyle(el).borderTopLeftRadius),'2px');
+ assert.equal(await page.locator('.miniBoard img').first().evaluate(el=>getComputedStyle(el).imageRendering),'auto');
  assert.equal(await page.locator('.miniVstarMarker').count(),2);
  assert.equal(await page.locator('.miniLostZonePortal').count(),2);
  const feedbackToggle=page.locator('[data-feedback-toggle]');

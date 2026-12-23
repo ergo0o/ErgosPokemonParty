@@ -19,8 +19,9 @@ async function fixture(t){
  const sessions=new Map(),profiles=new Map(),receipts=new Map(),invitations=new Map(),passwords=new Map();let writes=0;
  const server=createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost'),path=url.pathname;const json=(status,body,headers={})=>{res.writeHead(status,{'content-type':'application/json',...headers});res.end(JSON.stringify(body));};
+  if(['/src/style.css','/src/historical-zone.css','/src/brand.css','/src/ergos-pixel.woff'].includes(path)){res.writeHead(200,{'content-type':path.endsWith('.woff')?'font/woff':'text/css'});res.end(readFileSync(new URL('../../site'+path,import.meta.url)));return;}
   if(files.has(path)){res.writeHead(200,{'content-type':'application/javascript; charset=utf-8'});res.end(files.get(path));return;}
-  if(path==='/'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(html);return;}
+  if(path==='/'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(url.searchParams.has('retro')?html.replace('<main id="home">','<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/src/style.css"><link rel="stylesheet" href="/src/historical-zone.css"><link rel="stylesheet" href="/src/brand.css?v=2"><main id="home">'):html);return;}
   if(path==='/api/access')return json(200,{locked:false});
   if(path==='/api/registration/pokemon-name'){const x=pokemonAccountName(url.searchParams.get('name'));return json(200,x?{valid:true,name:x.name,german:x.de,english:x.en,available:x.id!==6}:{valid:false});}
   const token=req.headers.cookie?.match(/testsession=([^;]+)/)?.[1],name=sessions.get(token);
@@ -167,4 +168,20 @@ test('security menu saves pending changes, validates confirmation and revokes a 
  await a.p.locator('.menuTile[data-nav=profile]').waitFor();await a.p.locator('.menuTile[data-nav=profile]').click();await a.p.locator('#profileSecurity').click();
  await a.p.locator('#securityRevoke [name=currentPassword]').fill('new-browser-password');await a.p.locator('#securityRevoke button').click();await a.p.locator('#tierLogin').waitFor();assert.match(await a.p.locator('#loginStatus').innerText(),/Alle Geräte/);
  await a.context.close();await b.context.close();
+});
+
+// Render the real online menu with the shared style and locally served typeface.
+test('online login and menu keep retro chrome readable on mobile and desktop',async t=>{
+ const f=await fixture(t);
+ for(const viewport of [{width:390,height:844},{width:1280,height:900}]){
+  const {context,p}=await f.page({viewport});
+  await p.goto(f.origin+'/?retro');
+  await p.locator('#tierLogin input[name=username]').fill('Pikachu');
+  await p.locator('#tierLogin input[name=password]').fill('test-password');
+  await p.locator('#tierLogin button').click();
+  await p.locator('.menuTile[data-nav=profile]').waitFor();
+  const style=await p.evaluate(async()=>{await document.fonts.ready;const h=document.querySelector('.newMenu h1'),tile=document.querySelector('.menuTile');return {fontLoaded:[...document.fonts].some(f=>f.family.replace(/["']/g,'')==='Ergos Pixel'&&f.status==='loaded'),title:h&&getComputedStyle(h).fontFamily.includes('Ergos Pixel'),tileRadius:getComputedStyle(tile).borderTopLeftRadius,bodyFont:getComputedStyle(document.body).fontFamily.includes('Ergos Pixel'),fits:document.documentElement.scrollWidth<=innerWidth};});
+  assert.deepEqual(style,{fontLoaded:true,title:true,tileRadius:'2px',bodyFont:false,fits:true});
+  await context.close();
+ }
 });

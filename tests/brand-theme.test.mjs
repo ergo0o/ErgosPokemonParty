@@ -6,14 +6,18 @@ test('online and offline use the same brand stylesheet and logo; installed ident
  const css=read('src/brand.css'),sw=read('offline/sw.js'),manifest=JSON.parse(read('offline/manifest.webmanifest'));
  for(const path of ['index.html','offline/index.html']){
   const html=read(path);
-  assert.match(html,/href="\/src\/brand\.css\?v=1"/);
+  assert.match(html,/href="\/src\/brand\.css\?v=2"/);
   assert.match(html,/class="brandLogo"[^>]*src="[^"]*icon-192\.png"/);
   assert.match(html,/name="theme-color" content="#100d12"/);
  }
  assert.match(css,/--brand-red:#e52d3b/);
  assert.match(css,/--brand-black:#100d12/);
  assert.match(css,/--brand-gold:#ddb55e/);
- assert.ok(sw.includes("'/src/brand.css?v=1'"));
+ assert.ok(sw.includes("'/src/brand.css?v=2'"));
+ assert.ok(sw.includes("'/src/ergos-pixel.woff'"));
+ assert.equal(read('src/ergos-pixel.woff',null).subarray(0,4).toString(),'wOFF');
+ assert.match(css,/@font-face[\s\S]*font-family:"Ergos Pixel"/);
+ assert.match(css,/--retro-radius:2px/);
  assert.equal(manifest.id,'/offline/');
  assert.equal(manifest.scope,'/offline/');
  assert.equal(manifest.start_url,'/offline/');

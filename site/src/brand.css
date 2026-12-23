@@ -67,3 +67,134 @@ dialog::backdrop {background:#080609c9;}
   .offlineHeader {gap:8px;}
   .offlineHeader a {margin-left:72px;}
 }
+
+/* Retro RPG skin: actual, locally bundled pixel typography for large display
+   titles, quiet square grids and stepped-looking console chrome. Neither
+   bitmap filtering nor the display font is applied to cards, rules, card
+   text, energy, damage, or the interactive card/selection overlays. */
+@font-face {
+  font-family:"Ergos Pixel";
+  src:url("./ergos-pixel.woff") format("woff");
+  font-weight:400;
+  font-style:normal;
+  font-display:swap;
+}
+:root {
+  --retro-display:"Ergos Pixel",ui-monospace,monospace;
+  --retro-mono:ui-monospace,"Cascadia Mono",Consolas,monospace;
+  --retro-grid:linear-gradient(90deg,#e9b5bd08 1px,transparent 1px),
+               linear-gradient(0deg,#e9b5bd08 1px,transparent 1px);
+  --retro-edge:inset 0 2px 0 #ffffff0b,3px 3px 0 #08060990;
+  --retro-radius:2px;
+}
+#home,body:has(.offlineHome) {
+  background-image:var(--retro-grid),radial-gradient(ellipse at 50% 0%,#49151e 0%,#21151b 34%,var(--brand-black) 76%);
+  background-size:24px 24px,24px 24px,100% 100%;
+}
+.brandIdentity .brandLogo {border-radius:var(--retro-radius);image-rendering:auto;}
+.brandWords {
+  font-family:var(--retro-display);
+  font-weight:400;
+  font-size:clamp(1.05rem,3.5vw,1.5rem);
+  letter-spacing:0;
+  line-height:1.2;
+}
+.brandWords small {font-family:system-ui,sans-serif;font-weight:600;}
+#home .hero h1,#home .newMenu h1,.offlineIntro h1 {
+  font-family:var(--retro-display);
+  font-weight:400;
+  font-size:clamp(1.8rem,5.7vw,3.3rem);
+  letter-spacing:0;
+  text-shadow:3px 3px #100d12;
+  line-height:1.15;
+  overflow-wrap:anywhere;
+}
+#home .hero h1 {font-size:clamp(2rem,6vw,4rem);}
+.newMenu h2,.offlinePanel>label:first-child,.tournamentPanel h2,.tournamentPanel h3,
+.studioHead h3,.miniPlaySetup h2,.miniLesson h2,.rewardDialog h2,
+.miniHeader h1,.mesPlayer strong,.eyebrow {
+  font-family:var(--retro-mono);
+  font-weight:750;
+  letter-spacing:0;
+}
+.score,.mesBigScore,.actionClock,.matchClock,.statSummary>b,.discardCount {
+  font-family:var(--retro-mono);
+  font-variant-numeric:tabular-nums;
+  letter-spacing:0;
+}
+/* Chrome only: explicit image/card exclusions preserve card geometry,
+   drag targets and card-selection feedback. */
+button:not(:has(img)):not(.miniCardFace):not(.miniCovered):not(.miniPrize):not(.miniStadiumCard):not(.miniPile):not(.miniCardHit):not(.miniDropTarget):not(.miniDraftSlot):not(.miniTrainerField):not(.attackHit):not(.miniCounterToken) {
+  border-radius:var(--retro-radius);
+}
+button.primary:not(:has(img)),.arenaNav button:not(:has(img)),.offlineDownload button,.offlineInstall button,.loginBox button:not(:has(img)) {
+  box-shadow:var(--retro-edge);
+  font-weight:750;
+}
+button.primary:not(:disabled):active,.arenaNav button:not(:disabled):active,.offlineDownload button:not(:disabled):active {
+  box-shadow:inset 0 2px 0 #08060999;
+}
+select,input:not([type=checkbox]):not([type=radio]),textarea {
+  border-radius:var(--retro-radius);
+}
+.brandIdentity,.offlineHeader,.arenaNav,.loginBox,.menuTile,.offlinePanel,.miniPlaySetup,
+.miniLesson,.miniRuleList article,.deckLibraryStrategy,.deckLibraryFamily,.accessTile,
+.studioRow,.ruleCard,.discardTile,.statSummary>b,.tournamentPanel section,.panel,.player,
+details,dialog,.rewardDialog,.miniEffectDialog,.miniDraftPanel,.miniCounterTray,
+.missionCard,.miniArenaSettings summary {
+  border-radius:var(--retro-radius);
+}
+.offlineHeader,.arenaNav,.loginBox,.menuTile,.offlinePanel,.miniPlaySetup,.miniLesson,
+.miniRuleList article,.deckLibraryStrategy,.accessTile,.studioRow,.ruleCard,.discardTile,
+.tournamentPanel section,.panel,.player,dialog,.rewardDialog,.miniEffectDialog {
+  box-shadow:var(--retro-edge);
+}
+.menuTile {
+  background:linear-gradient(180deg,#41232c 0 3px,transparent 3px),var(--brand-surface);
+}
+.menuTile:hover:not(:disabled) {
+  background:linear-gradient(180deg,var(--brand-red) 0 3px,transparent 3px),#352029;
+}
+.arenaNav,.offlineHeader {
+  background:linear-gradient(90deg,var(--brand-red) 0 12px,var(--brand-gold) 12px 18px,transparent 18px) top left/100% 3px no-repeat,var(--brand-black);
+}
+.offlineIntro h1,.newMenu h1 {color:var(--brand-gold);}
+.offlineDownload progress,.progress {border-radius:var(--retro-radius);}
+progress::-webkit-progress-bar {background:var(--brand-black);border-radius:0;}
+progress::-webkit-progress-value {background:repeating-linear-gradient(90deg,var(--brand-red) 0 8px,#a5192b 8px 10px);border-radius:0;}
+progress::-moz-progress-bar {background:repeating-linear-gradient(90deg,var(--brand-red) 0 8px,#a5192b 8px 10px);border-radius:0;}
+#table,#mesArena,.mesOnlineArena,.miniBoard {
+  background-image:var(--retro-grid),radial-gradient(ellipse at center,#382029 0%,#20171e 50%,var(--brand-black) 90%);
+  background-size:28px 28px,28px 28px,100% 100%;
+}
+.miniStandardArena {
+  background-image:var(--retro-grid);
+  background-size:28px 28px;
+  background-color:var(--brand-black);
+}
+.miniStandardArena .miniHeader,.miniStandardArena .miniMessage,.standardTcgField,
+.standardTcgField .miniPrices,.standardTcgField .miniEnergyCounts {
+  border-radius:var(--retro-radius);
+}
+.standardTcgField .miniFullMat::after {
+  background:linear-gradient(90deg,#ffffff07 1px,transparent 1px) 0 0/24px 24px,
+             linear-gradient(0deg,#ffffff07 1px,transparent 1px) 0 0/24px 24px,
+             linear-gradient(180deg,color-mix(in srgb,var(--arena-foe) 19%,#1d161d) 0%,#1c151cdb 46%,#1c151cdb 54%,color-mix(in srgb,var(--arena-own) 25%,#1d161d) 100%);
+}
+.standardTcgField .miniFieldLine {
+  background:repeating-linear-gradient(90deg,transparent 0 8px,#100d12 8px 11px),
+             linear-gradient(90deg,var(--arena-foe),#d4d9e2,var(--arena-own));
+  border-radius:0;
+}
+.standardTcgField .miniPileFace b,.standardTcgField .miniHandCount,.mesHP,.mesCount {
+  border-radius:var(--retro-radius);
+}
+@media(max-width:480px) {
+  .brandWords {font-size:clamp(.95rem,4.1vw,1.15rem);}
+  #home .newMenu h1,.offlineIntro h1 {font-size:clamp(1.6rem,6vw,2.2rem);}
+  .miniStandardArena .miniHeader h1 {font-family:system-ui,sans-serif;}
+}
+@media(forced-colors:active) {
+  #home,body:has(.offlineHome),#table,#mesArena,.mesOnlineArena,.miniBoard,.miniStandardArena,.standardTcgField .miniFullMat::after {background-image:none;}
+  .menuTile,.arenaNav,.offlineHeader {background:Canvas;}
+}
