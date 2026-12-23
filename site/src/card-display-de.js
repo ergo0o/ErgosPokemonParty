@@ -141,7 +141,7 @@ export const historicalGermanLabels=Object.freeze({
  "BST/125":["Fluchtseil",[],null],
  "ASR/141":["Federball",[],null],
  "SVI/182":["Adressbuch",[],null],
- "SIT/156":["Wald-Siegelstein",[],"VSTAR-Power (Wald-Siegelstein)"],
+ "SIT/156":["Wald-Siegelstein",[],"Sternenalchemie"],
  "LOR/154":["Kiste des Unheils",[],null],
  "PAL/176":["Wahlgürtel",[],null],
  "LOR/161":["Nirgendwo City",[],null],

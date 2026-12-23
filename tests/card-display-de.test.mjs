@@ -28,6 +28,7 @@ test('German names and copied attack labels do not mutate engine decision object
  assert.equal(displayActionAttack(action),'Rasanter Reißzahn');
  assert.equal(action.attack.name,'Fang Snipe');
  assert.equal(displayCards['PAL/60'].ability,'Unfassbare Kälte');
+ assert.equal(displayCards['SIT/156'].ability,'Sternenalchemie');
  assert.equal(displayCards['LOR/164'].name,'Banditenschwestern');
  assert.equal(displayCards['LOR/162'].name,'Nirgendwo-Sauger');
  assert.equal(displayTerm('Phantom Transformation'),'Phantom-Transformation');
