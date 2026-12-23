@@ -1,0 +1,33 @@
+name: Historical isolated comparison
+on:
+  push:
+    branches: [fix/selection-and-training-next]
+    paths: ['.github/workflows/historical-isolated-comparison.yml']
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        focus: [pidgeot-control, regigigas, banette, zoroark-toolbox]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: 8394df733fd382a1679ab0474709fe00b17be553
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Paired comparison
+        run: node scripts/historical-isolated.mjs baseline/site/src 58 results.json both ${{ matrix.focus }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: historical-${{ matrix.focus }}
+          path: results.json
