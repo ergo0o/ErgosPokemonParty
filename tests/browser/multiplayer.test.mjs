@@ -261,7 +261,7 @@ if(!process.env.PARTY_MODE||process.env.PARTY_MODE==='catch')test('historical lo
  }
  await page.locator('.miniNotice').filter({hasText:'Wähle dein aktives Basis-Pokémon'}).waitFor({timeout:35000});
  // Select a legal basic from the actual opening hand, using the card detail button.
- const card=page.getByRole('button',{name:'Comfey · spielbar',exact:true}).first();
+ const card=page.getByRole('button',{name:'Curelei · spielbar',exact:true}).first();
  await card.waitFor();await card.click();
  await page.locator('#modal [data-mini-choice]').filter({hasText:'Als aktives Pokémon aufstellen'}).click();
  await page.locator('.miniYourActive .miniSlotCard').waitFor({timeout:40000});
