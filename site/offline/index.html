@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#172635">
+<meta name="theme-color" content="#100d12">
 <meta name="offline-build" content="ergo-offline-v1">
 <script id="offline-shell-guard">
 window.offlineShellReady=(async()=>{
@@ -32,14 +32,16 @@ window.offlineShellReady=(async()=>{
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Ergos Pokémon Party · Offline</title>
 <link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="stylesheet" href="/src/style.css?v=0296">
 <link rel="stylesheet" href="/src/historical-zone.css?v=8">
 <link rel="stylesheet" href="./offline.css">
+<link rel="stylesheet" href="/src/brand.css?v=1">
 </head>
 <body>
 <main id="home" class="offlineHome">
-<header class="offlineHeader"><div class="brand">ERGOS POKÉMON PARTY</div><a href="/">Zur Online-Webseite</a></header>
+<header class="offlineHeader"><div class="brand brandIdentity"><img class="brandLogo" src="./icon-192.png" alt="" width="84" height="84"><div class="brandWords">Ergos Pokémon Party</div></div><a href="/">Zur Online-Webseite</a></header>
 <section class="offlineIntro">
 <h1>Offline-Training</h1>
 <p>Trainiere gegen den Computer – ohne Konto und nach dem Download auch ohne Internet.</p>
@@ -53,7 +55,7 @@ window.offlineShellReady=(async()=>{
 <p class="offlineHint">Die Spielregeln werden lokal gespeichert. Lade die Original-Kartenbilder von Limitless für alle Formate in einer speicheroptimierten Auflösung herunter. Erst nach erfolgreicher Prüfung aller Bilder ist das vollständige Paket bereit. Bei Speicherverlust können Bilder erneut geladen werden. Der Download kann je nach Browser viel Speicher benötigen. Multiplayer, Konten, Fortschrittssynchronisierung und Turniere sind nicht Teil der Offline-App.</p>
 <label class="offlineFeedback"><span>Zusätzliche Effektanimationen (BST–PAF und TEF–DLR)</span><input type="checkbox" id="historicalFeedback" checked></label>
 <div class="offlineArenaOptions">
-<label>Arena-Farben<select id="offlineArenaColour"><option value="matchup">Deck &amp; Matchup</option><option value="deck">Eigenes Deck</option><option value="neutral">Neutral</option></select></label>
+<label>Arena-Farben<select id="offlineArenaColour"><option value="brand">Ergos · Rot &amp; Gold</option><option value="matchup">Deck &amp; Matchup</option><option value="deck">Eigenes Deck</option><option value="neutral">Neutral</option></select></label>
 <label>Zusatzanimationen<select id="offlineArenaMotion"><option value="full">Voll</option><option value="calm">Dezent</option></select></label>
 </div>
 <div id="miniPageMount"></div>
@@ -63,3 +65,4 @@ window.offlineShellReady=(async()=>{
 <script type="module" src="./offline.js"></script>
 </body>
 </html>
+

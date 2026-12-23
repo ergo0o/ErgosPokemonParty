@@ -56,6 +56,9 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  page.on('dialog',d=>d.accept());
  await page.goto(origin+'/offline/',{waitUntil:'domcontentloaded'});
  await page.locator('.miniPlaySetup').waitFor();
+ assert.equal(await page.locator('#offlineArenaColour').inputValue(),'brand');
+ assert.equal(await page.locator('.brandLogo').evaluate(img=>img.decode().then(()=>img.naturalWidth)),192);
+ assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--brand-red').trim()),'#e52d3b');
  await page.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith('/offline/sw.js'),{timeout:35000});
  await page.locator('#packState').filter({hasText:/Kartenbilder gespeichert/}).waitFor();
  assert.equal(await page.locator('[name=own] option').count(),24);
@@ -228,6 +231,8 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  await context.setOffline(true);const requestsBefore=served.length,cdnBefore=cdnRequests.length;
  await page.reload({waitUntil:'domcontentloaded'});
  await page.locator('#connection').filter({hasText:'Offline'}).waitFor();
+ assert.equal(await page.locator('.brandLogo').evaluate(img=>img.decode().then(()=>img.naturalWidth)),192);
+ assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--brand-red').trim()),'#e52d3b');
  await page.locator('#packState').filter({hasText:'Paket auf diesem Gerät gespeichert.'}).waitFor();
  assert.equal(await page.locator('[name=own] option').count(),24);
  const form=page.locator('.miniPlaySetup');

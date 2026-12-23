@@ -1540,7 +1540,7 @@ function bindCounterTray(d){
 function arenaSettingsMarkup(){
   const p=arenaPreferences();
   const options=(values,selected)=>values.map(([value,label])=>'<option value="'+value+'"'+(value===selected?' selected':'')+'>'+label+'</option>').join('');
-  return '<details class="miniArenaSettings"><summary>Darstellung</summary><div class="miniArenaOptions"><label>Arena-Farben<select data-arena-colour>'+options([['matchup','Deck & Matchup'],['deck','Eigenes Deck'],['neutral','Neutral']],p.colour)+'</select></label><label>Zusatzanimationen<select data-arena-motion>'+options([['full','Voll'],['calm','Dezent']],p.motion)+'</select></label></div></details>';
+  return '<details class="miniArenaSettings"><summary>Darstellung</summary><div class="miniArenaOptions"><label>Arena-Farben<select data-arena-colour>'+options([['brand','Ergos · Rot & Gold'],['matchup','Deck & Matchup'],['deck','Eigenes Deck'],['neutral','Neutral']],p.colour)+'</select></label><label>Zusatzanimationen<select data-arena-motion>'+options([['full','Voll'],['calm','Dezent']],p.motion)+'</select></label></div></details>';
 }
 function syncArenaPreferences(){
   if(!root?.isConnected||match?.state?.format!=='standard')return;

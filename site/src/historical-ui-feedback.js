@@ -22,8 +22,8 @@ export function setFeedbackEnabled(value){
   preference=Boolean(value);try{globalThis.localStorage?.setItem(feedbackKey,preference?'on':'off');storageWriteFailed=false;}catch{storageWriteFailed=true;}
 }
 export const arenaPreferenceKey='ergo-arena-preferences-v1';
-const arenaDefaults=Object.freeze({colour:'matchup',motion:'full'});
-const allowedArena={colour:['matchup','deck','neutral'],motion:['calm','full']};
+const arenaDefaults=Object.freeze({colour:'brand',motion:'full'});
+const allowedArena={colour:['brand','matchup','deck','neutral'],motion:['calm','full']};
 let arenaSaved={...arenaDefaults},arenaWriteFailed=false;
 export function arenaPreferences(){
   if(!arenaWriteFailed)try{
@@ -108,6 +108,7 @@ export function arenaTheme(state,decks,cards,{spectator=false}={}){
 }
 
 const patternFor=colour=>({
+  '#e52d3b':'fire','#ddb55e':'metal',
   '#79cc8c':'grass','#f5a36b':'fire','#76b9ed':'water','#f0d36f':'lightning',
   '#c9a2ef':'psychic','#dfaf8a':'fighting','#9ba8ce':'darkness','#b8c9d1':'metal',
   '#e3c783':'dragon','#b5c5d0':'neutral', '#ff9859':'fire','#d5b46e':'dragon','#a6b7f5':'dragon','#f0a7d7':'psychic','#b39bdb':'psychic',
@@ -136,8 +137,8 @@ const patternFor=colour=>({
 })[colour]??'neutral';
 export function arenaAppearance(state,decks,cards,options={},prefs=arenaPreferences()){
   const theme=arenaTheme(state,decks,cards,options);
-  const own=prefs.colour==='neutral'?'#91c3b8':theme.own;
-  const foe=prefs.colour==='matchup'?theme.foe:'#93a7c0';
+  const own=prefs.colour==='brand'?'#e52d3b':prefs.colour==='neutral'?'#91c3b8':theme.own;
+  const foe=prefs.colour==='brand'?'#ddb55e':prefs.colour==='matchup'?theme.foe:'#93a7c0';
   return {own,foe,ownPattern:patternFor(own),foePattern:patternFor(foe),motion:prefs.motion==='calm'?'calm':'full'};
 }
 export function applyArenaAppearance(root,appearance){

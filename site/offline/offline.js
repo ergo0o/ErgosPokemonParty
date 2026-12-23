@@ -18,12 +18,12 @@ function textCard(card){
  const cached=textImages.get(card.image);if(cached)return cached;
  const canvas=document.createElement('canvas');canvas.width=440;canvas.height=620;
  const ctx=canvas.getContext('2d');if(!ctx)return '';
- ctx.fillStyle='#152637';ctx.fillRect(0,0,440,620);
- ctx.strokeStyle='#8bb8bd';ctx.lineWidth=6;ctx.strokeRect(12,12,416,596);
+ ctx.fillStyle='#20191f';ctx.fillRect(0,0,440,620);
+ ctx.strokeStyle='#e52d3b';ctx.lineWidth=6;ctx.strokeRect(12,12,416,596);
  const line=(value,y,size=25,color='#e9f4fb',weight='normal')=>{
   ctx.font=weight+' '+size+'px system-ui, sans-serif';ctx.fillStyle=color;ctx.fillText(String(value),30,y,380);
  };
- line('OFFLINE · TEXTKARTE',48,19,'#94d5ba','bold');
+ line('OFFLINE · TEXTKARTE',48,19,'#ddb55e','bold');
  line(card.name,100,37,'#ffffff','bold');
  line([kinds[card.kind],types[card.type],card.hp?'KP '+card.hp:''].filter(Boolean).join(' · '),146,23);
  let y=205;

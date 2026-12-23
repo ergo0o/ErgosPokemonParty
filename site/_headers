@@ -14,3 +14,6 @@
   Cache-Control: no-store
 /offline/offline.js
   Cache-Control: no-store
+
+/offline/icon-*.png
+  Cache-Control: no-cache

@@ -289,7 +289,7 @@ test('arena graphics preferences are validated, independently persisted and surv
  let blocked=false;
  globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>{if(blocked)throw Error('quota');store.set(k,v);}};
  try{
-  assert.deepEqual(arenaPreferences(),{colour:'matchup',motion:'full'});
+  assert.deepEqual(arenaPreferences(),{colour:'brand',motion:'full'});
   setFeedbackEnabled(false);assert.equal(setArenaPreference('colour','neutral'),true);
   assert.equal(setArenaPreference('motion','calm'),true);
   assert.equal(setArenaPreference('colour','invalid'),false);
@@ -312,6 +312,7 @@ test('both formats use public-only type patterns with independent neutral and de
  for(const historical of [true,false]){
   const state={historical,format:'standard',turn:0,players:[{deckId:'mine',active:{stack:['a']}},{deckId:'theirs',active:{stack:['b']}}]};
   const appearance=(colour,motion='full')=>arenaAppearance(state,decks,cards,{}, {colour,motion});
+  assert.deepEqual(appearance('brand'),{own:'#e52d3b',foe:'#ddb55e',ownPattern:'fire',foePattern:'metal',motion:'full'});
   assert.equal(appearance('matchup').ownPattern,'water');assert.equal(appearance('matchup').foePattern,'neutral');
   state.turn=1;assert.equal(appearance('matchup').foePattern,'fire');
   state.players[1].active.stack=['c'];assert.equal(appearance('matchup').foePattern,'psychic');

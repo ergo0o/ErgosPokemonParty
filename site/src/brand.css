@@ -1,0 +1,69 @@
+/* Ergos identity: crimson actions, black canvas, gold accents.
+   Game-specific colours (energy, damage, valid targets, Lost Zone and
+   feedback) are deliberately left to the game styles. */
+:root {
+  --brand-red:#e52d3b;
+  --brand-action:#bc2035;
+  --brand-hover:#a5192b;
+  --brand-black:#100d12;
+  --brand-surface:#21191f;
+  --brand-raised:#30232b;
+  --brand-border:#75434e;
+  --brand-gold:#ddb55e;
+  --brand-violet:#9874c9;
+  --brand-muted:#d4c2cb;
+  --gold:var(--brand-gold);
+  color:#faf4f5;
+  background:var(--brand-black);
+  color-scheme:dark;
+}
+#home, body:has(.offlineHome) {
+  background:radial-gradient(ellipse at 50% 0%,#49151e 0%,#21151b 34%,var(--brand-black) 76%);
+  color:#faf4f5;
+}
+.brandIdentity {display:flex;align-items:center;gap:12px;min-width:0;letter-spacing:.035em;}
+.brandLogo {width:clamp(60px,12vw,84px);height:auto;aspect-ratio:1;object-fit:contain;border-radius:14px;flex:none;}
+.brandWords {font-size:clamp(1rem,3.5vw,1.45rem);color:var(--brand-gold);line-height:1.2;overflow-wrap:anywhere;}
+.brandWords small {display:block;margin:5px 0 0;color:var(--brand-muted);letter-spacing:0;}
+header,#mesArena header,.mesOnlineArena header {background:var(--brand-black);border-bottom-color:var(--brand-red);}
+.offlineHeader {height:auto;min-height:80px;padding:8px 12px;border:1px solid var(--brand-border);border-radius:14px;}
+.offlineHeader a {color:var(--brand-gold);}
+button {background:var(--brand-raised);border-color:var(--brand-border);color:#faf4f5;}
+button:hover:not(:disabled) {border-color:var(--brand-red);}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible {outline:2px solid var(--brand-gold);outline-offset:2px;}
+.primary, .arenaNav button[aria-current="page"] {background:var(--brand-action);border-color:var(--brand-red);color:#fff;}
+.primary:hover:not(:disabled),.arenaNav button[aria-current="page"]:hover {background:var(--brand-hover);}
+select,.loginBox input,#tierLogin input,input:not([type=checkbox]):not([type=radio]),textarea {
+  background-color:var(--brand-black);color:#faf4f5;border-color:var(--brand-border);
+}
+label,small,.muted,.eyebrow,.hero p,.menuTile small,.offlineIntro p,.offlineHint,.offlineArenaOptions label,.offlineFeedback {color:var(--brand-muted);}
+.loginBox,.menuTile,.arenaNav,.offlinePanel,.miniPlaySetup,.miniLesson,.miniRuleList article,
+.deckLibraryStrategy,.deckLibraryFamily,.accessTile,.statSummary>b,.studioRow,.discardTile,.ruleCard {
+  background:linear-gradient(145deg,var(--brand-raised),var(--brand-surface));border-color:var(--brand-border);
+}
+.menuTile:hover:not(:disabled) {background:linear-gradient(145deg,#491d27,var(--brand-surface));border-color:var(--brand-red);}
+.panel,.player,details,dialog,.rewardDialog,.miniEffectDialog,.miniDraftPanel,.miniCounterTray,.missionCard,
+.tournamentPanel section,.miniArenaSettings summary {
+  background-color:var(--brand-surface);color:#faf4f5;border-color:var(--brand-border);
+}
+dialog::backdrop {background:#080609c9;}
+.offlineDownload progress,.offlineFeedback input {accent-color:var(--brand-red);}
+.offlineIntro h1,.newMenu h1,.score,.statSummary>b {color:var(--brand-gold);}
+#table,#mesArena,.mesOnlineArena,.miniBoard {
+  background:radial-gradient(ellipse at center,#382029 0%,#20171e 50%,var(--brand-black) 90%);
+}
+.slot:not(.target):not(.over) {background-color:#20171e80;border-color:#86515a66;}
+.miniStandardArena {background:var(--brand-black);color:#faf4f5;}
+.miniStandardArena .miniHeader {border-color:var(--brand-border);}
+.miniStandardArena .miniMessage {background:var(--brand-surface);border-color:var(--brand-border);}
+.standardTcgField {background:var(--brand-surface);border-color:var(--brand-border);}
+.standardTcgField .miniFullMat::after {
+  background:linear-gradient(180deg,color-mix(in srgb,var(--arena-foe) 19%,#1d161d) 0%,#1c151cdb 46%,#1c151cdb 54%,color-mix(in srgb,var(--arena-own) 25%,#1d161d) 100%);
+}
+.standardTcgField .miniPrices,.standardTcgField .miniEnergyCounts {background:var(--brand-black);}
+.standardTcgField .miniEmpty {background-color:#21191fd9;color:#f6ecee;}
+.standardTcgField .miniPileFace b,.standardTcgField .miniHandCount {background:var(--brand-black);}
+@media(max-width:480px) {
+  .offlineHeader {gap:8px;}
+  .offlineHeader a {margin-left:72px;}
+}
