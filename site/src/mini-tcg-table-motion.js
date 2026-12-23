@@ -1,6 +1,4 @@
-import { MINI_DECK_CARDS } from './mini-tcg-catalog.js';
-import { HISTORICAL_ENGINE_CARDS } from './bst-paf-engine-cards.js';
-const cards={...MINI_DECK_CARDS,...HISTORICAL_ENGINE_CARDS};
+import {displayCards as cards,displayTerm} from './card-display-de.js';
 
 const endEase = 'cubic-bezier(.22,.72,.32,1)';
 const seatSlot = (player, slot) => '[data-seat="' + player + '"][data-slot="' + slot + '"]';
@@ -219,7 +217,7 @@ export async function animateMiniCoin(root, event, signal) {
     '<div class="coin"><div class="coinFace heads"></div><div class="coinFace tails"></div></div></div>' +
     '<p class="coinResult" role="status"></p></div>';
   const [title, heads, tails] = coinText[event.reason] ?? coinText.attack;
-  dialog.querySelector('h2').textContent = title + ' · ' + event.name;
+  dialog.querySelector('h2').textContent = title + ' · ' + (event.reason==='start'?event.name:displayTerm(event.name));
   dialog.addEventListener('cancel', e => e.preventDefault());
   const coin = dialog.querySelector('.coin');
   const reduced = reduceMotion(root);
@@ -269,15 +267,15 @@ export function animateMiniTransfers(root, events, back, signal, played) {
         await animateMiniCoin(root, event, signal);
       } else if (event.kind === 'attackLock') {
         const card = root.querySelector('[data-unit="' + event.unit + '"] .miniSlotCard');
-        note.textContent = event.name + ' · ' + (event.attack ? event.attack + ' gesperrt.' : 'Attacken gesperrt.');
+        note.textContent = displayTerm(event.name) + ' · ' + (event.attack ? displayTerm(event.attack) + ' gesperrt.' : 'Attacken gesperrt.');
         if (!reduced && card) await move(card, [
           { filter: 'none' }, { filter: 'drop-shadow(0 0 13px #ff524d) brightness(1.3)' }, { filter: 'none' },
         ], { duration: 700, easing: 'ease-out' }, signal);
       } else if (event.kind === 'condition' || event.kind === 'conditionDamage') {
         const card = root.querySelector('[data-unit="' + event.unit + '"] .miniSlotCard');
         const cause = { poison: 'Gift', burn: 'Verbrennung', confused: 'Verwirrung', paralyzed: 'Paralyse', asleep: 'Schlaf' }[event.condition] ?? event.condition;
-        note.textContent = event.kind === 'conditionDamage' ? event.name + ' erhält ' + event.damage + ' Schaden durch ' + cause + '.' :
-          event.name + ' erhält den Zustand «' + cause + '».';
+        note.textContent = event.kind === 'conditionDamage' ? displayTerm(event.name) + ' erhält ' + event.damage + ' Schaden durch ' + cause + '.' :
+          displayTerm(event.name) + ' erhält den Zustand «' + cause + '».';
         if (!reduced && card) await move(card, [{ filter: 'brightness(1)' }, { filter: event.condition === 'poison' ?
           'drop-shadow(0 0 13px #9bd050)' : 'drop-shadow(0 0 13px #c896ff)' }, { filter: 'brightness(1)' }], { duration: 450 }, signal);
         await waitForMotion(event.kind === 'conditionDamage' ? 850 : 550, signal);

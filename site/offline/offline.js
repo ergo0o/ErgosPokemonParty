@@ -2,14 +2,14 @@ import '/src/hand-gesture.js';
 import {textImageCache,offlineImageScanner} from '/src/offline-image-runtime.js';
 import {feedbackEnabled,setFeedbackEnabled,feedbackKey,arenaPreferences,arenaPreferenceKey,setArenaPreference} from '/src/historical-ui-feedback.js';
 import {mountMiniTcgSetup} from '/src/mini-tcg-board.js';
-import {MINI_DECK_CARDS} from '/src/mini-tcg-catalog.js';
-import {HISTORICAL_ENGINE_CARDS} from '/src/bst-paf-engine-cards.js';
+import {displayCards as cards,displayTerm} from '/src/card-display-de.js';
 import {offlineImageURLs} from '/src/offline-card-images.js';
 if(window.offlineShellReady&&!(await window.offlineShellReady)){
  document.getElementById('packState').textContent='App-Version wird aktualisiert. Falls nötig, lade die Seite erneut.';
  await new Promise(()=>{});
 }
-const cards={...MINI_DECK_CARDS,...HISTORICAL_ENGINE_CARDS};
+const types={Grass:'Pflanze',Fire:'Feuer',Water:'Wasser',Lightning:'Elektro',Psychic:'Psycho',Fighting:'Kampf',Darkness:'Finsternis',Metal:'Metall',Dragon:'Drache',Colorless:'Farblos'};
+const kinds={pokemon:'Pokémon',Item:'Item',Tool:'Pokémon-Ausrüstung',Supporter:'Unterstützer',Stadium:'Stadion','Basic Energy':'Basis-Energie','Special Energy':'Spezial-Energie'};
 const cardsByImage=new Map(Object.values(cards).filter(c=>c.image).map(c=>[c.image,c]));
 const textImages=textImageCache();
 // An original text-only representation, not a recreation of card artwork.
@@ -25,11 +25,11 @@ function textCard(card){
  };
  line('OFFLINE · TEXTKARTE',48,19,'#94d5ba','bold');
  line(card.name,100,37,'#ffffff','bold');
- line([card.kind,card.type,card.hp?'KP '+card.hp:''].filter(Boolean).join(' · '),146,23);
+ line([kinds[card.kind],types[card.type],card.hp?'KP '+card.hp:''].filter(Boolean).join(' · '),146,23);
  let y=205;
- if(card.evolvesFrom){line('Aus: '+card.evolvesFrom,y,23);y+=46;}
+ if(card.evolvesFrom&&displayTerm(card.evolvesFrom)!==card.evolvesFrom){line('Aus: '+displayTerm(card.evolvesFrom),y,23);y+=46;}
  for(const attack of card.attacks||[]){line(attack.name,y,28,'#ffffff','bold');line([attack.cost?'Energie: '+attack.cost:'',attack.damage?'Schaden: '+attack.damage:''].filter(Boolean).join(' · '),y+34,21);y+=88;}
- if(card.rule&&y<540)line(card.rule,y,23);
+ if(card.ability&&y<540)line('Fähigkeit: '+card.ability,y,23);
  line('Kartenbild nicht verfügbar',579,20,'#94d5ba');
  const data=canvas.toDataURL('image/png');textImages.set(card.image,data);return data;
 }

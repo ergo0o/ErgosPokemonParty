@@ -163,9 +163,9 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
   },mode);
   if(mode==='bax'){
    await allocationPage.locator('.miniBoard [data-seat="0"][data-slot="-1"] .miniCardFace').click();
-   await allocationPage.locator('[data-mini-choice]').filter({hasText:/Super Cold|Superkälte/i}).first().click();
+   await allocationPage.locator('[data-mini-choice]').filter({hasText:/Unfassbare Kälte/i}).first().click();
   }else{
-   await allocationPage.locator('.miniBoard img[alt="Mirage Gate"]').first().click();
+   await allocationPage.locator('.miniBoard img[alt="Illusionsportal"]').first().click();
    await allocationPage.locator('#modal [data-mini-choice]').first().click();
   }
   const rows=allocationPage.locator('.miniEffectDialog .miniAllocationRows');
@@ -198,7 +198,7 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
    ]}},()=>{});
    window.searchHand=null;
   },mode);
-  await allocationPage.locator('.miniBoard img[alt="'+(mode==='irida'?'Irida':'Geheime Box')+'"]').first().click();
+  await allocationPage.locator('.miniBoard img[alt="'+(mode==='irida'?'Perla':'Geheime Box')+'"]').first().click();
   await allocationPage.locator('#modal [data-mini-choice]').first().click();
   const dialog=allocationPage.locator('.miniEffectDialog');
   if(mode==='secretBox'){
@@ -208,11 +208,11 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
   }
   await dialog.locator('.miniDraftSlot').filter({hasText:'Item'}).waitFor();
   assert.equal(await dialog.locator('.miniDraftSlot').count(),mode==='irida'?2:4);
-  if(mode==='irida')await dialog.locator('.miniPoolEligible').filter({hasText:'Baxcalibur'}).first().click();
-  await dialog.locator('.miniPoolEligible').filter({hasText:'Mirage Gate'}).first().click();
+  if(mode==='irida')await dialog.locator('.miniPoolEligible').filter({hasText:'Espinodon'}).first().click();
+  await dialog.locator('.miniPoolEligible').filter({hasText:'Illusionsportal'}).first().click();
   if(mode==='secretBox'){
    await dialog.locator('.miniDraftSlot').filter({hasText:'Unterstützer'}).click();
-   await dialog.locator('.miniPoolEligible').filter({hasText:'Irida'}).first().click();
+   await dialog.locator('.miniPoolEligible').filter({hasText:'Perla'}).first().click();
   }
   await dialog.locator('[data-draft-confirm]').click();
   // Public reveal is an explicit engine acknowledgement when present.
@@ -490,7 +490,7 @@ test('mobile card selections support long opposing hands, duplicate tools and gr
  for(const n of [26,2,1]){
   await start('fang',n);
   await page.locator('.miniBoard [data-seat="0"][data-slot="-1"] .miniCardFace').click();
-  await page.locator('#modal [data-mini-choice]').filter({hasText:'Fang Snipe'}).first().click();
+  await page.locator('#modal [data-mini-choice]').filter({hasText:'Rasanter Reißzahn'}).first().click();
   await confirmReveal();
   const choices=dialog.locator('.miniCardPool [data-mini-choice]');
   await choices.last().waitFor();
@@ -498,7 +498,7 @@ test('mobile card selections support long opposing hands, duplicate tools and gr
   await choices.last().click();
   await page.waitForFunction(()=>!document.querySelector('.miniBoard'));
  }
- await start('vacuum');await playTrainer('Lost Vacuum');
+ await start('vacuum');await playTrainer('Nirgendwo-Sauger');
  // Cost and removal are two distinct decisions.
  await dialog.locator('.miniPoolEligible:enabled:visible').first().click();
  await dialog.locator('[data-draft-confirm]').click();
@@ -508,7 +508,7 @@ test('mobile card selections support long opposing hands, duplicate tools and gr
  assert.equal(await target.locator('img').count(),2);await target.click();
  await page.waitForFunction(()=>window.selectionResult?.foeLost.includes('PAL/173'));
  assert.deepEqual(await page.evaluate(()=>window.selectionResult.tools),['PAL/173','PAL/173',null]);
- for(const [mode,name,count] of [['retrieval','Energy Retrieval',2],['palpad','Pal Pad',2],['superior','Superior Energy Retrieval',4],['arven','Arven',2]]){
+ for(const [mode,name,count] of [['retrieval','Energie-Zugewinn',2],['palpad','Adressbuch',2],['superior','Hochwertiger Energie-Zugewinn',4],['arven','Pepper',2]]){
   await start(mode);await playTrainer(name);
   if(mode==='superior'){
    await dialog.locator('.miniDraftSlot').first().waitFor();
@@ -519,8 +519,8 @@ test('mobile card selections support long opposing hands, duplicate tools and gr
   await dialog.locator('.miniDraftSlot').first().waitFor();
   assert.equal(await dialog.locator('.miniDraftSlot').count(),count,mode);
   if(mode==='arven'){
-   await dialog.locator('.miniPoolEligible').filter({hasText:'Energy Retrieval'}).click();
-   await dialog.locator('.miniPoolEligible').filter({hasText:'Bravery Charm'}).click();
+   await dialog.locator('.miniPoolEligible').filter({hasText:'Energie-Zugewinn'}).click();
+   await dialog.locator('.miniPoolEligible').filter({hasText:'Amulett der Tapferkeit'}).click();
   }else for(let i=0;i<count;i++)await dialog.locator('.miniPoolEligible:enabled:visible').first().click();
   await dialog.locator('[data-draft-confirm]').click();
   await confirmReveal();
@@ -533,7 +533,7 @@ test('mobile card selections support long opposing hands, duplicate tools and gr
  }
  for(const n of [1,4]){
   await start('bax',n);await page.locator('.miniBoard [data-seat="0"][data-slot="-1"] .miniCardFace').click();
-  await page.locator('#modal [data-mini-choice]').filter({hasText:/Super Cold|Superkälte/i}).first().click();
+  await page.locator('#modal [data-mini-choice]').filter({hasText:/Unfassbare Kälte/i}).first().click();
   const add=dialog.getByRole('button',{name:'Energie hinzufügen'});
   await add.first().waitFor();
   for(let i=0;i<n;i++)await add.nth(i%2).click();
@@ -541,7 +541,7 @@ test('mobile card selections support long opposing hands, duplicate tools and gr
   await page.waitForFunction(n=>window.selectionResult?.energy.flat().length===n,n);
   assert.deepEqual(await page.evaluate(()=>window.selectionResult.energy.map(a=>a.length)),[Math.ceil(n/2),Math.floor(n/2)]);
  }
- await start('fortune');await playTrainer('Miss Fortune Sisters');
+ await start('fortune');await playTrainer('Banditenschwestern');
  await dialog.locator('.miniPublicCards').waitFor();
  assert.equal(await dialog.locator('[data-mini-revealed]').count(),5);
  await confirmReveal();await page.waitForFunction(()=>window.selectionResult!==null);

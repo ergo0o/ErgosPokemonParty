@@ -1,10 +1,9 @@
 import { standardPrefersFirst } from './standard-tcg-start.js';
 import { STANDARD_TCG_DECKS } from './standard-tcg-decks.js';
-import { MINI_DECKS, MINI_DECK_CARDS } from './mini-tcg-catalog.js';
+import { MINI_DECKS } from './mini-tcg-catalog.js';
 import { HISTORICAL_TRAINING_DECKS } from './historical-training.js';
-import { HISTORICAL_ENGINE_CARDS } from './bst-paf-engine-cards.js';
-const cards={...MINI_DECK_CARDS,...HISTORICAL_ENGINE_CARDS};
-import { cardOf, createMiniTcgMatch, energyUnits, field, maxHp, miniHandRestriction, miniRetreatLocked, remainingHp, retreatCost } from './mini-tcg-match.js';
+import {displayCards as cards,displayCardOf as cardOf,displayActionAttack,displayDeckName} from './card-display-de.js';
+import { createMiniTcgMatch, energyUnits, field, maxHp, miniHandRestriction, miniRetreatLocked, remainingHp, retreatCost } from './mini-tcg-match.js';
 import { miniVisibleGame, newMiniLog, projectMiniOnline } from './mini-tcg-replay-core.js';
 import { chooseMiniTcgAction } from './mini-tcg-opponent.js';
 import { miniDifficulties, resolveMiniDecks } from './mini-tcg-play-options.js';
@@ -20,7 +19,7 @@ let starterPreview = null;
 const localHistorical = () => !online && Boolean(match?.state.historical);
 
 const starterPreviews = ['BRS/26', 'BRS/94', 'BRS/8', 'BRS/79', 'DLR/3', 'DLR/75', 'MEG/75', 'MEG/56'];
-const deckLabel = deck => deck.name + (deck.type ? ' (' + deck.type + ')' : '');
+const deckLabel = deck => displayDeckName(deck) + (deck.type ? ' (' + deck.type + ')' : '');
 const arenaDecks=[...MINI_DECKS,...STANDARD_TCG_DECKS,...HISTORICAL_TRAINING_DECKS];
 const deckLabels = Object.fromEntries(arenaDecks.map(deck => [deck.id, deckLabel(deck)]));
 const h = value => escapeStat(String(value));
@@ -31,7 +30,7 @@ const image = (id, cls = '', decorative = false) => '<img class="' + cls + '" dr
 
 const prompts = {
   summon: 'Wähle bis zu zwei farblose Pokémon aus deinem Ablagestapel.',
-  tachyon: 'Tachyon Bits: Wähle ein gegnerisches Pokémon für zwei Schadensmarken oder verzichte.',
+  tachyon: 'Tachyonen-Teilchen: Wähle ein gegnerisches Pokémon für zwei Schadensmarken oder verzichte.',
   moveCountersFrom: 'Wähle ein Pokémon, von dem du Schadensmarken verschieben möchtest.',
   moveCountersTo: 'Wähle ein anderes Pokémon für die Schadensmarken.',
   foeHand: 'Wähle eine Karte aus der aufgedeckten gegnerischen Hand.',
@@ -484,7 +483,7 @@ function actionName(a, prompt) {
   switch (a.kind) {
     case 'prize': return 'Preiskarte '+(a.index+1);
     case 'attack':
-    case 'attackChoice': return a.attack.name;
+    case 'attackChoice': return displayActionAttack(a);
     case 'ability': return cards[a.card].ability;
     case 'play':
     case 'stadium': return title + ' spielen';
@@ -721,9 +720,9 @@ async function play(index, announcement) {
     if (signal.aborted) return;
   }
   if (announcement) message = announcement;
-  else if (prompt === 'lockAttack') message = a.attack.name + ' ist gesperrt.';
+  else if (prompt === 'lockAttack') message = displayActionAttack(a) + ' ist gesperrt.';
   else if (prompt === 'action') {
-    if (a.kind === 'attack') message = (player ? 'Computer · ' : 'Du · ') + a.attack.name;
+    if (a.kind === 'attack') message = (player ? 'Computer · ' : 'Du · ') + displayActionAttack(a);
     else if (a.kind === 'retreat') message = cardOf(a.target).name + ' rückt nach.';
     else message = '';
   }
@@ -842,7 +841,7 @@ function publicRevealDialog(decision) {
   const headings = {
     opponentHand: 'Gegnerische Handkarten für Poltergeist', inspect: 'Aufgedeckte Handkarten',
     top: 'Die obersten Karten werden aufgedeckt', bottom: 'Die untersten Karten werden aufgedeckt',
-    mill: 'Karten kommen auf den Ablagestapel', fortune: 'Aufgedeckte Karten von Miss Fortune Sisters', recover: 'Karten aus dem Ablagestapel', search: 'Diese Karten wurden im Deck gefunden',
+    mill: 'Karten kommen auf den Ablagestapel', fortune: 'Aufgedeckte Karten der Banditenschwestern', recover: 'Karten aus dem Ablagestapel', search: 'Diese Karten wurden im Deck gefunden',
   };
   const destinationNames = { discard: 'Ablagestapel', deck: 'Zurück ins Deck', hand: 'Auf die Hand' };
   const slots = revealed.map((id, index) => '<button type="button" data-mini-revealed="' + index + '" aria-label="' +
@@ -1036,9 +1035,9 @@ function attackLockDialog(decision) {
   const areas = layout?.provisional ? null : layout?.attacks;
   const choices = options.map(({ attack, attackIndex }, index) => {
     const area = areas?.[attackIndex];
-    return area ? cardHit(area, attack.name, 'data-mini-choice="' + index + '"', 'attack') : '';
+    return area ? cardHit(area, displayActionAttack({attack,target}), 'data-mini-choice="' + index + '"', 'attack') : '';
   }).join('');
-  const replacements = options.flatMap(({ attack, attackIndex }, index) => areas?.[attackIndex] ? [] : [button(index, attack.name)]).join('');
+  const replacements = options.flatMap(({ attack, attackIndex }, index) => areas?.[attackIndex] ? [] : [button(index, displayActionAttack({attack,target}))]).join('');
   return '<dialog class="miniEffectDialog miniAttackLockDialog" aria-labelledby="miniEffectTitle"><h2 id="miniEffectTitle">' +
     h(promptText(decision)) + '</h2>' + pokemonPreview(target, choices) +
     (replacements ? '<div class="miniModalActions">' + replacements + '</div>' : '') + '</dialog>';
@@ -1785,7 +1784,7 @@ export function openMiniTcgReplay(log) {
     const action = d?.options[index];
     if (!action) throw Error('Ungültiger Spielzug im Protokoll.');
     const description = {
-      attack: action.attack?.name, play: cards[action.card]?.name, evolve: cards[action.card]?.name,
+      attack: displayActionAttack(action), play: cards[action.card]?.name, evolve: cards[action.card]?.name,
       attach: 'Energie anlegen', prize: 'Preiskarte ziehen', end: 'Zug beenden',
       retreat: 'Rückzug', promote: 'Neues aktives Pokémon', useStadium: 'Stadion einsetzen', ability: 'Fähigkeit einsetzen',
     }[action.kind] ?? 'Auswahl bestätigt';

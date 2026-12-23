@@ -1,7 +1,4 @@
-import { MINI_DECK_CARDS } from './mini-tcg-catalog.js';
-import { HISTORICAL_ENGINE_CARDS } from './bst-paf-engine-cards.js';
-const cards={...MINI_DECK_CARDS,...HISTORICAL_ENGINE_CARDS};
-import { cardOf } from './mini-tcg-match.js';
+import {displayCards as cards,displayCardOf as cardOf} from './card-display-de.js';
 
 const thinkMs = 950;
 const flyMs = 950;
