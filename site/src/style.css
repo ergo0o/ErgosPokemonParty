@@ -1022,3 +1022,10 @@ button.miniCardHit:hover, button.miniCardHit:focus-visible {
 .miniCounterToken:hover,.miniCounterToken:focus-visible{background:#bc363b}
 
 .miniCounterPreview,.miniCounterPreview .miniPlacedCounter{pointer-events:none}.miniCounterPreview .miniPlacedCounter:disabled{opacity:1;color:#fff;background:#a82b30}
+
+/* Large revealed hands and duplicate attached tools use independent tiles. */
+.miniDirectSelection .miniCardPool{grid-template-columns:repeat(auto-fill,minmax(min(92px,100%),1fr));max-height:min(62dvh,590px);overscroll-behavior:contain}
+.miniDirectSelection .miniCardPool button{min-height:44px;touch-action:manipulation}
+.miniVacuumSelection .miniCardPool{grid-template-columns:repeat(auto-fill,minmax(min(156px,100%),1fr))}
+.miniVacuumPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;width:100%}
+.miniVacuumPair img{min-width:0}

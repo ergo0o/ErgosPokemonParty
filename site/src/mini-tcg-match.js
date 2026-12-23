@@ -427,7 +427,7 @@ function rulesFor(state) {
       }
       const view = state.motion && (state.online || player.index === 0) ? { kind: 'grid', zone, cards: pool.slice() } : null;
       return choose(player, prompt, options, {
-        optional, context, source: r.source, view, force: Boolean(view && options.length && zone === 'deck'),
+        optional, context, source: r.source, view, force: Boolean(view && options.length && (zone === 'deck'||(!state.online&&player.index===0&&context?.batchKind==='baxcalibur'))),
         showEmpty: Boolean(view && optional && pool.length && zone === 'deck'),
       });
     },

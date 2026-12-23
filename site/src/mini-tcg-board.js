@@ -842,7 +842,7 @@ function publicRevealDialog(decision) {
   const headings = {
     opponentHand: 'Gegnerische Handkarten für Poltergeist', inspect: 'Aufgedeckte Handkarten',
     top: 'Die obersten Karten werden aufgedeckt', bottom: 'Die untersten Karten werden aufgedeckt',
-    mill: 'Karten kommen auf den Ablagestapel', recover: 'Karten aus dem Ablagestapel', search: 'Diese Karten wurden im Deck gefunden',
+    mill: 'Karten kommen auf den Ablagestapel', fortune: 'Aufgedeckte Karten von Miss Fortune Sisters', recover: 'Karten aus dem Ablagestapel', search: 'Diese Karten wurden im Deck gefunden',
   };
   const destinationNames = { discard: 'Ablagestapel', deck: 'Zurück ins Deck', hand: 'Auf die Hand' };
   const slots = revealed.map((id, index) => '<button type="button" data-mini-revealed="' + index + '" aria-label="' +
@@ -850,7 +850,7 @@ function publicRevealDialog(decision) {
     '<small>' + h(cards[id].name) + '</small><span>' + h(destinationNames[destinations?.[index]] ?? '') + '</span></button>').join('');
   return '<dialog class="miniEffectDialog miniCardSelection miniPublicReveal" aria-labelledby="miniEffectTitle">' +
     '<p class="miniSelectionSource">' + h(seatLabel(shownBy) + (source ? ' · ' + cards[source].name : '')) +
-    '</p><h2 id="miniEffectTitle">' + h(headings[label]) + '</h2><div class="miniPublicCards">' + slots + '</div>' +
+    '</p><h2 id="miniEffectTitle">' + h(headings[label]??'Aufgedeckte Karten') + '</h2>' + (source==='ASR/50'&&label==='inspect'&&!revealed.some(id=>['Item','Tool','Supporter','Stadium'].includes(cards[id].kind))?'<p>Keine Trainerkarte auf der gegnerischen Hand.</p>':'') + '<div class="miniPublicCards">' + slots + '</div>' +
     '<div class="miniSelectionActions">' + button(0, 'Weiter', 'primary') + '</div></dialog>';
 }
 
@@ -892,12 +892,16 @@ function searchPlan(d) {
     return {labels:['Pflanzen-Pokémon / Energie 1','Pflanzen-Pokémon / Energie 2'],filters:[generic,generic]};
   if(d.prompt==='discard'&&d.view.zone==='hand'&&c.selectionLimit>1&&(c.selectionStep??0)===0)return {labels:Array.from({length:c.selectionLimit},(_,i)=>'Abwerfen '+(i+1)),filters:Array(c.selectionLimit).fill(generic),required:true};
   if(d.context?.primalTurbo&&d.prompt==='searchEnergyAttach'&&c.selectionStep===0)return {labels:['Spezial-Energie 1','Spezial-Energie 2'],filters:[generic,generic]};
-  if(rule==='Superior Energy Retrieval'&&d.prompt==='recover'&&d.view.zone==='discard'&&c.selectionStep===0&&c.selectionLimit>1)return {labels:Array.from({length:c.selectionLimit},(_,i)=>'Basis-Energie '+(i+1)),filters:Array(c.selectionLimit).fill(generic),required:true};
+  if(['Energy Retrieval','Superior Energy Retrieval','Pal Pad'].includes(rule)&&['recover','recycle'].includes(d.prompt)&&d.view.zone==='discard'&&c.selectionStep===0&&c.selectionLimit>1){
+    const count=Math.min(c.selectionLimit,legal.size),label=rule==='Pal Pad'?'Unterstützer ':'Basis-Energie ';
+    return {labels:Array.from({length:count},(_,i)=>label+(i+1)),filters:Array(count).fill(generic),required:rule==='Superior Energy Retrieval'};
+  }
   if(d.view.zone!=='deck'||d.view.kind==='peek')return null;
   if(rule==="Ciphermaniac's Codebreaking")return {labels:['Obere Karte','Untere Karte'].slice(0,d.view.cards.length),filters:[generic,generic],required:true};
   if(rule==='Dawn')return {labels:['Basis-Pokémon','Phase-1-Pokémon','Phase-2-Pokémon'],filters:[stage(0),stage(1),stage(2)],separate:true};
   if(rule==='Hilda')return {labels:['Entwicklungs-Pokémon','Energie'],filters:[id=>pokemon(id)&&cards[id].stage>0,energy],separate:true};
   if(rule==="Colress's Tenacity")return {labels:['Stadion','Energie'],filters:[kind('Stadium'),energy],separate:true};
+  if(rule==='Arven'&&c.batchStep===0)return {labels:['Item','Pokémon-Ausrüstung'],filters:[kind('Item'),kind('Tool')],separate:true};
   if(rule==='Irida'&&(c.batchStep??0)===0)return {labels:['Wasser-Pokémon','Item'],filters:[id=>pokemon(id)&&cards[id].type==='Water',kind('Item')],separate:true};
   if(rule==='Secret Box'&&(c.batchStep??0)===0)return {labels:['Item','Pokémon-Ausrüstung','Unterstützer','Stadion'],filters:['Item','Tool','Supporter','Stadium'].map(kind),separate:true};
   if(rule==="Brock's Scouting")return {labels:['Pokémon','Weiteres Basis-Pokémon'],filters:[generic,stage(0)],brock:true};
@@ -906,7 +910,7 @@ function searchPlan(d) {
   return null;
 }
 function bindSelectionDraft(dialog, decision) {
-  const pool=dialog.querySelector('.miniCardPool');if(!pool)return;
+  const pool=dialog.querySelector('.miniCardPool');if(!pool||!decision.view)return;
   const pass=decision.options.findIndex(a=>a.kind==='pass');
   const plan=searchPlan(decision);
   const labels=plan?.labels??[decision.prompt==='searchBench'?'Basis-Pokémon':'Karte'];
@@ -1040,11 +1044,36 @@ function attackLockDialog(decision) {
     (replacements ? '<div class="miniModalActions">' + replacements + '</div>' : '') + '</dialog>';
 }
 
+// These decisions already carry the exact legal options. Do not rebuild them
+// from the hand, card IDs or a draft: duplicates may have different owners.
+function directCardChoices(decision) {
+  const vacuum=decision.prompt==='lostVacuum';
+  const options=decision.options.map((a,index)=>{
+    if(a.kind==='pass')return '';
+    const target=a.target;
+    let label=cards[a.card].name,body=image(a.card,'',true);
+    if(vacuum){
+      if(target){
+        const owner=match.state.players[target.owner];
+        const position=owner.active?.id===target.id?'Aktiv':'Bankplatz '+(owner.bench.findIndex(u=>u?.id===target.id)+1);
+        label+=' · '+(target.owner===0?'Eigenes Pokémon':'Gegnerisches Pokémon')+' · '+position+' · '+cardOf(target).name;
+        body='<span class="miniVacuumPair">'+body+image(target.stack.at(-1),'',true)+'</span>';
+      }else label+=' · Stadion';
+    }
+    return '<button type="button" class="miniPoolEligible" data-mini-choice="'+index+'" aria-label="'+h(label)+'">'+body+'<small>'+h(label)+'</small></button>';
+  }).join('');
+  const pass=decision.options.findIndex(a=>a.kind==='pass');
+  return '<dialog class="miniEffectDialog miniCardSelection miniDirectSelection'+(vacuum?' miniVacuumSelection':'')+'" aria-labelledby="miniEffectTitle"><p class="miniSelectionSource">'+h(cards[decision.source].name)+'</p><h2 id="miniEffectTitle">'+h(promptText(decision))+'</h2>'+
+    '<div class="miniCardPool">'+options+'</div>'+
+    (pass>=0?'<div class="miniSelectionActions">'+button(pass,'Auswahl abschliessen','primary')+'</div>':'')+'</dialog>';
+}
+
 function effectDialog(decision) {
   if(decision?.prompt==='moveCounterCount')return '';
   if (decision?.prompt === 'lockAttack') return attackLockDialog(decision);
   if (decision?.prompt === 'mulliganReveal') return mulliganDialog(decision);
   if (decision?.prompt === 'publicReveal') return publicRevealDialog(decision);
+  if (['foeHand','lostVacuum'].includes(decision?.prompt)) return directCardChoices(decision);
   if (!decision?.source || choosingUnits(decision)) return '';
   if (decision.view) return cardSelection(decision);
   const id = decision.source;

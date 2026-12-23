@@ -84,7 +84,9 @@ const vPokemon=u=>/ V(?:MAX|STAR)?$/.test(u);
 function* revealHandChoice(r,filter,max,optional=false){
   yield* r.reveal(r.q,r.q.hand.slice(),{zone:'hand',label:'inspect'});
   for(let i=0;i<max;i++){
-    const pick=yield* r.choose(r.p,'foeHand',r.q.hand.flatMap((card,index)=>filter(card)?[{kind:'card',card,index,zone:'hand'}]:[]),{optional});
+    // Local human selection must remain explicit even when only one eligible card remains.
+    const force=Boolean(r.state.motion&&!r.state.online&&r.p.index===0&&!optional);
+    const pick=yield* r.choose(r.p,'foeHand',r.q.hand.flatMap((card,index)=>filter(card)?[{kind:'card',card,index,zone:'hand'}]:[]),{optional,force});
     if(!pick)break;r.q.discard.push(r.remove(r.q.hand,pick.index));
   }
 }
@@ -99,6 +101,10 @@ export const trainers = {
   }),
   'Miss Fortune Sisters':effect(r=>r.q.deck.length>0,function* (r){
     const pool=r.takeDeckCards(r.q,5);const discarded=[];
+    // A human choosing items already sees the entire pool. Without a choice
+    // (or when the computer chooses) explicitly show all five public cards.
+    if(!r.state.online&&(r.p.index!==0||!pool.some(id=>r.cards[id].kind==='Item')))
+      yield* r.reveal(r.q,pool,{label:'fortune'});
     while(pool.some(id=>r.cards[id].kind==='Item')){const pick=yield* r.pickLookedAtCards(r.p,'millItems',pool,id=>r.cards[id].kind==='Item',{optional:true});if(!pick)break;discarded.push(r.remove(pool,pick.index));}
     yield* r.reveal(r.q,discarded,{label:'mill',destinations:discarded.map(()=> 'discard')});r.q.discard.push(...discarded);r.q.deck.push(...pool);r.shuffle(r.q.deck);
   }),
@@ -197,7 +203,7 @@ export const trainers = {
 
   Arven: effect(deckHasCards,function* (r){
     const found=[];
-    for(const kind of ['Item','Tool'])yield* take(r,'deck','searchHand',id=>r.cards[id].kind===kind,1,id=>found.push(id),{optional:true});
+    for(const [step,kind] of ['Item','Tool'].entries())yield* take(r,'deck','searchHand',id=>r.cards[id].kind===kind,1,id=>found.push(id),{optional:true,context:{batchKind:'arven',batchStep:step,batchLimit:2}});
     yield* finishSearch(r,found);
   }),
   'Level Ball': search((r,id)=>r.pokemon(id)&&r.cards[id].hp<=90),

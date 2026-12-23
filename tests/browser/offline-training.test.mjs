@@ -443,3 +443,105 @@ test('installed offline app activates a fresh shell only after old windows close
  await context.setOffline(true);await next.reload({waitUntil:'domcontentloaded'});
  assert.match(await next.locator('p').innerText(),/ergo-offline-v2/);
 });
+
+test('mobile card selections support long opposing hands, duplicate tools and grouped recovery actions',{timeout:120000},async t=>{
+ const html=`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/src/style.css"><link rel="stylesheet" href="/src/historical-zone.css"><main id="home"></main><dialog id="modal"><button id="close">Schliessen</button><div id="modalContent"></div></dialog><script>
+ window.$=id=>document.getElementById(id);window.path=x=>'/public/'+x;
+ window.escapeStat=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ window.applyOwnBackground=()=>{};window.info=(html,cls='')=>{const d=document.createElement('div');d.innerHTML=html;$('modalContent').className=cls;$('modalContent').replaceChildren(d);if(!$('modal').open)$('modal').showModal();return d;};$('close').onclick=()=>$('modal').close();
+ </script><script type="module">import '/src/hand-gesture.js';import {startStandardTutorial} from '/src/mini-tcg-board.js';window.startSelectionFixture=startStandardTutorial;</script>`;
+ const server=createServer(async(req,res)=>{
+  const path=new URL(req.url,'http://localhost').pathname;
+  if(path==='/'){res.writeHead(200,{'Content-Type':'text/html'});return res.end(html);}
+  if(!path.startsWith('/src/')){res.writeHead(404);return res.end();}
+  try{const file=resolve(site,'.'+path);res.writeHead(200,{'Content-Type':types[extname(file)]});res.end(await readFile(file));}catch{res.writeHead(404);res.end();}
+ });
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>{server.closeAllConnections();server.close();});
+ const origin='http://127.0.0.1:'+server.address().port;
+ const browser=await chromium.launch({headless:true,args:['--no-sandbox'],...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{})});t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:360,height:740},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+ await page.route('**/*',route=>route.request().resourceType()==='image'?route.fulfill({status:200,contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="140"/>'}):route.continue());
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(origin);await page.waitForFunction(()=>typeof window.startSelectionFixture==='function');
+ const start=async(mode,n=0)=>page.evaluate(async({mode,n})=>{
+  const mon=(id,energy=[],tool)=>({stack:[id],energy,...(tool?{tool}:{})});
+  const p={active:mon('LOR/130'),bench:[],hand:[],discard:[],deck:Array(20).fill('SVE/5'),prizes:Array(6).fill('SVE/5'),lostZone:[]};
+  const q={active:mon('LOR/130'),bench:[],hand:[],discard:[],deck:Array(20).fill('SVE/5'),prizes:Array(6).fill('SVE/5'),lostZone:[]};
+  if(mode==='fang'){p.active=mon('ASR/50',['BRS/151']);q.hand=[...Array(n).fill('SVI/171'),'SVE/5'];}
+  if(mode==='vacuum'){p.hand=['LOR/162','SVE/5'];p.active=mon('LOR/130',[],'PAL/173');q.active=mon('LOR/130',[],'PAL/173');q.bench=[mon('LOR/130',[],'PAL/173')];}
+  if(mode==='retrieval'){p.hand=['SVI/171'];p.discard=['SVE/3','SVE/3','SVE/5'];}
+  if(mode==='superior'){p.hand=['PAL/189','SVI/194','SVI/194'];p.discard=['SVE/3','SVE/3','SVE/5','SVE/5'];}
+  if(mode==='palpad'){p.hand=['SVI/182'];p.discard=['OBF/186','OBF/186','PAL/185'];}
+  if(mode==='arven'){p.hand=['OBF/186'];p.deck=['SVE/5','SVI/171','PAL/173',...Array(18).fill('SVE/5')];}
+  if(mode==='bax'){p.active=mon('PAL/60');p.bench=[mon('PAL/61')];p.hand=Array(n).fill('SVE/3');}
+  if(mode==='fortune'){p.hand=['LOR/164'];q.deck=Array(20).fill('SVE/5');}
+  window.selectionResult=null;
+  await window.startSelectionFixture({decks:['dragapult-hammers','dragapult-hammers'],hint:'Selection fixture',goal:state=>{
+    const [p,q]=state.players;window.selectionResult={hand:p.hand.slice(),discard:p.discard.slice(),deck:p.deck.slice(),foeHand:q.hand.slice(),foeDiscard:q.discard.slice(),tools:[p.active.tool,q.active.tool,q.bench[0]?.tool],foeLost:q.lostZone.slice(),energy:[p.active.energy.slice(),p.bench[0]?.energy.slice()]};
+    return mode!=='bax'||p.active.energy.length+(p.bench[0]?.energy.length??0)===n;
+  },onFinish:()=>{},scenario:{turn:4,players:[p,q]}},()=>{});
+ },{mode,n});
+ const dialog=page.locator('.miniEffectDialog');
+ const playTrainer=async name=>{await page.locator('.miniBoard img[alt="'+name+'"]').first().click();await page.locator('#modal [data-mini-choice]').first().click();};
+ const confirmReveal=async()=>{await dialog.locator('.miniPublicCards').waitFor();await dialog.locator('.miniSelectionActions [data-mini-choice]').click();};
+ // The actual option index, not card ID, must remain clickable after a long scroll.
+ for(const n of [26,2,1]){
+  await start('fang',n);
+  await page.locator('.miniBoard [data-seat="0"][data-slot="-1"] .miniCardFace').click();
+  await page.locator('#modal [data-mini-choice]').filter({hasText:'Fang Snipe'}).first().click();
+  await confirmReveal();
+  const choices=dialog.locator('.miniCardPool [data-mini-choice]');
+  await choices.last().waitFor();
+  assert.equal(await choices.count(),n);
+  await choices.last().click();
+  await page.waitForFunction(()=>!document.querySelector('.miniBoard'));
+ }
+ await start('vacuum');await playTrainer('Lost Vacuum');
+ // Cost and removal are two distinct decisions.
+ await dialog.locator('.miniPoolEligible:enabled:visible').first().click();
+ await dialog.locator('[data-draft-confirm]').click();
+ const tools=dialog.locator('.miniVacuumPair');
+ await tools.first().waitFor();assert.equal(await tools.count(),3);
+ const target=dialog.getByRole('button',{name:/Gegnerisches Pokémon · Bankplatz 1/});
+ assert.equal(await target.locator('img').count(),2);await target.click();
+ await page.waitForFunction(()=>window.selectionResult?.foeLost.includes('PAL/173'));
+ assert.deepEqual(await page.evaluate(()=>window.selectionResult.tools),['PAL/173','PAL/173',null]);
+ for(const [mode,name,count] of [['retrieval','Energy Retrieval',2],['palpad','Pal Pad',2],['superior','Superior Energy Retrieval',4],['arven','Arven',2]]){
+  await start(mode);await playTrainer(name);
+  if(mode==='superior'){
+   await dialog.locator('.miniDraftSlot').first().waitFor();
+   assert.equal(await dialog.locator('.miniDraftSlot').count(),2);
+   for(let i=0;i<2;i++)await dialog.locator('.miniPoolEligible:enabled:visible').first().click();
+   await dialog.locator('[data-draft-confirm]').click();
+  }
+  await dialog.locator('.miniDraftSlot').first().waitFor();
+  assert.equal(await dialog.locator('.miniDraftSlot').count(),count,mode);
+  if(mode==='arven'){
+   await dialog.locator('.miniPoolEligible').filter({hasText:'Energy Retrieval'}).click();
+   await dialog.locator('.miniPoolEligible').filter({hasText:'Bravery Charm'}).click();
+  }else for(let i=0;i<count;i++)await dialog.locator('.miniPoolEligible:enabled:visible').first().click();
+  await dialog.locator('[data-draft-confirm]').click();
+  await confirmReveal();
+  await page.waitForFunction(()=>window.selectionResult!==null);
+  const result=await page.evaluate(()=>window.selectionResult);
+  if(mode==='retrieval')assert.equal(result.hand.filter(id=>id==='SVE/3').length,2);
+  if(mode==='palpad')assert.equal(result.deck.filter(id=>id==='OBF/186').length,2);
+  if(mode==='superior')assert.equal(result.hand.filter(id=>id==='SVE/3').length,2);
+  if(mode==='arven')assert.ok(result.hand.includes('SVI/171')&&result.hand.includes('PAL/173'));
+ }
+ for(const n of [1,4]){
+  await start('bax',n);await page.locator('.miniBoard [data-seat="0"][data-slot="-1"] .miniCardFace').click();
+  await page.locator('#modal [data-mini-choice]').filter({hasText:/Super Cold|Superkälte/i}).first().click();
+  const add=dialog.getByRole('button',{name:'Energie hinzufügen'});
+  await add.first().waitFor();
+  for(let i=0;i<n;i++)await add.nth(i%2).click();
+  await dialog.getByRole('button',{name:'Energien anlegen',exact:true}).click();
+  await page.waitForFunction(n=>window.selectionResult?.energy.flat().length===n,n);
+  assert.deepEqual(await page.evaluate(()=>window.selectionResult.energy.map(a=>a.length)),[Math.ceil(n/2),Math.floor(n/2)]);
+ }
+ await start('fortune');await playTrainer('Miss Fortune Sisters');
+ await dialog.locator('.miniPublicCards').waitFor();
+ assert.equal(await dialog.locator('[data-mini-revealed]').count(),5);
+ await confirmReveal();await page.waitForFunction(()=>window.selectionResult!==null);
+ assert.deepEqual(errors,[]);
+});
