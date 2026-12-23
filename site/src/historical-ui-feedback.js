@@ -283,7 +283,7 @@ function targetFor(event){
   return '[data-unit="'+event.unit+'"] .miniSlotCard';
 }
 function labelFor(event){
-  const signature={bossOrders:'↕ Boss',phantomDive:'✦ Phantom Dive',lostMine:'◉ Lost Mine',starRequiem:'✧ Star Requiem',itchyPollen:'✿ Itchy Pollen'};
+  const signature={bossOrders:'↕ Befehl vom Boss',phantomDive:'✦ Phantomsturzflug',lostMine:'◉ Nirgendwo-Mine',starRequiem:'✧ Sternenrequiem',itchyPollen:'✿ Juckende Pollen'};
   if(Object.hasOwn(signature,event.kind))return signature[event.kind];
   const amount=Number.isSafeInteger(event.amount)&&event.amount>0?event.amount:null;
   if(event.kind==='conditionDamage')return amount?(event.condition==='stadium'?'Stadion':conditionSymbols[event.condition]??'')+' −'+amount:'';
