@@ -587,7 +587,7 @@ export const abilities = {
   }),
   'SIT/147':effect(r=>r.p.deck.some(id=>r.cards[id].kind==='Special Energy'),function* (r){
     const pick=yield* r.pickUnits(r.p,'accelerate',r.field(r.p),false,{primalTurbo:true});
-    for(let i=0;i<2;i++){const e=yield* r.pickCards(r.p,'searchEnergyAttach','deck',id=>r.cards[id].kind==='Special Energy',true,{target:pick.target,primalTurbo:true});if(!e)break;r.attach(pick.target,r.takeDeckCard(r.p,e.index),'deck');}r.shuffle(r.p.deck);
+    for(let i=0;i<2;i++){const e=yield* r.pickCards(r.p,'searchEnergyAttach','deck',id=>r.cards[id].kind==='Special Energy',true,{target:pick.target,primalTurbo:true,selectionLimit:2,selectionStep:i});if(!e)break;r.attach(pick.target,r.takeDeckCard(r.p,e.index),'deck');}r.shuffle(r.p.deck);
   }),
   'SIT/139':effect(r=>!r.p.vstarUsed&&r.space(r.p)>0&&r.p.discard.some(id=>r.pokemon(id)&&r.cards[id].type==='Colorless'&&!r.cards[id].ruleBox),function* (r){
     r.p.vstarUsed=true;yield* take(r,'discard','summon',id=>r.pokemon(id)&&r.cards[id].type==='Colorless'&&!r.cards[id].ruleBox,Math.min(2,r.space(r.p)),id=>r.bench(r.p,id),{optional:true});
