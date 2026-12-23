@@ -481,3 +481,27 @@ test('Archeops selects two special energies for one fixed recipient',()=>{
  for(let i=0;i<2;i++){assert.equal(g.decision.prompt,'searchEnergyAttach');assert.equal(g.decision.context.selectionStep,i);assert.equal(g.decision.context.target.id,target.id);assert.ok(!g.decision.options.some(a=>a.card==='SVE/5'));g.dispatch(g.decision.options.findIndex(a=>a.card==='BRS/151'));}
  assert.deepEqual(target.energy,['BRS/151','BRS/151']);assert.deepEqual(p.active.energy,[]);
 });
+
+test('Superior Energy Retrieval excludes newly discarded energy and exposes recovery budget',()=>{
+ const mon=id=>({stack:[id],energy:[]});
+ const g=createMiniTcgMatch(['dragapult-hammers','dragapult-hammers'],{format:'standard',random:()=>.1,tutorialScenario:{turn:4,players:[
+ {active:mon('LOR/130'),bench:[],hand:['PAL/189','SVE/2','SVE/2'],discard:['SVE/3','SVE/5'],deck:Array(20).fill('SVE/5'),prizes:Array(6).fill('SVE/5'),lostZone:[]},
+ {active:mon('LOR/130'),bench:[],hand:[],discard:[],deck:Array(20).fill('SVE/5'),prizes:Array(6).fill('SVE/5'),lostZone:[]}]}});
+ const p=g.state.players[0],i=g.decision.options.findIndex(a=>a.kind==='play'&&a.card==='PAL/189');assert.ok(i>=0);g.dispatch(i);
+ while(g.decision.prompt==='discard')g.dispatch(0);
+ assert.equal(g.decision.prompt,'recover');assert.equal(g.decision.context.selectionLimit,2);
+ assert.ok(!g.decision.options.some(a=>a.card==='SVE/2'));
+ g.dispatch(g.decision.options.findIndex(a=>a.card==='SVE/3'));
+ if(g.decision.prompt==='recover')g.dispatch(g.decision.options.findIndex(a=>a.card==='SVE/5'));
+ assert.ok(p.hand.includes('SVE/3')&&p.hand.includes('SVE/5'));assert.equal(p.discard.filter(id=>id==='SVE/2').length,2);
+});
+test('Archeops selects two special energies for the same recipient',()=>{
+ const mon=id=>({stack:[id],energy:[]});
+ const g=createMiniTcgMatch(['dragapult-hammers','dragapult-hammers'],{format:'standard',random:()=>.1,tutorialScenario:{turn:4,players:[
+ {active:mon('SIT/147'),bench:[mon('LOR/130')],hand:[],discard:[],deck:['BRS/151','BRS/151',...Array(20).fill('SVE/5')],prizes:Array(6).fill('SVE/5'),lostZone:[]},
+ {active:mon('LOR/130'),bench:[],hand:[],discard:[],deck:Array(20).fill('SVE/5'),prizes:Array(6).fill('SVE/5'),lostZone:[]}]}});
+ const p=g.state.players[0],i=g.decision.options.findIndex(a=>a.kind==='ability'&&a.card==='SIT/147');assert.ok(i>=0);g.dispatch(i);
+ g.dispatch(g.decision.options.findIndex(a=>a.target?.id===p.bench[0].id));
+ for(let step=0;step<2;step++){assert.equal(g.decision.prompt,'searchEnergyAttach');assert.equal(g.decision.context.selectionStep,step);assert.ok(!g.decision.options.some(a=>a.card==='SVE/5'));g.dispatch(g.decision.options.findIndex(a=>a.card==='BRS/151'));}
+ assert.deepEqual(p.bench[0].energy,['BRS/151','BRS/151']);assert.deepEqual(p.active.energy,[]);
+});
