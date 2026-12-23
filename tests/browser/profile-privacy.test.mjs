@@ -8,7 +8,7 @@ import {pokemonAccountName} from '../../site/src/pokemon-account-names.js';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const profileKey='tcg-v21-profiles',prefix='party-profile-recovery:v2:';
 const scriptNames=['party-transport.js','accounts.js','progress.js','swiss-ui.js','menu.js'];
-const files=new Map([...scriptNames,'pokemon-account-names.js'].map(n=>['/'+n,readFileSync(new URL('../../site/src/'+n,import.meta.url),'utf8')]));
+const files=new Map([...scriptNames,'pokemon-account-names.js','historical-deck-library.js','historical-training.js','bst-par-decks.js','bst-paf-engine-cards.js','mini-tcg-catalog.js','card-display-de.js','standard-tcg-library.js','standard-tcg-decks.js'].map(n=>['/'+n,readFileSync(new URL('../../site/src/'+n,import.meta.url),'utf8')]));
 // Real production account, transport and menu scripts, with a minimal isolated page
 // shell and a deterministic HTTP API. No production credentials or gameplay assets.
 const html=`<!doctype html><meta charset="utf-8"><main id="home"><div class="hero"><select id="account"></select></div></main><main id="arena" hidden></main><dialog id="modal"><div id="modalContent"></div></dialog><script>
@@ -184,4 +184,38 @@ test('online login and menu keep retro chrome readable on mobile and desktop',as
   assert.deepEqual(style,{fontLoaded:true,title:true,tileRadius:'2px',bodyFont:false,fits:true});
   await context.close();
  }
+});
+
+test('historical format has the same deck overview navigation and all 23 visual strategy guides',async t=>{
+ const f=await fixture(t),{context,p}=await f.page({viewport:{width:390,height:844}});
+ await f.login(p,'Pikachu');
+ await p.locator('.arenaNav [data-nav=computer]').click();
+ await p.locator('.menuTile[data-nav=standard]').click();
+ await p.locator('#partyFormat').selectOption('BST-PAF');
+ assert.equal(await p.locator('#historicalTraining .menuTile[data-nav=historicalSetup]').isVisible(),true);
+ assert.equal(await p.locator('#standardOptions').isVisible(),false);
+ await p.locator('.menuTile[data-nav=historicalDecks]').click();
+ const entries=p.locator('[data-historical-deck]');
+ await entries.first().waitFor();
+ assert.equal(await entries.count(),23);
+ for(const entry of await entries.all()){
+  await entry.locator('summary').click();
+  await entry.locator('[data-historical-card]').first().waitFor();
+  assert.equal(await entry.locator('[data-historical-card]').evaluateAll(nodes=>nodes.reduce((n,e)=>n+Number(e.dataset.quantity),0)),60);
+  assert.equal(await entry.locator('h3').filter({hasText:'Spielplan'}).count(),1);
+  assert.equal(await entry.locator('h3').filter({hasText:'Gegnerische Decks'}).count(),1);
+  await entry.locator('summary').click();
+ }
+ await entries.first().locator('summary').click();
+ await entries.first().locator('[data-historical-card]').first().click();
+ await p.locator('.deckLibraryDetail img').waitFor();
+ await p.evaluate(()=>document.querySelector('#modal').close());
+ await p.locator('.menuTop [data-nav=standard]').click();
+ assert.equal(await p.locator('#partyFormat').inputValue(),'BST-PAF');
+ await p.locator('#partyFormat').selectOption('TEF-DLR');
+ assert.equal(await p.locator('#historicalTraining').isVisible(),false);
+ await p.locator('.menuTile[data-nav=standardDecks]').click();
+ await p.locator('.miniDecks details').first().waitFor();
+ assert.equal(await p.locator('.miniDecks details').count(),8);
+ await context.close();
 });
