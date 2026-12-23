@@ -24,10 +24,16 @@ jobs:
         with:
           node-version: '22'
           package-manager-cache: false
+      - name: Reproduce reported seeds
+        env:
+          HISTORICAL_SEEDS: '270108,420113'
+        run: node scripts/historical-isolated.mjs baseline/site/src 116 replay.json both ${{ matrix.focus }}
       - name: Paired comparison
         run: node scripts/historical-isolated.mjs baseline/site/src 116 results.json both ${{ matrix.focus }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: historical-${{ matrix.focus }}
-          path: results.json
+          path: |
+            results.json
+            replay.json
