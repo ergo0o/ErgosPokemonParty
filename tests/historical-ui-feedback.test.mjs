@@ -469,6 +469,7 @@ test('Superior Energy Retrieval excludes newly discarded energies and exposes ex
  const p=g.state.players[0];const play=g.decision.options.findIndex(a=>a.kind==='play'&&a.card==='PAL/189');assert.ok(play>=0);g.dispatch(play);
  while(g.decision.prompt==='discard')g.dispatch(0);
  for(let i=0;i<4&&g.decision.prompt==='recover';i++){assert.equal(g.decision.prompt,'recover');assert.equal(g.decision.context.selectionLimit,4);assert.equal(g.decision.context.selectionStep,i);assert.ok(!g.decision.options.some(a=>a.card==='SVE/2'));g.dispatch(0);}
+ while(g.decision?.prompt==='reveal')g.dispatch(0);
  assert.deepEqual(p.hand.filter(id=>id==='SVE/3'||id==='SVE/5').sort(),['SVE/3','SVE/3','SVE/5','SVE/5']);assert.equal(p.discard.filter(id=>id==='SVE/2').length,2);
 });
 test('Archeops selects two special energies for one fixed recipient',()=>{
@@ -493,6 +494,7 @@ test('Superior Energy Retrieval excludes newly discarded energy and exposes reco
  assert.ok(!g.decision.options.some(a=>a.card==='SVE/2'));
  g.dispatch(g.decision.options.findIndex(a=>a.card==='SVE/3'));
  if(g.decision.prompt==='recover')g.dispatch(g.decision.options.findIndex(a=>a.card==='SVE/5'));
+ while(g.decision?.prompt==='reveal')g.dispatch(0);
  assert.ok(p.hand.includes('SVE/3')&&p.hand.includes('SVE/5'));assert.equal(p.discard.filter(id=>id==='SVE/2').length,2);
 });
 test('Archeops selects two special energies for the same recipient',()=>{
