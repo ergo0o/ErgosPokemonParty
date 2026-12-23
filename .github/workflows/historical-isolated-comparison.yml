@@ -10,14 +10,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        focus: [banette, zoroark-toolbox]
+        focus: [zoroark-toolbox]
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - uses: actions/checkout@v6
         with:
-          ref: 8394df733fd382a1679ab0474709fe00b17be553
+          ref: 1907c987d401367567594d5579abbdc6226b8351
           path: baseline
           persist-credentials: false
       - uses: actions/setup-node@v6
