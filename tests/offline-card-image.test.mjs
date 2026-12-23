@@ -9,6 +9,7 @@ test('all playable decks have exact original Limitless PNG URLs including previe
  assert.equal(all.length,424);
  assert.deepEqual(['historical','standard','mini'].map(f=>offlineImageURLs(f).length),[230,127,93]);
  assert.equal(new Set(all).size,424);
+ for(const url of all)assert.match(url,/_R_DE_LG\.png$/,`Non-German card image: ${url}`);
 });
 test('build uses correct original Limitless image paths, refuses arbitrary resources',()=>{
  const first=new URL(all[0]).pathname;

@@ -10,7 +10,7 @@ export function offlineImageURLs(format='all'){
  if(!decks)throw Error('Unbekanntes Trainingsformat');
  return [...new Set(decks.flatMap(d=>[...Object.keys(d.cards),...(d.preview?[d.preview]:[])].map(id=>{
   const img=cards[id]?.image;
-  if(!img||!img.startsWith(LIMITLESS_ORIGIN+'/tpci/')||!img.endsWith('.png'))throw Error('Fehlendes Kartenbild: '+id);
+  if(!img||!img.startsWith(LIMITLESS_ORIGIN+'/tpci/')||!/_R_DE_LG\.png$/.test(img))throw Error('Fehlendes deutsches Kartenbild: '+id);
   return img;
  })))];
 }

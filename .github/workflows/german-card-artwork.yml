@@ -1,0 +1,28 @@
+name: German card artwork verification
+on:
+  push:
+    paths:
+      - 'site/src/bst-paf-engine-cards.js'
+      - 'site/src/mini-tcg-catalog.js'
+      - 'site/src/offline-card-images.js'
+      - 'scripts/download-offline-cards.mjs'
+      - 'lib/offline-card-image.js'
+      - '.github/workflows/german-card-artwork.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: node --test tests/offline-card-image.test.mjs
+      - run: sudo apt-get update -qq && sudo apt-get install -y webp
+      - run: node scripts/download-offline-cards.mjs

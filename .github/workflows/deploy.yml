@@ -44,9 +44,9 @@ jobs:
           curl --fail --silent --show-error --retry 5 --retry-all-errors https://ergos-pokemon-party-private.pages.dev/ -o /dev/null
       - name: Verify deployed offline image
         run: |
-          curl --fail --silent --show-error --max-time 25 'https://ergos-pokemon-party-private.pages.dev/offline/card-images/tpci/FST/FST_113_R_EN_LG.png' -o /tmp/offline-card-test.png
+          curl --fail --silent --show-error --max-time 25 'https://ergos-pokemon-party-private.pages.dev/offline/card-images/tpci/FST/FST_113_R_DE_LG.png' -o /tmp/offline-card-test.png
           node -e "const b=require('node:fs').readFileSync('/tmp/offline-card-test.png');if(b.readUInt32BE(0)!==0x89504e47)throw Error('Expected PNG');console.log('Live Limitless PNG received:',b.length,'bytes')"
-          curl --fail --silent --show-error --max-time 25 'https://ergos-pokemon-party-private.pages.dev/offline/card-images/tpci/FST/FST_113_R_EN_LG.webp' -o /tmp/offline-card-test.webp
+          curl --fail --silent --show-error --max-time 25 'https://ergos-pokemon-party-private.pages.dev/offline/card-images/tpci/FST/FST_113_R_DE_LG.webp' -o /tmp/offline-card-test.webp
           node -e "const b=require('node:fs').readFileSync('/tmp/offline-card-test.webp');if(b.toString('ascii',8,12)!=='WEBP'||b.length>120000)throw Error('Expected compact WebP');console.log('Live compact artwork received:',b.length,'bytes')"
       - name: Verify live offline app revision
         run: |

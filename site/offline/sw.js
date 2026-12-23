@@ -38,6 +38,12 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const key of await caches.keys())if(key.startsWith('ergo-offline-')&&key.endsWith('-core')&&key!==CORE)await caches.delete(key);
  await caches.delete('ergo-offline-media-v1');await caches.delete('ergo-offline-media-v2'); // remove padded opaque media from older installations
+ // Retain valid German downloads, but release obsolete English artwork.
+ const media=await caches.open(MEDIA);
+ for(const request of await media.keys()){
+  const url=new URL(request.url);
+  if(remoteCard(url)&&/_R_EN(?:_LG)?\.png$/.test(url.pathname))await media.delete(request);
+ }
  await self.clients.claim();
 })()));
 self.addEventListener('fetch',e=>{

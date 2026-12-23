@@ -90,6 +90,7 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  const saved=await page.evaluate(async()=>{const media=await caches.open('ergo-offline-media-v3');return (await media.keys()).length;});
  assert.equal(saved,424);
  assert.equal(new Set(relayRequests).size,424);
+ assert.ok(relayRequests.every(path=>/_R_DE_LG\.webp$/.test(path)),'all cached playable artwork must be German');
  assert.match(await page.locator('#allPackState').innerText(),/424 \/ 424/);
  assert.equal(await page.evaluate(async()=>{const c=await caches.open('ergo-offline-media-v3');const keys=await c.keys();let n=0;for(const k of keys){const r=await c.match(k);if(r.type!=='opaque'&&(await r.blob()).size>0)n++;}return n;}),424);
  assert.ok(!served.some(path=>path.startsWith('/api/')));
@@ -412,7 +413,7 @@ test('installed offline app activates a fresh shell only after old windows close
  const page=await context.newPage();await page.goto(origin+'/offline/');
  await page.evaluate(async()=>{await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});await navigator.serviceWorker.ready;});
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
- await page.evaluate(async()=>{const media=await caches.open('ergo-offline-media-v3');await media.put('/fixture-media',new Response('retained'));});
+ await page.evaluate(async()=>{const media=await caches.open('ergo-offline-media-v3');await media.put('/fixture-media',new Response('retained'));await media.put('https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/FST/FST_113_R_EN_LG.png',new Response('obsolete'));await media.put('https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/FST/FST_113_R_DE_LG.png',new Response('retained German'));});
  version='ergo-offline-v2';
  await page.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update();});
  await page.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration())?.waiting);
@@ -440,6 +441,7 @@ test('installed offline app activates a fresh shell only after old windows close
  await next.waitForFunction(()=>document.querySelector('p')?.textContent==='ergo-offline-v2',null,{timeout:30000}).catch(async error=>{throw new Error('Updated shell not visible: '+JSON.stringify(await next.evaluate(async()=>({body:document.body?.innerText,build:document.querySelector('meta[name=offline-build]')?.content,controller:navigator.serviceWorker.controller?.state,caches:await caches.keys()}))) ,{cause:error});});
  assert.match(await next.locator('p').innerText(),/ergo-offline-v2/);
  assert.equal(await next.evaluate(async()=>{const c=await caches.open('ergo-offline-media-v3');return (await c.match('/fixture-media')).text();}),'retained');
+ assert.deepEqual(await next.evaluate(async()=>{const c=await caches.open('ergo-offline-media-v3');const base='https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/FST/FST_113_R_';return [!!await c.match(base+'EN_LG.png'),await (await c.match(base+'DE_LG.png')).text()];}),[false,'retained German']);
  await context.setOffline(true);await next.reload({waitUntil:'domcontentloaded'});
  assert.match(await next.locator('p').innerText(),/ergo-offline-v2/);
 });
