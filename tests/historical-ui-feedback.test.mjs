@@ -460,3 +460,24 @@ test('Mirage Gate attaches different basic energy types to independent targets',
  }
  assert.notEqual(g.decision?.prompt,'searchEnergyAttach');
 });
+
+test('Superior Energy Retrieval excludes newly discarded energies and exposes exact recovery budget',()=>{
+ const mon=id=>({stack:[id],energy:[]});
+ const g=createMiniTcgMatch(['dragapult-hammers','dragapult-hammers'],{format:'standard',random:()=>.1,tutorialScenario:{turn:4,players:[
+ {active:mon('LOR/130'),bench:[],hand:['PAL/189','SVE/2','SVE/2'],discard:['SVE/3','SVE/5','SVE/3','SVE/5'],deck:Array(20).fill('SVE/5'),prizes:Array(6).fill('SVE/5'),lostZone:[]},
+ {active:mon('LOR/130'),bench:[],hand:[],discard:[],deck:Array(20).fill('SVE/5'),prizes:Array(6).fill('SVE/5'),lostZone:[]}]}});
+ const p=g.state.players[0];const play=g.decision.options.findIndex(a=>a.kind==='play'&&a.card==='PAL/189');assert.ok(play>=0);g.dispatch(play);
+ while(g.decision.prompt==='discard')g.dispatch(0);
+ for(let i=0;i<4;i++){assert.equal(g.decision.prompt,'recover');assert.equal(g.decision.context.selectionLimit,4);assert.equal(g.decision.context.selectionStep,i);assert.ok(!g.decision.options.some(a=>a.card==='SVE/2'));g.dispatch(0);}
+ assert.deepEqual(p.hand.filter(id=>id==='SVE/3'||id==='SVE/5').sort(),['SVE/3','SVE/3','SVE/5','SVE/5']);assert.equal(p.discard.filter(id=>id==='SVE/2').length,2);
+});
+test('Archeops selects two special energies for one fixed recipient',()=>{
+ const mon=id=>({stack:[id],energy:[]});
+ const g=createMiniTcgMatch(['dragapult-hammers','dragapult-hammers'],{format:'standard',random:()=>.1,tutorialScenario:{turn:4,players:[
+ {active:mon('SIT/147'),bench:[mon('LOR/130')],hand:[],discard:[],deck:['BRS/151','BRS/151','SVE/5',...Array(20).fill('SVE/5')],prizes:Array(6).fill('SVE/5'),lostZone:[]},
+ {active:mon('LOR/130'),bench:[],hand:[],discard:[],deck:Array(20).fill('SVE/5'),prizes:Array(6).fill('SVE/5'),lostZone:[]}]}});
+ const p=g.state.players[0],target=p.bench[0];const a=g.decision.options.findIndex(a=>a.kind==='ability'&&a.card==='SIT/147');assert.ok(a>=0);g.dispatch(a);
+ g.dispatch(g.decision.options.findIndex(a=>a.target?.id===target.id));
+ for(let i=0;i<2;i++){assert.equal(g.decision.prompt,'searchEnergyAttach');assert.equal(g.decision.context.selectionStep,i);assert.equal(g.decision.context.target.id,target.id);assert.ok(!g.decision.options.some(a=>a.card==='SVE/5'));g.dispatch(g.decision.options.findIndex(a=>a.card==='BRS/151'));}
+ assert.deepEqual(target.energy,['BRS/151','BRS/151']);assert.deepEqual(p.active.energy,[]);
+});
