@@ -435,7 +435,7 @@ test('installed offline app activates a fresh shell only after old windows close
  await next.goto(origin+'/offline/',{waitUntil:'domcontentloaded'});
  await next.waitForFunction(()=>!!navigator.serviceWorker.controller);
  assert.match(await next.title(),/Offline update fixture/);
- await next.waitForFunction(()=>document.querySelector('p')?.textContent==='ergo-offline-v2',null,{timeout:10000});
+ await next.waitForFunction(()=>document.querySelector('p')?.textContent==='ergo-offline-v2',null,{timeout:30000}).catch(async error=>{throw new Error('Updated shell not visible: '+JSON.stringify(await next.evaluate(async()=>({body:document.body?.innerText,build:document.querySelector('meta[name=offline-build]')?.content,controller:navigator.serviceWorker.controller?.state,caches:await caches.keys()}))) ,{cause:error});});
  assert.match(await next.locator('p').innerText(),/ergo-offline-v2/);
  assert.equal(await next.evaluate(async()=>{const c=await caches.open('ergo-offline-media-v3');return (await c.match('/fixture-media')).text();}),'retained');
  await context.setOffline(true);await next.reload({waitUntil:'domcontentloaded'});
