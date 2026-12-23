@@ -12,7 +12,7 @@ const remoteCard=url=>url.protocol==='https:'&&url.hostname==='limitlesstcg.nyc3
 // CacheStorage presence alone is not proof that an image survived intact.
 // Check the readable WebP container before counting it or skipping a repair.
 async function readableWebP(response){
- if(!response?.ok||response.headers.get('Content-Type')!=='image/webp')return null;
+ if(!response?.ok||response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()!=='image/webp')return null;
  let bytes;try{bytes=await response.arrayBuffer();}catch{return null;}
  if(bytes.byteLength<20||bytes.byteLength>120000)return null;
  const data=new Uint8Array(bytes),tag=(offset)=>String.fromCharCode(...data.subarray(offset,offset+4));
@@ -120,11 +120,20 @@ async function inspectMedia(cache,href,type,hash){
   return await withTransfer(async()=>{
    const source=new URL(href);
    const path='/offline/card-images'+source.pathname.replace(/\.png$/,'.webp');
-   const response=await fetch(path,{credentials:'omit',signal:AbortSignal.timeout(25000)});
-   const bytes=await readableWebP(response);
-   if(!bytes)throw Error('Ungültiges oder nicht verfügbares Bild');
-   await cache.put(href,new Response(bytes,{headers:{'Content-Type':'image/webp'}}));
-   return {ok:true};
+   // A transient CDN error or truncated response must not permanently
+   // invalidate a pack. Retrying is shared across tabs by mediaJob.
+   for(let attempt=0;attempt<3;attempt++){
+    try{
+     const response=await fetch(path,{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(25000)});
+     const bytes=await readableWebP(response);
+     if(!bytes)throw Error('Ungültiges oder nicht verfügbares Bild');
+     await cache.put(href,new Response(bytes,{headers:{'Content-Type':'image/webp'}}));
+     return {ok:true};
+    }catch(err){
+     if(err?.name==='QuotaExceededError'||attempt===2)throw err;
+     await new Promise(resolve=>setTimeout(resolve,300*(attempt+1)));
+    }
+   }
   });
  }catch(err){return {ok:false,quota:err?.name==='QuotaExceededError'};}
 }

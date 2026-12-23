@@ -491,7 +491,7 @@ function* settleKnockouts(state) {
   for (const player of state.players) {
     const prizes = losses[1 - player.index].reduce((sum, unit) => sum + (state.format === 'standard' ? Math.max(0, (cardOf(unit).prizeValue ?? 1) + Number(unit.extraPrizeTurn===state.turn&&!state.inCheckup) - Number(state.stadium?.id !== 'TWM/153' && unit.tool === 'JTG/151' && cardOf(unit).species.startsWith("Lillie's ") && unit.attackDamageKnockoutTurn === state.turn && !state.inCheckup)) : 1), 0);
     for (let i = 0; i < prizes && player.prizes.length; i++) {
-      const choice = yield* choose(player, 'prize', player.prizes.map((_, index) => ({ kind: 'prize', index })));
+      const choice = yield* choose(player, 'prize', player.prizes.map((_, index) => ({ kind: 'prize', index })), {context:{finalPrize:prizes-i>=player.prizes.length}});
       player.hand.push(remove(player.prizes, choice.index));
       state.motion?.push({ kind: 'prize', player: player.index, index: choice.index });
     }
@@ -858,6 +858,12 @@ function* playMatch(state, openingHands, prepared = false) {
     state.current = 1 - state.current;
   }
   return state.result;
+}
+
+// Only ordinary knockout prize awards with no remaining choice are automatic.
+export function automaticFinalPrizeIndex(decision) {
+  return decision?.prompt==='prize'&&decision.context?.finalPrize===true&&decision.options.length&&decision.options.every(a=>a.kind==='prize')
+    ? decision.options.length-1 : -1;
 }
 
 export function createMiniTcgMatch(deckIds, { random = Math.random, first = 0, tiebreaker = false, captureMotion = false, openingHands, online = false, deckLists, format = 'mini', tutorialScenario = null, historical = false } = {}) {

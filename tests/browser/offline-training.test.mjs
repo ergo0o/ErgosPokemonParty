@@ -11,7 +11,7 @@ const site=fileURLToPath(new URL('../../site/',import.meta.url));
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp','.woff':'font/woff'};
 test('mobile offline PWA caches the independent shell and card pack, reloads and starts a historical match without network',{timeout:210000},async t=>{
  const png=await readFile(resolve(site,'offline/icon-192.png'));
- const served=[],cdnRequests=[],relayRequests=[];
+ const served=[],cdnRequests=[],relayRequests=[],firstAttempts=new Set(),simulatedFailures=new Set();
  const webp=Buffer.from('UklGRqwBAABXRUJQVlA4IKABAABQCgCdASogACAAPlEkj0WjoiEUBAA4BQSyAFiPmhzHQXIDBAP0A9kn9AMsA/W70qvYrb4HdJxnamVeWbmpf578ue5mjpBjKGzg4mB01PHOnOtdrV38AjhgzyoAAP7/VmL6KMdmul+BLalOw/91ITx4KRl/d+t6DISq7L+TRkdNb/6V/b8dBxXsSsYmywQGH7Ped/49/DiUTH55AFHSzR6/ieZUdZ7wX/O5RIR/160fbVatu/7fUR7vYexRfKOeZQyvMGrqBjCDVcxxE/vu93Bf+jjT+Vplj3+BSN8ADF/6Ewl9VSV/52u/h1YWTu+y+2AOw69KfiVQNg3zfnMYliwan7HH/xgPmXT8258FtkThf3+uPZXPJO9d9HNmnKdOsGPAzwqXK617xBLtsQEZqzowd5/TUrntKZukX2ozV3QXY9CYWUs//4PmKqV+3vve1IxHfjx/1fVFRfN/GWSE7vJKycW2RzW7KbQ3U3vBMuiVM1mtVlCyEpaBmD3Jpi3glLRXIC1+zd2FlX2PeRsnaZ0o7a+BmPP4wtFqQKkY+qAAAA==','base64');
  // Playwright routing does not reliably intercept requests originating inside
  // service workers on the pinned Chromium. Use a real local HTTP image origin
@@ -31,6 +31,14 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
    if(url.pathname.startsWith('/offline/card-images/')){
     const cardPath=url.pathname.slice('/offline/card-images'.length);
     relayRequests.push(cardPath);
+    if(!firstAttempts.has(cardPath)){
+     firstAttempts.add(cardPath);
+     if(simulatedFailures.size<11){
+      simulatedFailures.add(cardPath);
+      if(simulatedFailures.size<=6){res.writeHead(503);return res.end('temporary CDN error');}
+      res.writeHead(200,{'Content-Type':'image/webp'});return res.end(webp.subarray(0,24));
+     }
+    }
     const result=await fetch(cdnOrigin+cardPath);
     res.writeHead(result.status,Object.fromEntries(result.headers));return res.end(Buffer.from(await result.arrayBuffer()));
    }
@@ -87,7 +95,8 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  try{await page.locator('#packState').filter({hasText:'Offline-Paket gespeichert. Du kannst die App jetzt ohne Internet öffnen.'}).waitFor({timeout:45000});}
  catch(err){throw new Error('Offline pack status: '+await page.locator('#packState').innerText()+'; CDN requests: '+cdnRequests.length,{cause:err});}
  await peer.locator('#packState').filter({hasText:'Offline-Paket gespeichert. Du kannst die App jetzt ohne Internet öffnen.'}).waitFor({timeout:45000});
- assert.equal(relayRequests.length,424,'overlapping tabs must share network transfers');
+ assert.equal(simulatedFailures.size,11);
+ assert.equal(relayRequests.length,435,'overlapping tabs share transfers including retries of the 11 failed images');
  await peer.locator('#historicalFeedback').uncheck();
  await page.waitForFunction(()=>!document.querySelector('#historicalFeedback').checked);
  await peer.locator('#historicalFeedback').check();
@@ -103,7 +112,7 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  // Repeat the download: already stored images must not cause another relay call.
  await page.locator('#download').click();
  await page.locator('#packState').filter({hasText:'Offline-Paket gespeichert. Du kannst die App jetzt ohne Internet öffnen.'}).waitFor();
- assert.equal(relayRequests.length,424);
+ assert.equal(relayRequests.length,435);
  // A cache entry that exists but contains a damaged response must not be
  // advertised as ready. Repair only the affected entries, preserving the rest.
  const damaged=await page.evaluate(async()=>{
@@ -118,7 +127,7 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  assert.equal(await page.evaluate(async keys=>{const c=await caches.open('ergo-offline-media-v3');return (await Promise.all(keys.map(key=>c.match(key)))).filter(Boolean).length;},damaged),0);
  await page.locator('#downloadAll').click();
  await page.locator('#packState').filter({hasText:'Offline-Paket gespeichert. Du kannst die App jetzt ohne Internet öffnen.'}).waitFor({timeout:45000});
- assert.equal(relayRequests.length,426);
+ assert.equal(relayRequests.length,437);
  assert.match(await page.locator('#allPackState').innerText(),/424 \/ 424/);
 
  // Exercise the actual board's allocation controls in a deterministic tutorial fixture.
@@ -228,6 +237,20 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
   assert.ok(hand.includes('LOR/163'));
   assert.ok(hand.includes(mode==='irida'?'PAL/60':'ASR/147'));
  }
+ // Play the final attack without any network or manual prize clicks.
+ await context.setOffline(true);
+ await allocationPage.evaluate(async()=>{
+  const {startStandardTutorial}=await import('/src/mini-tcg-board.js');
+  const mon=(id,energy=[])=>({stack:[id],energy});
+  await startStandardTutorial({decks:['dragapult-hammers','dragapult-hammers'],hint:'Final prize fixture',goal:state=>{window.finalPrizeResult={winner:state.result?.winner,remaining:state.players[0].prizes.length,hand:state.players[0].hand};return state.result?.winner===0;},onFinish:()=>{},scenario:{turn:4,players:[
+   {active:mon('SVI/81',['SVE/4','SVE/4','SVE/4']),bench:[],hand:[],discard:[],deck:Array(10).fill('SVE/5'),prizes:['SVE/1','SVE/3']},
+   {active:mon('SVI/81'),bench:[mon('LOR/79')],hand:[],discard:[],deck:Array(10).fill('SVE/5'),prizes:Array(6).fill('SVE/5')}
+  ]}},()=>{});
+ });
+ await allocationPage.locator('.miniBoard [data-seat="0"][data-slot="-1"] .miniCardFace').click();
+ await allocationPage.locator('[data-mini-choice]').filter({hasText:/Photonen-Blaster|Photonenblaster|Photon Blaster/i}).first().click();
+ await allocationPage.waitForFunction(()=>window.finalPrizeResult?.winner===0);
+ assert.deepEqual(await allocationPage.evaluate(()=>window.finalPrizeResult),{winner:0,remaining:0,hand:['SVE/5','SVE/3','SVE/1']});
  await allocationPage.close();
  // Disable the connection. Fresh navigation and image rendering must use the SW.
  await context.setOffline(true);const requestsBefore=served.length,cdnBefore=cdnRequests.length;

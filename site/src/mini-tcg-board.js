@@ -3,7 +3,7 @@ import { STANDARD_TCG_DECKS } from './standard-tcg-decks.js';
 import { MINI_DECKS } from './mini-tcg-catalog.js';
 import { HISTORICAL_TRAINING_DECKS } from './historical-training.js';
 import {displayCards as cards,displayCardOf as cardOf,displayActionAttack,displayDeckName} from './card-display-de.js';
-import { createMiniTcgMatch, energyUnits, field, maxHp, miniHandRestriction, miniRetreatLocked, remainingHp, retreatCost } from './mini-tcg-match.js';
+import { automaticFinalPrizeIndex, createMiniTcgMatch, energyUnits, field, maxHp, miniHandRestriction, miniRetreatLocked, remainingHp, retreatCost } from './mini-tcg-match.js';
 import { miniVisibleGame, newMiniLog, projectMiniOnline } from './mini-tcg-replay-core.js';
 import { chooseMiniTcgAction } from './mini-tcg-opponent.js';
 import { miniDifficulties, resolveMiniDecks } from './mini-tcg-play-options.js';
@@ -727,6 +727,10 @@ async function play(index, announcement) {
     else message = '';
   }
   match.dispatch(index);
+  // Keep the decisions in the engine/replay protocol, but no player click is
+  // needed when the award takes every remaining prize. Take highest index
+  // first so all transfer animations retain their original positions.
+  for(let next; (next=automaticFinalPrizeIndex(match.decision))>=0;)match.dispatch(next);
   if (selectedStarter) starterPreview = selectedStarter;
   if (!visibleStarter(match, starterPreview)) starterPreview = null;
   const actions = match.takeMotion();
