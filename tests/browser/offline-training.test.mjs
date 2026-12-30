@@ -127,7 +127,7 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  assert.equal(await page.evaluate(async keys=>{const c=await caches.open('ergo-offline-media-v3');return (await Promise.all(keys.map(key=>c.match(key)))).filter(Boolean).length;},damaged),0);
  await page.locator('#downloadAll').click();
  await page.locator('#packState').filter({hasText:'Offline-Paket gespeichert. Du kannst die App jetzt ohne Internet öffnen.'}).waitFor({timeout:45000});
- assert.equal(relayRequests.length,456);
+ assert.equal(relayRequests.length,460);
  assert.match(await page.locator('#allPackState').innerText(),/447 \/ 447/);
 
  // Exercise the actual board's allocation controls in a deterministic tutorial fixture.

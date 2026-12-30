@@ -186,7 +186,7 @@ test('online login and menu keep retro chrome readable on mobile and desktop',as
  }
 });
 
-test('historical format has the same deck overview navigation and all 23 visual strategy guides',async t=>{
+test('historical format has the same deck overview navigation and all 24 visual strategy guides',async t=>{
  const f=await fixture(t),{context,p}=await f.page({viewport:{width:390,height:844}});
  await f.login(p,'Pikachu');
  await p.locator('.arenaNav [data-nav=computer]').click();
@@ -197,7 +197,7 @@ test('historical format has the same deck overview navigation and all 23 visual 
  await p.locator('.menuTile[data-nav=historicalDecks]').click();
  const entries=p.locator('[data-historical-deck]');
  await entries.first().waitFor();
- assert.equal(await entries.count(),23);
+ assert.equal(await entries.count(),24);
  for(const entry of await entries.all()){
   await entry.locator('summary').click();
   await entry.locator('[data-historical-card]').first().waitFor();
@@ -206,6 +206,12 @@ test('historical format has the same deck overview navigation and all 23 visual 
   assert.equal(await entry.locator('h3').filter({hasText:'Gegnerische Decks'}).count(),1);
   await entry.locator('summary').click();
  }
+ const crimson=p.locator('[data-historical-deck=crimson-mind]');
+ await crimson.locator('summary').click();
+ assert.equal(await crimson.locator('[data-historical-card]').evaluateAll(nodes=>nodes.reduce((n,e)=>n+Number(e.dataset.quantity),0)),60);
+ assert.match(await crimson.innerText(),/Eigenes Deck · BST–PAR/);
+ assert.match(await crimson.innerText(),/Schimmernde Arkana/);
+ await crimson.locator('summary').click();
  await entries.first().locator('summary').click();
  await entries.first().locator('[data-historical-card]').first().click();
  await p.locator('.deckLibraryDetail img').waitFor();
@@ -219,3 +225,4 @@ test('historical format has the same deck overview navigation and all 23 visual 
  assert.equal(await p.locator('.miniDecks details').count(),10);
  await context.close();
 });
+

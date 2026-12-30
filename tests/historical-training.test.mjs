@@ -12,13 +12,13 @@ function seeded(n){return()=>((n=Math.imul(n,1664525)+1013904223|0)>>>0)/2**32}
 function counts(list){const out={};for(const c of list)out[c]=(out[c]??0)+1;return out;}
 function owned(state,p){return [...p.hand,...p.deck,...p.prizes,...p.discard,...p.lostZone,...field(p).flatMap(u=>[...u.stack,...u.energy,...(u.tool?[u.tool]:[])]),...(state.stadium?.owner===p.index?[state.stadium.id]:[])];}
 test('historical training uses exact 60-card lists and cannot enter online or modern format',()=>{
- assert.equal(HISTORICAL_LISTS.length,23);
+ assert.equal(HISTORICAL_LISTS.length,24);
  const list=HISTORICAL_LISTS.find(d=>d.id===id);
  const d=HISTORICAL_TRAINING_DECKS.find(d=>d.id===id);
  assert.deepEqual(d.cards,Object.fromEntries(list.cards.map(c=>[c.cardId,c.count])));
  assert.throws(()=>createMiniTcgMatch(decks,{format:'standard'}));
  assert.throws(()=>createMiniTcgMatch(decks,{format:'standard',historical:true,online:true}));
- assert.equal(HISTORICAL_TRAINING_DECKS.length,23);
+ assert.equal(HISTORICAL_TRAINING_DECKS.length,24);
  for(const deck of HISTORICAL_TRAINING_DECKS){const original=HISTORICAL_LISTS.find(d=>d.id===deck.id);assert.deepEqual(deck.cards,Object.fromEntries(original.cards.map(c=>[c.cardId,c.count])));assert.equal(Object.values(deck.cards).reduce((a,b)=>a+b,0),60);}
  assert.throws(()=>createMiniTcgMatch(['giratina-lost-zone','not-a-deck'],{format:'standard',historical:true}));
  assert.ok(HISTORICAL_TRAINING_DECKS.some(x=>x.id==='mew-dte'));
@@ -373,3 +373,4 @@ test('Four new historical decks complete 160 seeded matches with exact card cons
   for(const p of m.state.players)assert.deepEqual(counts(owned(m.state,p)),HISTORICAL_TRAINING_DECKS.find(d=>d.id===p.deckId).cards);
  }
 });
+
