@@ -118,7 +118,10 @@ export function damageAmount(state, attacker, target, base, options) {
 
 function shuffle(state, items) {
   const owner = state.players.find(player => player.deck === items);
-  if (owner) { owner.knownBottom = []; owner.knownTop = []; }
+  if (owner) {
+    owner.knownBottom = []; owner.knownTop = [];
+    state.motion?.push({ kind: 'shuffleDeck', player: owner.index });
+  }
   for (let i = items.length - 1; i > 0; i--) {
     const j = Math.floor(state.random() * (i + 1));
     [items[i], items[j]] = [items[j], items[i]];
@@ -161,6 +164,7 @@ function bench(state, player, id, index = player.bench.indexOf(null)) {
   if (player.bench[index] !== null) throw new Error('Bench position is unavailable');
   const unit = newUnit(state, player.index, id);
   player.bench[index] = unit;
+  state.motion?.push({ kind: 'cardPlaced', player: player.index });
   if (state.turn > 0 && state.current === player.index && state.stadium?.id === 'MEG/127' && basic(id) && cards[id].type !== 'Darkness') {
     unit.damage += 20;
     state.motion?.push({kind:'conditionDamage',condition:'stadium',damage:20,unit:unit.id,name:cards[id].name});
@@ -638,11 +642,12 @@ function* apply(r, action) {
         r.shuffle(p.deck);
       }
       break;
-    case 'tool': target.tool = remove(p.hand, index);if(['TEF/140','PAR/159'].includes(target.tool)&&cardOf(target).ancient&&state.stadium?.id!=='TWM/153')clearMiniConditions(target);break;
+    case 'tool': target.tool = remove(p.hand, index);state.motion?.push({kind:'cardPlaced',player:p.index});if(['TEF/140','PAR/159'].includes(target.tool)&&cardOf(target).ancient&&state.stadium?.id!=='TWM/153')clearMiniConditions(target);break;
     case 'stadium': {
       const previous = state.stadium;
       if (previous) state.players[previous.owner].discard.push(previous.id);
       state.stadium = { id: remove(p.hand, index), owner: p.index };
+      state.motion?.push({kind:'cardPlaced',player:p.index});
       state.playedStadium = true;
       if(state.stadium.id==='TWM/149')for(const player of state.players)for(const unit of field(player))if(unit.energy.length)clearMiniConditions(unit);
       yield* reconcileBenches(state, cards[previous?.id]?.rule === 'Area Zero Underdepths' ? previous.owner : p.index);
@@ -650,6 +655,7 @@ function* apply(r, action) {
     }
     case 'play':
       remove(p.hand, index);
+      state.motion?.push({kind:'cardPlaced',player:p.index});
       if (cards[card].kind === 'Supporter') state.supporter = cards[card].rule;
       r.skipTrainerDiscard=false;
       yield* trainers[cards[card].rule].run(r);
@@ -746,6 +752,7 @@ function* opening(state, openingHands) {
   function* commitStarter(player) {
     const target = yield* choose(player, 'starter', player.hand.flatMap((id, i) => basic(id) ? [cardChoice(id, i, 'hand')] : []));
     player.active = newUnit(state, player.index, remove(player.hand, target.index));
+    state.motion?.push({kind:'cardPlaced',player:player.index});
   }
   while (order.every(player => !player.hand.some(basic))) {
     for (const player of order) yield* reveal(player);
@@ -771,6 +778,7 @@ function* opening(state, openingHands) {
     for (let i = 0; i < order.length; i++) {
       const player = order[i];
       player.active = newUnit(state, player.index, remove(player.hand, choices[i].index));
+      state.motion?.push({kind:'cardPlaced',player:player.index});
     }
   }
   for (const player of order) {

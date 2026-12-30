@@ -1,3 +1,4 @@
+import {miniSoundCue, playMiniSound} from './mini-tcg-sound.js';
 import {displayCards as cards,displayTerm} from './card-display-de.js';
 
 const endEase = 'cubic-bezier(.22,.72,.32,1)';
@@ -158,8 +159,9 @@ export function animateMiniSelection(root, decision, action, back, signal) {
 }
 
 export function animateMiniAction(root, state, decision, action, signal) {
-  if (decision.prompt !== 'action' || reduceMotion(root)) return null;
-  if (!['attack', 'retreat'].includes(action.kind)) return null;
+  if (decision.prompt !== 'action' || signal.aborted) return null;
+  if (action.kind === 'attack') playMiniSound('attack',signal);
+  if (reduceMotion(root) || !['attack', 'retreat'].includes(action.kind)) return null;
   const owner = decision.player;
   const active = root.querySelector(seatSlot(owner, -1) + ' .miniSlotCard');
   if (!active) return null;
@@ -241,14 +243,17 @@ export async function animateMiniCoin(root, event, signal) {
 
 export function animateMiniTransfers(root, events, back, signal, played) {
   const reduced = reduceMotion(root);
-  const moves = events.filter(event => event.kind === 'coin' || ['condition', 'conditionDamage', 'attackLock'].includes(event.kind) ||
-    (!reduced && (['prize', 'attach', 'switch', 'discardHand', 'discardAttached', 'knockout', 'returnUnit','lostPeek','lostRoute'].includes(event.kind) || (['draw', 'shuffleHand'].includes(event.kind) && event.count))));
+  const visual = event => event.kind === 'coin' || ['condition', 'conditionDamage', 'attackLock'].includes(event.kind) ||
+    (!reduced && (['prize', 'attach', 'switch', 'discardHand', 'discardAttached', 'knockout', 'returnUnit','lostPeek','lostRoute'].includes(event.kind) || (['draw', 'shuffleHand'].includes(event.kind) && event.count)));
+  const moves = events.filter(event => visual(event) || miniSoundCue(event));
   if (!moves.length) return null;
 
   return (async () => {
     for (let i=0;i<moves.length;i++) {
       const event=moves[i];
       if (signal.aborted) return;
+      playMiniSound(miniSoundCue(event),signal);
+      if (!visual(event)) continue;
       const owner = event.player;
       const { deck, hand } = deckAndHand(root, owner);
       const note = root.querySelector('.miniNote');

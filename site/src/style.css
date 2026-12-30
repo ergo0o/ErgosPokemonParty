@@ -1050,3 +1050,36 @@ button.miniCardHit:hover, button.miniCardHit:focus-visible {
 @media(max-width:600px){.miniCardPool:has(.miniPoolTile){grid-template-columns:repeat(auto-fill,minmax(min(84px,100%),1fr))}.miniVacuumSelection .miniCardPool:has(.miniPoolTile){grid-template-columns:repeat(auto-fill,minmax(min(145px,100%),1fr))}.miniReadDialog{padding:7px}.miniReadDialog .miniReadImage img{max-height:calc(95dvh - 70px)}}
 .miniAllocationCardLabel{display:flex;align-items:center;flex-wrap:wrap;gap:3px}
 .miniAllocationCardLabel .miniReadCard{display:inline-flex;align-items:center;justify-content:center;gap:3px;min-height:44px;padding:3px;font-size:.72rem;touch-action:manipulation}
+
+/* A quiet, traveling highlight outside the artwork for legal abilities. */
+@property --mini-ability-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+.miniAbilityHalo {
+  position: absolute; inset: -3px; z-index: 3; padding: 2px;
+  border-radius: 9px; border: 1px solid #e5c96caa;
+  box-shadow: 0 0 5px #e5c96c50;
+  pointer-events: none;
+}
+@supports (mask-composite: exclude) or (-webkit-mask-composite: xor) {
+  .miniAbilityHalo {
+    border: 0;
+    background: conic-gradient(from var(--mini-ability-angle), #e5c96c77 0deg,
+      #e5c96c77 238deg, #ffdc79 290deg, #fff7d1 315deg, #e5c96c77 360deg);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+    animation: miniAbilityTravel 3.6s linear infinite;
+  }
+}
+@keyframes miniAbilityTravel { to { --mini-ability-angle: 360deg; } }
+.miniResolving .miniAbilityHalo, .miniOnlineWaiting .miniAbilityHalo { display: none; }
+.miniFeedbackOff .miniAbilityHalo, [data-arena-motion="calm"] .miniAbilityHalo {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .miniAbilityHalo { animation: none; }
+}

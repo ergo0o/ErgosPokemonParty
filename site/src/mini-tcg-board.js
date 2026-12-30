@@ -1,3 +1,4 @@
+import {miniSoundKey, miniSoundEnabled, setMiniSoundEnabled} from './mini-tcg-sound.js';
 import { standardPrefersFirst } from './standard-tcg-start.js';
 import { STANDARD_TCG_DECKS } from './standard-tcg-decks.js';
 import { MINI_DECKS } from './mini-tcg-catalog.js';
@@ -1275,6 +1276,13 @@ function pokemonPreview(unit, overlay = '') {
     image(unit.stack.at(-1), 'miniInspectCard') + pokemonMarkers(unit) + overlay + '</div>' + energyBadges(unit) + '</div>';
 }
 
+// Only actual engine actions count: passive abilities, used abilities, and
+// abilities with unmet conditions are never inferred from the card's text.
+export function miniAbilityReady(decision, unit) {
+  return Boolean(unit && decision?.player === 0 && decision.prompt === 'action' &&
+    decision.options.some(action => action.kind === 'ability' && action.target === unit));
+}
+
 function slot(player, index, decision) {
   const unit = index === -1 ? player.active : player.bench[index];
   const label = index === -1 ? 'Aktiv' : 'Bank ' + (index + 1);
@@ -1292,14 +1300,15 @@ function slot(player, index, decision) {
   const effectTarget = choosingUnits(decision) ? actionsWhere(decision, a => a.target === unit)[0] : null;
   const pick = effectTarget ?? pendingTarget?.find(([action]) => action.target === unit);
   const totalCards = unit.stack.length + unit.energy.length + Number(Boolean(unit.tool));
-  const stackLabel = label + ' · ' + cards[id].name + (totalCards > 1 ? ' · ' + totalCards + ' Karten im Stapel' : '');
+  const abilityReady = player.index === 0 && !online?.replay && !online?.snapshot.spectator && miniAbilityReady(decision,unit);
+  const stackLabel = label + ' · ' + cards[id].name + (totalCards > 1 ? ' · ' + totalCards + ' Karten im Stapel' : '') + (abilityReady?' · Fähigkeit verfügbar':'');
   const retreatTarget = player.index === 0 && pendingRetreat?.choices.some(([action]) => action.target === unit);
-  return '<div class="' + cls + '"' + attributes + '><div class="miniSlotCard">' + stackLayers(unit) +
+  return '<div class="' + cls + '"' + attributes + '><div class="miniSlotCard' + (abilityReady?' miniAbilityReady':'') + '">' + stackLayers(unit) +
     '<button type="button" class="miniCardFace' + (pick || retreatTarget ? ' miniTargetReady' : '') + '"' +
     (pick ? ' data-mini-choice="' + pick[1] + '"' :
       retreatTarget ? ' data-mini-retreat-target="' + index + '"' : ' data-inspect') +
     ' aria-label="' + h(stackLabel) + '" title="' + h(pokemonDetails(unit)) + '">' + image(id) + '</button>' +
-    pokemonMarkers(unit) + '</div>' + (match.state.format==='standard'?'<span class="miniPokemonName" title="'+h(cards[id].name)+'">'+h(cards[id].name)+'</span>':'') + energyBadges(unit) + '</div>';
+    pokemonMarkers(unit) + (abilityReady?'<span class="miniAbilityHalo" aria-hidden="true"></span>':'') + '</div>' + (match.state.format==='standard'?'<span class="miniPokemonName" title="'+h(cards[id].name)+'">'+h(cards[id].name)+'</span>':'') + energyBadges(unit) + '</div>';
 }
 
 function benchRow(player, decision) {
@@ -1617,12 +1626,22 @@ function syncFeedbackPreference(){
   root.classList.toggle('miniFeedbackOff',!enabled);
   if(!enabled)clearFeedback(root);
 }
+function syncSoundPreference(){
+  const toggle=root?.querySelector('[data-sound-toggle]');
+  if(!toggle)return;
+  const enabled=miniSoundEnabled();
+  toggle.setAttribute('aria-pressed',String(enabled));
+  toggle.textContent='Ton: '+(enabled?'An':'Aus');
+}
 globalThis.window?.addEventListener('storage',event=>{
   if(event.key===feedbackKey||event.key===null)syncFeedbackPreference();
+  if(event.key===miniSoundKey||event.key===null)syncSoundPreference();
   if(event.key===arenaPreferenceKey||event.key===null)syncArenaPreferences();
 });
 globalThis.document?.addEventListener('visibilitychange',()=>{if(document.hidden)clearFeedback(root);});
 function bind(decision) {
+  const sound=root.querySelector('[data-sound-toggle]');
+  if(sound)sound.onclick=()=>{setMiniSoundEnabled(!miniSoundEnabled());syncSoundPreference();};
   const toggle=root.querySelector('[data-feedback-toggle]');
   if(toggle)toggle.onclick=()=>{
     setFeedbackEnabled(!feedbackEnabled());syncFeedbackPreference();
@@ -1759,7 +1778,7 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
     }
   }
   applyOwnBackground(root,state.format==='standard'&&state.stadium?null:gameSettings.background??null);
-  const effectsOn=feedbackEnabled();
+  const effectsOn=feedbackEnabled(),soundOn=miniSoundEnabled();
   root.classList.toggle('miniFeedbackOff',!effectsOn);
   const [own, foe] = state.players;
   root.classList.toggle('miniStandardArena',state.format==='standard');
@@ -1787,6 +1806,7 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
     '<div class="miniMessage"><p role="status"><strong class="miniNotice">' + h(status()) + '</strong>' +
     '<span class="miniNote">' + h(note) + '</span></p><div class="miniMessageActions">' +
     (state.format==='standard'&&!online?.replay?'<button type="button" data-feedback-toggle aria-pressed="'+effectsOn+'">Effekte: '+(effectsOn?'An':'Aus')+'</button>'+arenaSettingsMarkup():'') +
+    (!online?.replay?'<button type="button" data-sound-toggle aria-pressed="'+soundOn+'">Ton: '+(soundOn?'An':'Aus')+'</button>':'') +
     basicButtons.map(([a, i]) => button(i, actionName(a, decision.prompt), 'primary')).join('') +
     (pendingRetreat || pendingTarget ? '<button type="button" data-mini-target-cancel>Abbrechen</button>' : '') + finish + '</div></div>' +
     practiceHint(decision) + '<div class="miniField miniFieldZones' + (state.format === 'standard' ? ' standardTcgField' : '') + (state.historical?' historicalTcgField':'') + '">' +

@@ -498,6 +498,11 @@ test('mobile card selections support long opposing hands, duplicate tools and gr
  const page=await browser.newPage({viewport:{width:360,height:740},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
  await page.route('**/*',route=>route.request().resourceType()==='image'?route.fulfill({status:200,contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="140"/>'}):route.continue());
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.addInitScript(()=>{
+  window.cardSounds=0;
+  const original=AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start=function(...args){window.cardSounds++;return original.apply(this,args);};
+ });
  await page.goto(origin);await page.waitForFunction(()=>typeof window.startSelectionFixture==='function');
  const start=async(mode,n=0,targetPage=page)=>targetPage.evaluate(async({mode,n})=>{
   const mon=(id,energy=[],tool)=>({stack:[id],energy,...(tool?{tool}:{})});
@@ -509,18 +514,53 @@ test('mobile card selections support long opposing hands, duplicate tools and gr
   if(mode==='superior'){p.hand=['PAL/189','SVI/194','SVI/194'];p.discard=['SVE/3','SVE/3','SVE/5','SVE/5'];}
   if(mode==='palpad'){p.hand=['SVI/182'];p.discard=['OBF/186','OBF/186','PAL/185'];}
   if(mode==='arven'){p.hand=['OBF/186'];p.deck=['SVE/5','SVI/171','PAL/173',...Array(18).fill('SVE/5')];}
+  if(mode==='ability'){
+   p.active=mon('TWM/25');p.bench=[mon('TWM/25'),mon('MEG/74'),mon('MEG/75')];
+   p.hand=['MEE/9','MEE/9','MEE/9','MEE/14'];q.active=mon('TWM/25');q.hand=['MEE/9'];
+  }
   if(mode==='inspect'){p.discard=['PAL/60','SVI/171','SVI/171'];p.lostZone=['PAL/173','OBF/186'];q.discard=['LOR/163'];q.lostZone=['ASR/147'];}
   if(mode==='bax'){p.active=mon('PAL/60');p.bench=[mon('PAL/61')];p.hand=Array(n).fill('SVE/3');}
   if(mode==='fortune'){p.hand=['LOR/164'];q.deck=Array(20).fill('SVE/5');}
   window.selectionResult=null;
   await window.startSelectionFixture({decks:['dragapult-hammers','dragapult-hammers'],hint:'Selection fixture',goal:state=>{
     const [p,q]=state.players;window.selectionResult={hand:p.hand.slice(),discard:p.discard.slice(),deck:p.deck.slice(),foeHand:q.hand.slice(),foeDiscard:q.discard.slice(),tools:[p.active.tool,q.active.tool,q.bench[0]?.tool],foeLost:q.lostZone.slice(),energy:[p.active.energy.slice(),p.bench[0]?.energy.slice()]};
-    return mode!=='bax'||p.active.energy.length+(p.bench[0]?.energy.length??0)===n;
+    return mode!=='ability'&&(mode!=='bax'||p.active.energy.length+(p.bench[0]?.energy.length??0)===n);
   },onFinish:()=>{},scenario:{turn:4,players:[p,q]}},()=>{});
  },{mode,n});
  const dialog=page.locator('.miniEffectDialog');
  const playTrainer=async(name,targetPage=page)=>{await targetPage.locator('.miniBoard img[alt="'+name+'"]').first().click();await targetPage.locator('#modal [data-mini-choice]').first().click();};
  const confirmReveal=async()=>{await dialog.locator('.miniPublicCards').waitFor();await dialog.locator('.miniSelectionActions [data-mini-choice]').click();};
+ // Legal abilities are marked on both Active and Bench; the opponent,
+ // passive Solrock and an already-used Ogerpon must not be marked.
+ await start('ability');
+ const abilitySlot=(slot)=>page.locator('.miniBoard [data-seat="0"][data-slot="'+slot+'"]');
+ const halo=slot=>abilitySlot(slot).locator('.miniAbilityHalo');
+ assert.equal(await page.locator('.miniAbilityHalo').count(),3);
+ assert.equal(await page.locator('[data-seat="1"] .miniAbilityHalo').count(),0);
+ assert.equal(await halo(2).count(),0);
+ assert.equal(await halo(-1).evaluate(el=>getComputedStyle(el).animationName),'none');
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ assert.equal(await halo(-1).evaluate(el=>getComputedStyle(el).animationName),'miniAbilityTravel');
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await abilitySlot(-1).locator('.miniCardFace').tap();
+ await page.locator('#modal [data-mini-choice]').first().tap();
+ await dialog.locator('.miniPoolEligible[data-mini-choice]').first().tap();
+ await halo(0).waitFor({state:'visible'});
+ assert.equal(await halo(-1).count(),0);
+ assert.equal(await halo(0).count(),1);
+ assert.equal(await halo(1).count(),1);
+ assert.ok(await page.evaluate(()=>window.cardSounds)>0,'card sounds played after a trusted tap');
+ await page.locator('[data-sound-toggle]').tap();
+ assert.equal(await page.locator('[data-sound-toggle]').getAttribute('aria-pressed'),'false');
+ const previousSounds=await page.evaluate(()=>window.cardSounds);
+ await abilitySlot(0).locator('.miniCardFace').tap();
+ await page.locator('#modal [data-mini-choice]').first().tap();
+ await dialog.locator('.miniPoolEligible[data-mini-choice]').first().tap();
+ await halo(1).waitFor({state:'visible'});
+ assert.equal(await halo(0).count(),0);
+ assert.equal(await page.evaluate(()=>window.cardSounds),previousSounds);
+ await page.locator('[data-sound-toggle]').tap();
+ assert.equal(await page.locator('[data-sound-toggle]').getAttribute('aria-pressed'),'true');
  // Inspect either public pile without removing or reordering any card.
  await start('inspect');
  for(const [zone,seat,ids] of [['discard',0,['SVI/171','SVI/171','PAL/60']],['lost-zone',0,['PAL/173','OBF/186']],['discard',1,['LOR/163']],['lost-zone',1,['ASR/147']]]){
