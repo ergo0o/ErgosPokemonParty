@@ -1029,3 +1029,24 @@ button.miniCardHit:hover, button.miniCardHit:focus-visible {
 .miniVacuumSelection .miniCardPool{grid-template-columns:repeat(auto-fill,minmax(min(156px,100%),1fr))}
 .miniVacuumPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;width:100%}
 .miniVacuumPair img{min-width:0}
+
+/* A card's selection and its read-only inspection are independent controls. */
+.miniCardPool>.miniPoolTile{display:grid;grid-template-rows:1fr auto;align-items:stretch;gap:4px;padding:0;border:0;border-radius:0;min-width:0}
+.miniPoolTile>.miniPoolEligible{display:grid;grid-template-rows:min-content 1fr;align-items:start;gap:4px;padding:3px;min-width:0;width:100%;touch-action:manipulation}
+.miniPoolTile>.miniReadCard{display:flex;justify-content:center;align-items:center;gap:3px;min-height:44px;width:100%;padding:4px 2px;font-size:clamp(.64rem,1.6vw,.78rem);line-height:1.15;color:#fff0c8;background:#233640;border:1px solid #8cacaa80;touch-action:manipulation}
+.miniReadCard svg{flex:0 0 20px}
+.miniReadCard:hover,.miniReadCard:focus-visible{color:#fff;background:#46616a;border-color:var(--gold)}
+.miniCardSelection .miniReadHint{font-size:.8rem;color:#dbe8e4;margin-bottom:4px}
+.miniPileGallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(82px,100%),1fr));gap:8px;min-width:min(280px,69vw);max-width:560px}
+.miniPileGallery button{padding:3px;min-width:0;min-height:44px;background:#162d37;touch-action:manipulation}
+.miniPileGallery img{display:block;width:100%;aspect-ratio:23/32;object-fit:contain}
+.miniReadDialog{width:min(560px,96vw);max-width:96vw;max-height:95dvh;padding:10px;overflow:auto;overscroll-behavior:contain;color:#f2f6f4;background:#142b34}
+.miniReadDialog::backdrop{background:#07151be8;backdrop-filter:blur(2px)}
+.miniReadDialog header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#142b34;padding:2px 0 8px}
+.miniReadDialog header h2{font-size:clamp(1rem,3vw,1.3rem);margin:0;overflow-wrap:anywhere}
+.miniReadDialog .miniReadClose{min-height:44px;flex:none;touch-action:manipulation}
+.miniReadImage{display:grid;place-items:center}
+.miniReadDialog .miniReadImage img{display:block;width:min(100%,calc((95dvh - 76px)*.71875));height:auto;max-width:100%;max-height:calc(95dvh - 76px);object-fit:contain;margin:auto}
+@media(max-width:600px){.miniCardPool:has(.miniPoolTile){grid-template-columns:repeat(auto-fill,minmax(min(84px,100%),1fr))}.miniVacuumSelection .miniCardPool:has(.miniPoolTile){grid-template-columns:repeat(auto-fill,minmax(min(145px,100%),1fr))}.miniReadDialog{padding:7px}.miniReadDialog .miniReadImage img{max-height:calc(95dvh - 70px)}}
+.miniAllocationCardLabel{display:flex;align-items:center;flex-wrap:wrap;gap:3px}
+.miniAllocationCardLabel .miniReadCard{display:inline-flex;align-items:center;justify-content:center;gap:3px;min-height:44px;padding:3px;font-size:.72rem;touch-action:manipulation}

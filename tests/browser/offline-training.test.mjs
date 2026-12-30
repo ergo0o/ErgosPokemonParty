@@ -499,7 +499,7 @@ test('mobile card selections support long opposing hands, duplicate tools and gr
  await page.route('**/*',route=>route.request().resourceType()==='image'?route.fulfill({status:200,contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="140"/>'}):route.continue());
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(origin);await page.waitForFunction(()=>typeof window.startSelectionFixture==='function');
- const start=async(mode,n=0)=>page.evaluate(async({mode,n})=>{
+ const start=async(mode,n=0,targetPage=page)=>targetPage.evaluate(async({mode,n})=>{
   const mon=(id,energy=[],tool)=>({stack:[id],energy,...(tool?{tool}:{})});
   const p={active:mon('LOR/130'),bench:[],hand:[],discard:[],deck:Array(20).fill('SVE/5'),prizes:Array(6).fill('SVE/5'),lostZone:[]};
   const q={active:mon('LOR/130'),bench:[],hand:[],discard:[],deck:Array(20).fill('SVE/5'),prizes:Array(6).fill('SVE/5'),lostZone:[]};
@@ -509,6 +509,7 @@ test('mobile card selections support long opposing hands, duplicate tools and gr
   if(mode==='superior'){p.hand=['PAL/189','SVI/194','SVI/194'];p.discard=['SVE/3','SVE/3','SVE/5','SVE/5'];}
   if(mode==='palpad'){p.hand=['SVI/182'];p.discard=['OBF/186','OBF/186','PAL/185'];}
   if(mode==='arven'){p.hand=['OBF/186'];p.deck=['SVE/5','SVI/171','PAL/173',...Array(18).fill('SVE/5')];}
+  if(mode==='inspect'){p.discard=['PAL/60','SVI/171','SVI/171'];p.lostZone=['PAL/173','OBF/186'];q.discard=['LOR/163'];q.lostZone=['ASR/147'];}
   if(mode==='bax'){p.active=mon('PAL/60');p.bench=[mon('PAL/61')];p.hand=Array(n).fill('SVE/3');}
   if(mode==='fortune'){p.hand=['LOR/164'];q.deck=Array(20).fill('SVE/5');}
   window.selectionResult=null;
@@ -518,8 +519,49 @@ test('mobile card selections support long opposing hands, duplicate tools and gr
   },onFinish:()=>{},scenario:{turn:4,players:[p,q]}},()=>{});
  },{mode,n});
  const dialog=page.locator('.miniEffectDialog');
- const playTrainer=async name=>{await page.locator('.miniBoard img[alt="'+name+'"]').first().click();await page.locator('#modal [data-mini-choice]').first().click();};
+ const playTrainer=async(name,targetPage=page)=>{await targetPage.locator('.miniBoard img[alt="'+name+'"]').first().click();await targetPage.locator('#modal [data-mini-choice]').first().click();};
  const confirmReveal=async()=>{await dialog.locator('.miniPublicCards').waitFor();await dialog.locator('.miniSelectionActions [data-mini-choice]').click();};
+ // Inspect either public pile without removing or reordering any card.
+ await start('inspect');
+ for(const [zone,seat,ids] of [['discard',0,['SVI/171','SVI/171','PAL/60']],['lost-zone',0,['PAL/173','OBF/186']],['discard',1,['LOR/163']],['lost-zone',1,['ASR/147']]]){
+  await page.locator('[data-'+zone+'="'+seat+'"]').tap();
+  const gallery=page.locator('#modal .miniPileGallery');
+  assert.deepEqual(await gallery.locator('[data-mini-read-card]').evaluateAll(els=>els.map(e=>e.dataset.miniReadCard)),ids);
+  const card=gallery.locator('[data-mini-read-card]').last();
+  const name=await card.getAttribute('aria-label');
+  await card.tap();
+  const preview=page.locator('.miniReadDialog[open]');
+  assert.equal(await preview.locator('img').getAttribute('alt'),name.replace(/ ansehen$/,''));
+  assert.equal(await preview.locator('[data-mini-choice]').count(),0);
+  const box=await preview.locator('img').boundingBox();assert.ok(box.width>250,JSON.stringify(box));
+  await preview.getByRole('button',{name:'Zurück',exact:true}).tap();
+  await preview.waitFor({state:'detached'});
+  assert.deepEqual(await gallery.locator('[data-mini-read-card]').evaluateAll(els=>els.map(e=>e.dataset.miniReadCard)),ids);
+  await page.locator('#close').tap();
+ }
+ // Search preview (also a card presently ineligible) cannot select or confirm.
+ await start('arven');await playTrainer('Pepper');
+ await dialog.locator('.miniDraftSlot').first().waitFor();
+ const item=dialog.locator('.miniPoolTile').filter({has:page.locator('[data-mini-read-card="SVI/171"]')});
+ const tool=dialog.locator('.miniPoolTile').filter({has:page.locator('[data-mini-read-card="PAL/173"]')});
+ assert.equal(await tool.locator('.miniPoolEligible').isDisabled(),true);
+ await tool.locator('.miniReadCard').tap();
+ assert.equal(await page.locator('.miniReadDialog[open] img').getAttribute('alt'),'Amulett der Tapferkeit');
+ await page.locator('.miniReadDialog[open] .miniReadClose').tap();
+ assert.equal(await dialog.locator('.miniDraftSlot img').count(),0);
+ await item.locator('.miniPoolEligible').tap();
+ assert.equal(await dialog.locator('.miniDraftSlot img').count(),1);
+ await tool.locator('.miniReadCard').tap();
+ await page.keyboard.press('Escape');
+ await page.locator('.miniReadDialog').waitFor({state:'detached'});
+ assert.equal(await dialog.evaluate(el=>el.open),true);
+ assert.equal(await dialog.locator('.miniDraftSlot img').count(),1);
+ assert.equal(await page.evaluate(()=>window.selectionResult),null);
+ await tool.locator('.miniPoolEligible').tap();
+ await dialog.locator('[data-draft-confirm]').tap();
+ await confirmReveal();
+ await page.waitForFunction(()=>window.selectionResult!==null);
+ assert.ok((await page.evaluate(()=>window.selectionResult.hand)).includes('SVI/171'));
  // The actual option index, not card ID, must remain clickable after a long scroll.
  for(const n of [26,2,1]){
   await start('fang',n);
@@ -570,11 +612,29 @@ test('mobile card selections support long opposing hands, duplicate tools and gr
   await page.locator('#modal [data-mini-choice]').filter({hasText:/Unfassbare Kälte/i}).first().click();
   const add=dialog.getByRole('button',{name:'Energie hinzufügen'});
   await add.first().waitFor();
+  await dialog.locator('.miniAllocationRows [data-mini-read-card]').first().tap();
+  await page.locator('.miniReadDialog[open] .miniReadClose').tap();
+  assert.equal(await dialog.locator('output').first().innerText(),'0');
   for(let i=0;i<n;i++)await add.nth(i%2).click();
   await dialog.getByRole('button',{name:'Energien anlegen',exact:true}).click();
   await page.waitForFunction(n=>window.selectionResult?.energy.flat().length===n,n);
   assert.deepEqual(await page.evaluate(()=>window.selectionResult.energy.map(a=>a.length)),[Math.ceil(n/2),Math.floor(n/2)]);
  }
+ const desktop=await browser.newPage({viewport:{width:1280,height:800},reducedMotion:'reduce'});
+ desktop.on('pageerror',e=>errors.push(e.message));
+ await desktop.route('**/*',route=>route.request().resourceType()==='image'?route.fulfill({status:200,contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="140"/>'}):route.continue());
+ await desktop.goto(origin);await desktop.waitForFunction(()=>typeof window.startSelectionFixture==='function');
+ await start('arven',0,desktop);await playTrainer('Pepper',desktop);
+ const desktopDialog=desktop.locator('.miniEffectDialog');
+ await desktopDialog.locator('.miniDraftSlot').first().waitFor();
+ const desktopEye=desktopDialog.locator('[data-mini-read-card="SVI/171"]');
+ await desktopEye.focus();await desktop.keyboard.press('Enter');
+ const desktopPreview=desktop.locator('.miniReadDialog[open]');
+ await desktopPreview.waitFor();assert.ok((await desktopPreview.locator('img').boundingBox()).width>380);
+ await desktop.keyboard.press('Escape');await desktopPreview.waitFor({state:'detached'});
+ assert.ok(await desktopEye.evaluate(el=>el===document.activeElement));
+ assert.equal(await desktopDialog.locator('.miniDraftSlot img').count(),0);
+ await desktop.close();
  await start('fortune');await playTrainer('Banditenschwestern');
  await dialog.locator('.miniPublicCards').waitFor();
  assert.equal(await dialog.locator('[data-mini-revealed]').count(),5);

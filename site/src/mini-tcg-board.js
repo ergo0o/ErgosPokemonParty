@@ -543,6 +543,55 @@ function inspect(id, choices, prompt, restriction) {
   if (targets) dialog.querySelector('[data-mini-pick-target]').onclick = () => chooseHandTarget(choices);
 }
 
+// Read-only preview: a separate top-layer dialog keeps the current draft,
+// scroll position and exact legal option indices intact. No play() call.
+const eyeIcon = '<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+function readCardButton(id) {
+  return '<button type="button" class="miniReadCard" data-mini-read-card="'+h(id)+'" aria-label="'+h(cards[id].name+' ansehen')+'">'+eyeIcon+'<span>Ansehen</span></button>';
+}
+function readCardTile(id,body){
+  return '<div class="miniPoolTile">'+body+readCardButton(id)+'</div>';
+}
+function openReadOnlyCard(trigger, id) {
+  const parent=trigger.closest('dialog');
+  if(!parent?.open||!cards[id]||parent.querySelector('.miniReadDialog[open]'))return;
+  const preview=document.createElement('dialog');
+  preview.className='miniReadDialog';
+  preview.setAttribute('aria-label',cards[id].name+' · Kartenansicht');
+  preview.innerHTML='<header><h2>'+h(cards[id].name)+'</h2><button type="button" class="miniReadClose" autofocus>Zurück</button></header>'+
+    '<div class="miniReadImage">'+image(id)+'</div>';
+  const close=()=>{if(preview.open)preview.close();};
+  const parentClosed=()=>close();
+  preview.querySelector('.miniReadClose').onclick=close;
+  // Escape closes only this preview; never cancels the underlying search.
+  preview.addEventListener('cancel',e=>{e.preventDefault();e.stopPropagation();close();});
+  preview.addEventListener('close',()=>{
+    parent.removeEventListener('close',parentClosed);
+    preview.remove();
+    if(trigger.isConnected&&parent.open)trigger.focus({preventScroll:true});
+  },{once:true});
+  parent.addEventListener('close',parentClosed,{once:true});
+  parent.append(preview);
+  preview.showModal();
+}
+function bindReadOnlyCards(container){
+  container.querySelectorAll('[data-mini-read-card]').forEach(control=>{
+    control.onclick=event=>{
+      event.stopPropagation();
+      openReadOnlyCard(control,control.dataset.miniReadCard);
+    };
+  });
+}
+function inspectPublicPile(player, zone){
+  const discard=zone==='discard',title=discard?'Ablagestapel':'Lost Zone';
+  const ids=(player[zone]??[]).slice();
+  if(discard)ids.reverse();
+  const content=ids.length?'<div class="miniPileGallery">'+ids.map(id=>
+    '<button type="button" data-mini-read-card="'+h(id)+'" aria-label="'+h(cards[id].name+' ansehen')+'">'+image(id,'',true)+'</button>').join('')+'</div>':
+    '<p>'+(discard?'Der Ablagestapel ist leer.':'Die Lost Zone ist leer.')+'</p>';
+  bindReadOnlyCards(info('<h2>'+h(title+' · '+seatLabel(player.index))+'</h2>'+content));
+}
+
 function inspectStadium(id, choices) {
   const area = miniStadiumEffectArea(id);
   const controls = area && choices.length ? cardHit(area, 'Stadioneffekt einsetzen',
@@ -876,7 +925,7 @@ function cardSelection(decision) {
     : view.kind === 'peek' ? 'Die markierten Karten kannst du auswählen.' : '';
   return '<dialog class="miniEffectDialog miniCardSelection" aria-labelledby="miniEffectTitle"><p class="miniSelectionSource">' +
     h(cards[source].name) + '</p><h2 id="miniEffectTitle">' + h(heading) + '</h2>' + (detail ? '<p>' + h(detail) + '</p>' : '') +
-    '<div class="miniCardPool' + (view.kind === 'peek' ? ' miniPeekPool' : '') + '">' + slots + '</div>' +
+    '<p class="miniReadHint">Karte antippen zum Auswählen · Auge zum Ansehen</p><div class="miniCardPool' + (view.kind === 'peek' ? ' miniPeekPool' : '') + '">' + slots + '</div>' +
     (pass >= 0 ? '<div class="miniSelectionActions">' + button(pass, 'Auswahl abschliessen', 'primary') + '</div>' : '') +
     '</dialog>';
 }
@@ -934,9 +983,13 @@ function bindSelectionDraft(dialog, decision) {
       if(plan?.brock&&active===0&&cards[id].stage!==0)picked[1]=null;
       const next=picked.findIndex((v,j)=>j>active&&v===null&&enabled(j));if(next>=0)active=next;
       paint();
-    };return tile;
+    };
+    const item=document.createElement('div');item.className='miniPoolTile';
+    item.append(tile);item.insertAdjacentHTML('beforeend',readCardButton(id));
+    return {item,tile};
   });
-  pool.replaceChildren(...tiles);
+  pool.replaceChildren(...tiles.map(({item})=>item));
+  bindReadOnlyCards(pool);
   function enabled(j){return !(plan?.brock&&j===1&&(picked[0]===null||cards[decision.view.cards[picked[0]]].stage!==0));}
   function eligible(i,j){
     const id=decision.view.cards[i];
@@ -944,7 +997,7 @@ function bindSelectionDraft(dialog, decision) {
       !(plan?.crispin&&picked.some(v=>v!==null&&cards[decision.view.cards[v]].type===cards[id].type));
   }
   function paint(){
-    tiles.forEach((tile,i)=>{tile.hidden=picked.includes(i);tile.disabled=!eligible(i,active);});
+    tiles.forEach(({item,tile},i)=>{item.hidden=picked.includes(i);tile.disabled=!eligible(i,active);});
     const area=panel.querySelector('.miniDraftSlots');area.replaceChildren();
     labels.forEach((label,j)=>{
       const slot=document.createElement('button');slot.type='button';slot.className='miniDraftSlot';
@@ -993,20 +1046,22 @@ function bindEnergyDraft(dialog,d){
   const picks=[],limit=bax?available.length:Math.min(2-(d.context?.batchStep??0),available.length);
   const panel=document.createElement('section');panel.className='miniAllocationRows';
   const status=document.createElement('b'),confirm=document.createElement('button');confirm.type='button';confirm.className='primary';confirm.textContent='Energien anlegen';
-  dialog.querySelector('.miniCardPool')?.remove();dialog.querySelector('.miniSelectionActions')?.remove();dialog.append(status,panel,confirm);
+  dialog.querySelector('.miniCardPool')?.remove();dialog.querySelector('.miniSelectionActions')?.remove();
+  const hint=dialog.querySelector('.miniReadHint');if(hint)hint.textContent='Energie mit + auswählen · Auge zum Ansehen';
+  dialog.append(status,panel,confirm);
   function paint(){
     panel.replaceChildren();status.textContent=picks.length+' / '+limit+' Energien ausgewählt';
     for(const unit of units){
       const row=document.createElement('section'),name=document.createElement('b');name.textContent=cards[unit.stack.at(-1)].name;row.append(name);
       for(const card of new Set(available.map(a=>a.card))){
         const line=document.createElement('div'),label=document.createElement('span'),minus=document.createElement('button'),plus=document.createElement('button'),value=document.createElement('output');
-        label.textContent=cards[card].name;minus.type=plus.type='button';minus.textContent='−';plus.textContent='+';minus.setAttribute('aria-label','Energie entfernen');plus.setAttribute('aria-label','Energie hinzufügen');
+        label.className='miniAllocationCardLabel';label.textContent=cards[card].name;label.insertAdjacentHTML('beforeend',readCardButton(card));minus.type=plus.type='button';minus.textContent='−';plus.textContent='+';minus.setAttribute('aria-label','Energie entfernen');plus.setAttribute('aria-label','Energie hinzufügen');
         const n=picks.filter(p=>p.card===card&&p.unit===unit.id).length;value.textContent=String(n);
         minus.disabled=!n;plus.disabled=picks.length>=limit||picks.filter(p=>p.card===card).length>=eligibleCount(card)||gate&&picks.some(p=>cards[p.card].type===cards[card].type);
         minus.onclick=()=>{const i=picks.findIndex(p=>p.card===card&&p.unit===unit.id);if(i>=0)picks.splice(i,1);paint();};
         plus.onclick=()=>{picks.push({card,unit:unit.id});paint();};line.append(label,minus,value,plus);row.append(line);
       }panel.append(row);
-    }confirm.disabled=bax&&!picks.length;
+    }bindReadOnlyCards(panel);confirm.disabled=bax&&!picks.length;
   }
   confirm.onclick=()=>{
     if(match?.decision!==d||busy)return;
@@ -1063,11 +1118,11 @@ function directCardChoices(decision) {
         body='<span class="miniVacuumPair">'+body+image(target.stack.at(-1),'',true)+'</span>';
       }else label+=' · Stadion';
     }
-    return '<button type="button" class="miniPoolEligible" data-mini-choice="'+index+'" aria-label="'+h(label)+'">'+body+'<small>'+h(label)+'</small></button>';
+    return readCardTile(a.card,'<button type="button" class="miniPoolEligible" data-mini-choice="'+index+'" aria-label="'+h(label)+'">'+body+'<small>'+h(label)+'</small></button>');
   }).join('');
   const pass=decision.options.findIndex(a=>a.kind==='pass');
   return '<dialog class="miniEffectDialog miniCardSelection miniDirectSelection'+(vacuum?' miniVacuumSelection':'')+'" aria-labelledby="miniEffectTitle"><p class="miniSelectionSource">'+h(cards[decision.source].name)+'</p><h2 id="miniEffectTitle">'+h(promptText(decision))+'</h2>'+
-    '<div class="miniCardPool">'+options+'</div>'+
+    '<p class="miniReadHint">Karte antippen zum Auswählen · Auge zum Ansehen</p><div class="miniCardPool">'+options+'</div>'+
     (pass>=0?'<div class="miniSelectionActions">'+button(pass,'Auswahl abschliessen','primary')+'</div>':'')+'</dialog>';
 }
 
@@ -1585,13 +1640,9 @@ function bind(decision) {
   const tiebreak = root.querySelector('[data-mini-tiebreak]');
   if (tiebreak) tiebreak.onclick = () => start(gameSettings.decks, { ...gameSettings, tiebreaker: true });
   bindChoices(root);
-  root.querySelectorAll('[data-lost-zone]').forEach(b=>b.onclick=()=>{const player=match.state.players[Number(b.dataset.lostZone)];info('<h2>Lost Zone · '+h(seatLabel(player.index))+'</h2>'+(player.lostZone.length?'<div class="gallery">'+player.lostZone.map(id=>image(id)).join('')+'</div>':'<p>Die Lost Zone ist leer.</p>'));});
-  root.querySelectorAll('[data-discard]').forEach(b => b.onclick = () => {
-    const player = match.state.players[Number(b.dataset.discard)];
-    info('<h2>Ablagestapel</h2>' + (player.discard.length ?
-      '<div class="gallery">' + player.discard.slice().reverse().map(id => image(id)).join('') + '</div>' :
-      '<p>Der Ablagestapel ist leer.</p>'));
-  });
+  for(const [selector,zone,key] of [['[data-discard]','discard','discard'],['[data-lost-zone]','lostZone','lostZone']]){
+    root.querySelectorAll(selector).forEach(b=>b.onclick=()=>inspectPublicPile(match.state.players[Number(b.dataset[key])],zone));
+  }
   root.querySelector('[data-mini-stadium]')?.addEventListener('click', () => {
     inspectStadium(match.state.stadium.id, actionsWhere(decision, a => a.kind === 'useStadium'));
   });
@@ -1661,6 +1712,7 @@ function bind(decision) {
     if ($('modal').open) $('modal').close();
     if(continueSearch(decision))return;
     if(!bindEnergyDraft(dialog,decision))bindSelectionDraft(dialog, decision);
+    bindReadOnlyCards(dialog);
     const tools=document.createElement('div');tools.className='miniSelectionActions';
     const view=document.createElement('button');view.type='button';view.textContent='Spielfeld ansehen';tools.append(view);dialog.prepend(tools);
     view.onclick=()=>{dialog.close();const back=document.createElement('button');back.type='button';back.className='primary';back.textContent='Zur Auswahl zurück';root.querySelector('.miniMessageActions').append(back);back.onclick=()=>{if(match?.decision!==decision)return; if($('modal').open)$('modal').close();back.remove();dialog.showModal();};};
@@ -1690,6 +1742,7 @@ function practiceHint(decision) {
 }
 
 function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {}) {
+  root.querySelector('.miniReadDialog[open]')?.close();
   clearFeedback(root);
   clearDrag();
   stopOpponent?.();
