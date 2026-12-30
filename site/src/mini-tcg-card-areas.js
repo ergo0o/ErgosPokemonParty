@@ -3,6 +3,9 @@ import { HISTORICAL_ENGINE_CARDS } from './bst-paf-engine-cards.js';
 
 const stadiumEffectAreas = {
   // Provisional English print region; the historical board also exposes a labelled button.
+  // Provisional new stadium print regions; board also offers labelled buttons.
+  'CRI/80': [7, 60, 93, 80],
+  'POR/77': [7, 60, 93, 80],
   'OBF/196': [7, 60, 93, 80],
   'PGO/68': [7, 60, 93, 80],
   'EVS/161': [7, 60, 93, 80],

@@ -9,18 +9,18 @@ const expand = d => Object.entries(d.cards).flatMap(([id,n])=>Array(n).fill(id))
 function random(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
 function inventory(p){return [...p.deck,...p.hand,...p.discard,...p.prizes,...field(p).flatMap(u=>[...u.stack,...u.energy,...(u.tool?[u.tool]:[])])];}
 test('all original Standard decks resolve to 60 cards and trainer handlers',()=>{
-  assert.equal(STANDARD_TCG_DECKS.length,8);
-  assert.equal(new Set(STANDARD_TCG_DECKS.flatMap(d=>Object.keys(d.cards))).size,127);
+  assert.equal(STANDARD_TCG_DECKS.length,10);
+  assert.equal(new Set(STANDARD_TCG_DECKS.flatMap(d=>Object.keys(d.cards))).size,150);
   for(const d of STANDARD_TCG_DECKS){
     const ids=expand(d);assert.equal(ids.length,60,d.id);assert.ok(ids.some(basic),d.id);
     for(const id of ids){assert.ok(cards[id],id);if(['Item','Supporter'].includes(cards[id].kind))assert.ok(trainers[cards[id].rule],id);}
   }
 });
-for(let i=0;i<8;i++)for(let j=i;j<8;j++){
+for(let i=0;i<STANDARD_TCG_DECKS.length;i++)for(let j=i;j<STANDARD_TCG_DECKS.length;j++){
   const ds=[STANDARD_TCG_DECKS[i],STANDARD_TCG_DECKS[j]];
   test('Standard opening: '+ds.map(d=>d.id).join(' vs '),()=>{
     const openingHands=ds.map(d=>{const ids=expand(d);const k=ids.findIndex(basic);return [ids.splice(k,1)[0],...ids.slice(0,6)];});
-    const match=createMiniTcgMatch(ds.map(d=>d.id),{format:'standard',random:random(i*8+j+1),openingHands});
+    const match=createMiniTcgMatch(ds.map(d=>d.id),{format:'standard',random:random(i*STANDARD_TCG_DECKS.length+j+1),openingHands});
     for(let n=0;match.decision?.prompt!=='action'&&n<100;n++){
       assert.ok(match.decision,'opening ended prematurely');
       const opts=match.decision.options;
@@ -61,10 +61,10 @@ function exploratoryChoice(match,rng){
   }
   return Math.floor(rng()*d.options.length);
 }
-for(let i=0;i<8;i++)for(let j=i;j<8;j++)for(const first of [0,1]){
+for(let i=0;i<STANDARD_TCG_DECKS.length;i++)for(let j=i;j<STANDARD_TCG_DECKS.length;j++)for(const first of [0,1]){
   const ds=[STANDARD_TCG_DECKS[i],STANDARD_TCG_DECKS[j]];
   test('Standard full game: '+ds.map(d=>d.id).join(' vs ')+' first='+first,()=>{
-    const seed=1000+i*16+j*2+first;
+    const seed=1000+i*STANDARD_TCG_DECKS.length*2+j*2+first;
     const rng=random(seed+5000);
     const match=createMiniTcgMatch(ds.map(d=>d.id),{format:'standard',first,random:random(seed)});
     let steps=0;
@@ -86,10 +86,10 @@ for(let i=0;i<8;i++)for(let j=i;j<8;j++)for(const first of [0,1]){
 }
 
 import { chooseMiniTcgAction } from '../site/src/mini-tcg-opponent.js';
-for(let i=0;i<8;i++)for(let j=i;j<8;j++)for(const first of [0,1]){
+for(let i=0;i<STANDARD_TCG_DECKS.length;i++)for(let j=i;j<STANDARD_TCG_DECKS.length;j++)for(const first of [0,1]){
   const ds=[STANDARD_TCG_DECKS[i],STANDARD_TCG_DECKS[j]];
   test('Standard AI game: '+ds.map(d=>d.id).join(' vs ')+' first='+first,()=>{
-    const seed=2000+i*16+j*2+first;
+    const seed=2000+i*STANDARD_TCG_DECKS.length*2+j*2+first;
     const match=createMiniTcgMatch(ds.map(d=>d.id),{format:'standard',first,random:random(seed)});
     let steps=0;
     const recent=[];

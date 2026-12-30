@@ -1,5 +1,5 @@
 // Scope is /offline/ only. Never intercept account, API or normal website navigations.
-const VERSION='ergo-offline-v2-decks';
+const VERSION='ergo-offline-v1';
 const CORE=VERSION+'-core', MEDIA='ergo-offline-media-v3';
 const paths=[
  '/offline/','/offline/offline.js','/offline/offline.css','/offline/manifest.webmanifest','/offline/icon-192.png','/offline/icon-512.png','/offline/icon-maskable-512.png',
