@@ -1,3 +1,5 @@
+import {miniMusicKey, miniMusicEnabled, setMiniMusicEnabled, setMiniMusicActive} from './mini-tcg-music.js';
+import {coachAdvice} from './mini-tcg-coach.js';
 import {miniSoundKey, miniSoundEnabled, setMiniSoundEnabled} from './mini-tcg-sound.js';
 import { standardPrefersFirst } from './standard-tcg-start.js';
 import { STANDARD_TCG_DECKS } from './standard-tcg-decks.js';
@@ -77,6 +79,10 @@ const prompts = {
 let root, match, stopOpponent, gameSettings, message, activeDrag;
 let scene, pendingRetreat, pendingTarget, busy = false;
 let rememberedSetup = { own: 'fire', opponent: 'solrock', difficulty: 'normal' };
+const coachPreferenceKey='ergo-tcg-coach-v1';
+function coachPreference(){try{return globalThis.localStorage?.getItem(coachPreferenceKey)==='on';}catch{return false;}}
+function saveCoachPreference(value){try{globalThis.localStorage?.setItem(coachPreferenceKey,value?'on':'off');}catch{}}
+
 
 export function mountMiniTcgSetup(container, onExit, format = 'mini', historical = false) {
   const pool = historical ? HISTORICAL_TRAINING_DECKS : format === 'standard' ? STANDARD_TCG_DECKS : MINI_DECKS;
@@ -89,7 +95,7 @@ export function mountMiniTcgSetup(container, onExit, format = 'mini', historical
   container.innerHTML = (historical?'<p>Historisches Computertraining · getrennt vom aktuellen Format. Ergebnisse zählen noch nicht zur Rangliste.</p>':'')+'<form class="miniDecks miniPlaySetup"><div class="miniDeckSelect">' +
     select('own', 'Dein Deck') + select('opponent', 'Deck des Computers') + '</div><div class="miniPlaySettings">' +
     '<label>Schwierigkeit<select name="difficulty" aria-describedby="miniDifficultyDescription">' + levels + '</select></label>' +
-    '<p id="miniDifficultyDescription"></p><button type="submit" class="primary">Partie starten</button></div></form>';
+    '<p id="miniDifficultyDescription"></p><label class="miniCoachSetup"><input type="checkbox" name="coach"'+(coachPreference()?' checked':'')+'> Coach aktivieren</label><small>Freiwillige Tipps der Profi-KI, ohne automatische Spielzüge.</small><button type="submit" class="primary">Partie starten</button></div></form>';
   const form = container.querySelector('form');
   for (const key of ['own', 'opponent', 'difficulty']) form.elements[key].value = key==='difficulty' || pool.some(d=>d.id===rememberedSetup[key]) ? rememberedSetup[key] : 'random';
   const update = () => {
@@ -105,10 +111,11 @@ export function mountMiniTcgSetup(container, onExit, format = 'mini', historical
   form.onchange = update;
   form.onsubmit = event => {
     event.preventDefault();
-    const { own, opponent, difficulty } = Object.fromEntries(new FormData(form));
+    const { own, opponent, difficulty, coach } = Object.fromEntries(new FormData(form));
+    saveCoachPreference(coach==='on');
     rememberedSetup = { own, opponent, difficulty };
     const decks = [own,opponent].map(id=>id==='random'?pool[Math.floor(Math.random()*pool.length)].id:id);
-    start(decks, { difficulty, onExit, format, historical });
+    start(decks, { difficulty, onExit, format, historical, coach:coach==='on' });
   };
 }
 
@@ -193,11 +200,13 @@ function onlineExit() {
 }
 
 function coinTable() {
+  setMiniMusicActive(!online.snapshot.spectator);
   clearFeedback(root);
   const s = online.snapshot;
   if(s.phase==='startChoice'){
     root.innerHTML='<header class="miniHeader"><h1>Grosses TCG · Multiplayer</h1>'+timerMarkup()+'<button data-mini-leave>Verlassen</button></header><section class="miniOnlineCoin panel"><h2>Wer beginnt?</h2><p>'+s.names.map(n=>window.partyAccountBadge?.(n)??h(n)).join(' – ')+'</p><p>'+h((s.coin.result==='heads'?'Kopf':'Zahl')+' · '+s.names[s.turn]+' gewinnt den Münzwurf.')+'</p><p role="status">'+h(s.you===s.turn&&!s.spectator?'Du entscheidest, wer beginnt.':s.names[s.turn]+' entscheidet, wer beginnt.')+'</p><button class="primary" data-mini-first="'+s.you+'">Ich beginne</button> <button class="primary" data-mini-first="'+(1-s.you)+'">Gegner beginnt</button><p class="miniNote"></p></section>';
-  root.querySelector('[data-mini-leave]').onclick=onlineExit;
+  root.querySelector('.miniHeader').insertAdjacentHTML('afterend','<div class="miniCoinAudio">'+audioSettingsMarkup()+'</div>');bindAudioSettings();
+    root.querySelector('[data-mini-leave]').onclick=onlineExit;
     root.querySelectorAll('[data-mini-first]').forEach(b=>{b.hidden=s.spectator||s.you!==s.turn;b.onclick=()=>{if(onlineAllowed())sendOnline('first',{first:Number(b.dataset.miniFirst)});};});
     updateOnlineClock();
     return;
@@ -208,6 +217,7 @@ function coinTable() {
       ? (s.variant==='standard'?'Wähle eine Seite. Der Gewinner entscheidet, wer beginnt.':'Wähle eine Seite. Wer richtig tippt, beginnt.') : s.names[0] + (s.variant==='standard'?' wählt. Der Gewinner entscheidet, wer beginnt.':' wählt. Wer richtig tippt, beginnt.')) +
     '</p><button class="primary" data-mini-coin="heads">Kopf</button> <button class="primary" data-mini-coin="tails">Zahl</button>' +
     '<p class="miniNote" aria-live="polite"></p></section>';
+  root.querySelector('.miniHeader').insertAdjacentHTML('afterend','<div class="miniCoinAudio">'+audioSettingsMarkup()+'</div>');bindAudioSettings();
   root.querySelector('[data-mini-leave]').onclick = onlineExit;
   root.querySelectorAll('[data-mini-coin]').forEach(button => {
     button.onclick = () => { if (onlineAllowed()) sendOnline('coin', { choice: button.dataset.miniCoin }); };
@@ -217,6 +227,7 @@ function coinTable() {
 
 export function stopMiniTcgOnline() {
   if (!online) return;
+  setMiniMusicActive(false);
   const close = online.onClose;
   clearInterval(onlineClock);
   online = null;
@@ -339,6 +350,7 @@ export function renderMiniTcgOnline(snapshot, send) {
 async function standardOpeningCoin(signal, format = 'standard') {
   const ownDeck = '<p class="miniCoinDeck"><strong>Dein Deck:</strong> ' + h(deckLabels[gameSettings.decks[0]] ?? gameSettings.decks[0]) + '</p>';
   root.innerHTML='<header class="miniHeader"><h1>'+ (format === 'standard' ? 'Grosses TCG' : 'Kleines TCG') +'</h1><button data-mini-leave>Verlassen</button></header><section class="miniOnlineCoin panel"><h2>Kopf oder Zahl?</h2>'+ownDeck+'<p>Wer richtig tippt, entscheidet, wer beginnt.</p><button class="primary" data-side="heads">Kopf</button> <button class="primary" data-side="tails">Zahl</button></section>';
+  root.querySelector('.miniHeader').insertAdjacentHTML('afterend','<div class="miniCoinAudio">'+audioSettingsMarkup()+'</div>');bindAudioSettings();
   root.querySelector('[data-mini-leave]').onclick=()=>leave('back');
   const choose=(selector,automatic)=>new Promise(resolve=>{
     const controls=[...root.querySelectorAll(selector)];
@@ -382,6 +394,12 @@ async function standardOpeningCoin(signal, format = 'standard') {
     return signal.aborted?null:first;
   }
   root.querySelector('.miniOnlineCoin').innerHTML='<h2>Du hast den Münzwurf gewonnen!</h2>'+ownDeck+'<p>Möchtest du anfangen oder als Zweiter spielen?</p><button class="primary" data-first="0">Ich beginne</button> <button class="primary" data-first="1">Computer beginnt</button>';
+  if(gameSettings.coach){
+    const prefersFirst=format!=='standard'||standardPrefersFirst(gameSettings.decks[0],gameSettings.decks[1]);
+    const tip=document.createElement('p');tip.className='miniCoachCoin';
+    tip.textContent='Coach: '+(prefersFirst?'Beginne selbst, um deinen Aufbau vorzubereiten.':'Lass den Computer beginnen. Dein Deck profitiert eher von einem frühen Unterstützer oder Angriff.');
+    root.querySelector('.miniOnlineCoin').append(tip);
+  }
   const first=await choose('[data-first]',()=>format!=='standard'||standardPrefersFirst(gameSettings.decks[0],gameSettings.decks[1])?'0':'1');
   return first===null?null:Number(first);
 }
@@ -420,10 +438,10 @@ function updateStandardClock(){
   }
 }
 
-async function start(decks, { tiebreaker = false, difficulty, practice = false, onExit, format = 'mini', tutorial = null, historical = false } = {}) {
+async function start(decks, { tiebreaker = false, difficulty, practice = false, onExit, format = 'mini', tutorial = null, historical = false, coach = false } = {}) {
   stopStandardClock();
   starterPreview = null;
-  gameSettings = { decks, difficulty, practice, onExit, format, tutorial, historical, account:window.TCGAccount?.name, recorded:false, background: typeof ownBackground === 'function' ? ownBackground() : null };
+  gameSettings = { decks, difficulty, practice, onExit, format, tutorial, historical, coach:Boolean(coach), account:window.TCGAccount?.name, recorded:false, background: typeof ownBackground === 'function' ? ownBackground() : null };
   clearDrag();
   stopOpponent?.();
   stopOpponent = null;
@@ -438,6 +456,7 @@ async function start(decks, { tiebreaker = false, difficulty, practice = false, 
   root.className = 'miniBoard';
   document.body.append(root);
   $('home').hidden = true;
+  setMiniMusicActive(true);
   const openingHands = practice && !tiebreaker ? [['BRS/24', 'BRS/21', 'HS/116', 'BRS/130'], ['BRS/6', 'BRS/120', 'HS/115', 'BRS/130']] : undefined;
   const first = tutorial ? 0 : (format==='standard'||tiebreaker) ? await standardOpeningCoin(signalSource.signal,format) : practice || Math.random()<0.5 ? 0 : 1;
   if(first===null||signalSource.signal.aborted)return;
@@ -458,6 +477,7 @@ async function start(decks, { tiebreaker = false, difficulty, practice = false, 
 }
 
 function leave(destination) {
+  setMiniMusicActive(false);
   starterPreview = null;
   energyQueue=null;
   counterQueue=null;
@@ -976,7 +996,7 @@ function bindSelectionDraft(dialog, decision) {
   dialog.querySelector('.miniSelectionActions')?.remove();dialog.append(panel);
   // Build all cards, including those eligible only for later categories.
   const tiles=decision.view.cards.map((id,i)=>{
-    const tile=document.createElement('button');tile.type='button';tile.className='miniPoolEligible';
+    const tile=document.createElement('button');tile.type='button';tile.className='miniPoolEligible';tile.dataset.coachPoolIndex=String(i);
     tile.innerHTML=image(id,'',true)+'<small>'+h(cards[id].name)+'</small>';
     tile.onclick=()=>{
       if(!eligible(i,active))return;
@@ -1009,6 +1029,10 @@ function bindSelectionDraft(dialog, decision) {
     // Optional searches may be confirmed with zero cards, including every empty category.
     // Mandatory selections are determined by the engine's legal actions, not by the number of slots.
     panel.querySelector('[data-draft-confirm]').disabled=plan?.required?picked.some(v=>v===null):pass<0&&picked.every(v=>v===null);
+    if(coachAvailable()){
+      dialog.coachAllowed=picked[active]!==null?[]:decision.options.flatMap((a,i)=>(a.kind==='card'&&eligible(a.index,active)||a.kind==='pass'&&picked.every(v=>v===null))?[i]:[]);
+      if(dialog.querySelector('[data-coach-inline]'))refreshCoach();
+    }
   }
   panel.querySelector('[data-draft-confirm]').onclick=()=>{
     if(match?.decision!==decision||busy)return;
@@ -1063,6 +1087,10 @@ function bindEnergyDraft(dialog,d){
         plus.onclick=()=>{picks.push({card,unit:unit.id});paint();};line.append(label,minus,value,plus);row.append(line);
       }panel.append(row);
     }bindReadOnlyCards(panel);confirm.disabled=bax&&!picks.length;
+    if(coachAvailable()){
+      dialog.coachAllowed=picks.length?[]:null;
+      if(dialog.querySelector('[data-coach-inline]'))refreshCoach();
+    }
   }
   confirm.onclick=()=>{
     if(match?.decision!==d||busy)return;
@@ -1626,6 +1654,22 @@ function syncFeedbackPreference(){
   root.classList.toggle('miniFeedbackOff',!enabled);
   if(!enabled)clearFeedback(root);
 }
+function audioSettingsMarkup(){
+  const soundOn=miniSoundEnabled(),musicOn=miniMusicEnabled();
+  return '<button type="button" data-sound-toggle aria-pressed="'+soundOn+'">Ton: '+(soundOn?'An':'Aus')+'</button>'+
+    '<button type="button" data-music-toggle aria-pressed="'+musicOn+'">Musik: '+(musicOn?'An':'Aus')+'</button>';
+}
+function bindAudioSettings(){
+  const sound=root?.querySelector('[data-sound-toggle]'),music=root?.querySelector('[data-music-toggle]');
+  if(sound)sound.onclick=()=>{setMiniSoundEnabled(!miniSoundEnabled());syncSoundPreference();};
+  if(music)music.onclick=()=>{setMiniMusicEnabled(!miniMusicEnabled());syncMusicPreference();};
+}
+function syncMusicPreference(){
+  const toggle=root?.querySelector('[data-music-toggle]');
+  if(!toggle)return;
+  const on=miniMusicEnabled();
+  toggle.setAttribute('aria-pressed',String(on));toggle.textContent='Musik: '+(on?'An':'Aus');
+}
 function syncSoundPreference(){
   const toggle=root?.querySelector('[data-sound-toggle]');
   if(!toggle)return;
@@ -1636,12 +1680,75 @@ function syncSoundPreference(){
 globalThis.window?.addEventListener('storage',event=>{
   if(event.key===feedbackKey||event.key===null)syncFeedbackPreference();
   if(event.key===miniSoundKey||event.key===null)syncSoundPreference();
+  if(event.key===miniMusicKey||event.key===null)syncMusicPreference();
   if(event.key===arenaPreferenceKey||event.key===null)syncArenaPreferences();
 });
 globalThis.document?.addEventListener('visibilitychange',()=>{if(document.hidden)clearFeedback(root);});
+function coachAvailable(){return Boolean(match&&!online&&!match.state.online&&gameSettings?.decks);}
+function coachButton(){return '<button type="button" data-coach-toggle aria-pressed="'+Boolean(gameSettings.coach)+'">'+(gameSettings.coach?'Coach: An':'Coach aktivieren')+'</button>';}
+function getCoachAdvice(decision,allowed){
+  const key=allowed===null||allowed===undefined?'all':allowed.join(',');
+  if(!gameSettings.coachCached||gameSettings.coachCached.decision!==decision)gameSettings.coachCached={decision,entries:new Map()};
+  const cache=gameSettings.coachCached.entries;
+  if(!cache.has(key))cache.set(key,coachAdvice(match.state,decision,allowed));
+  return cache.get(key);
+}
+function coachMarkup(advice,compact=false,expanded=false){
+  if(!advice)return '';
+  return '<div class="miniCoachAdvice" aria-live="polite" aria-atomic="true"><small class="miniCoachLabel">Coach · Empfehlung</small>'+
+    '<strong>'+h(advice.title)+'</strong><p>'+h(advice.reason)+'</p>'+
+    (advice.alert?'<p class="miniCoachAlert">'+h(advice.alert)+'</p>':'')+'</div>'+
+    (!compact?'<details class="miniCoachStrategy"'+(expanded?' open':'')+'><summary>Matchup-Plan</summary><h3>'+h(advice.matchup)+'</h3><p><b>Dein Plan:</b> '+h(advice.plan)+'</p><p><b>Gegen dieses Deck:</b> '+h(advice.pair)+'</p>'+
+      (advice.opponentRisk?'<p><b>Gegnerische Schwachstellen:</b> '+h(advice.opponentRisk)+'</p>':'')+'<p><b>Aufpassen:</b> '+h(advice.risk)+'</p><small>Empfehlungen anhand sichtbarer Karten und Decklisten; keine garantierten optimalen Züge.</small></details>':'');
+}
+function markCoachChoice(decision,advice,dialog){
+  if(!Number.isInteger(advice?.index)||decision?.player!==0)return;
+  const a=decision.options[advice.index];if(!a)return;
+  const mark=el=>{if(el&&!el.disabled&&!el.closest('[hidden]'))el.classList.add('miniCoachSuggested');};
+  if(dialog?.open){
+    mark(dialog.querySelector('[data-mini-choice="'+advice.index+'"]'));
+    if(a.kind==='card'&&Number.isInteger(a.index))mark(dialog.querySelector('[data-coach-pool-index="'+a.index+'"]'));
+    return;
+  }
+  mark(root.querySelector('[data-mini-choice="'+advice.index+'"]'));
+  if(a.kind==='ability'||a.kind==='retreat'||a.kind==='attach'||a.kind==='evolve'||a.kind==='tool'||a.kind==='target')
+    if(a.target)mark(root.querySelector('[data-unit="'+a.target.id+'"] .miniCardFace'));
+  if(a.kind==='attack')mark(root.querySelector('[data-seat="0"][data-slot="-1"] .miniCardFace'));
+  if(a.kind==='useStadium')mark(root.querySelector('[data-mini-stadium]'));
+  if(Number.isInteger(a.index)&&(a.zone==='hand'||['play','stadium','attach','tool','evolve','bench'].includes(a.kind)))
+    mark(root.querySelector('[data-mini-hand="'+a.index+'"]'));
+}
+function refreshCoach(){
+  if(!coachAvailable()||!root?.isConnected)return;
+  const enabled=Boolean(gameSettings.coach)&&!match.state.result;
+  root.classList.toggle('miniCoachOn',enabled);
+  root.querySelectorAll('[data-coach-toggle]').forEach(button=>{
+    button.textContent=gameSettings.coach?'Coach: An':'Coach aktivieren';button.setAttribute('aria-pressed',String(Boolean(gameSettings.coach)));
+    button.disabled=Boolean(match.state.result);
+    button.onclick=()=>{
+      gameSettings.coach=!gameSettings.coach;
+      if(!gameSettings.tutorial)saveCoachPreference(gameSettings.coach);
+      refreshCoach();
+    };
+  });
+  root.querySelectorAll('.miniCoachSuggested').forEach(el=>el.classList.remove('miniCoachSuggested'));
+  const dock=root.querySelector('[data-coach-dock]'),dialog=root.querySelector('.miniEffectDialog'),inline=dialog?.querySelector('[data-coach-inline]');
+  if(!dock)return;
+  for(const panel of [dock,inline])if(panel)panel.hidden=!enabled;
+  if(!enabled){dock.replaceChildren();inline?.replaceChildren();return;}
+  const d=match.decision;
+  let subset=null;
+  if(pendingRetreat)subset=pendingRetreat.choices.map(([,i])=>i);
+  else if(pendingTarget)subset=pendingTarget.map(([,i])=>i);
+  const boardAdvice=getCoachAdvice(d,dialog?.open&&dialog.coachAllowed!=null?dialog.coachAllowed:subset);
+  const expanded=gameSettings.coachPlanOpen??Boolean(dock.querySelector('details[open]'));
+  dock.innerHTML=coachMarkup(boardAdvice,false,expanded);
+  dock.querySelector('details')?.addEventListener('toggle',event=>{gameSettings.coachPlanOpen=event.currentTarget.open;});
+  if(inline)inline.innerHTML=coachMarkup(getCoachAdvice(d,dialog.coachAllowed??null),true);
+  markCoachChoice(d,boardAdvice,dialog);
+}
 function bind(decision) {
-  const sound=root.querySelector('[data-sound-toggle]');
-  if(sound)sound.onclick=()=>{setMiniSoundEnabled(!miniSoundEnabled());syncSoundPreference();};
+  bindAudioSettings();
   const toggle=root.querySelector('[data-feedback-toggle]');
   if(toggle)toggle.onclick=()=>{
     setFeedbackEnabled(!feedbackEnabled());syncFeedbackPreference();
@@ -1734,7 +1841,11 @@ function bind(decision) {
     bindReadOnlyCards(dialog);
     const tools=document.createElement('div');tools.className='miniSelectionActions';
     const view=document.createElement('button');view.type='button';view.textContent='Spielfeld ansehen';tools.append(view);dialog.prepend(tools);
-    view.onclick=()=>{dialog.close();const back=document.createElement('button');back.type='button';back.className='primary';back.textContent='Zur Auswahl zurück';root.querySelector('.miniMessageActions').append(back);back.onclick=()=>{if(match?.decision!==decision)return; if($('modal').open)$('modal').close();back.remove();dialog.showModal();};};
+    if(coachAvailable()){
+      tools.insertAdjacentHTML('beforeend',coachButton());
+      const panel=document.createElement('aside');panel.className='miniCoachInline';panel.dataset.coachInline='';panel.hidden=true;tools.after(panel);
+    }
+    view.onclick=()=>{dialog.close();const back=document.createElement('button');back.type='button';back.className='primary';back.textContent='Zur Auswahl zurück';root.querySelector('.miniMessageActions').append(back);back.onclick=()=>{if(match?.decision!==decision)return; if($('modal').open)$('modal').close();back.remove();dialog.showModal();refreshCoach();};refreshCoach();};
     dialog.showModal();
   }
 }
@@ -1761,6 +1872,7 @@ function practiceHint(decision) {
 }
 
 function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {}) {
+  setMiniMusicActive(Boolean(match&&!match.state.result&&!online?.replay&&!online?.snapshot?.spectator));
   root.querySelector('.miniReadDialog[open]')?.close();
   clearFeedback(root);
   clearDrag();
@@ -1778,7 +1890,7 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
     }
   }
   applyOwnBackground(root,state.format==='standard'&&state.stadium?null:gameSettings.background??null);
-  const effectsOn=feedbackEnabled(),soundOn=miniSoundEnabled();
+  const effectsOn=feedbackEnabled();
   root.classList.toggle('miniFeedbackOff',!effectsOn);
   const [own, foe] = state.players;
   root.classList.toggle('miniStandardArena',state.format==='standard');
@@ -1806,10 +1918,11 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
     '<div class="miniMessage"><p role="status"><strong class="miniNotice">' + h(status()) + '</strong>' +
     '<span class="miniNote">' + h(note) + '</span></p><div class="miniMessageActions">' +
     (state.format==='standard'&&!online?.replay?'<button type="button" data-feedback-toggle aria-pressed="'+effectsOn+'">Effekte: '+(effectsOn?'An':'Aus')+'</button>'+arenaSettingsMarkup():'') +
-    (!online?.replay?'<button type="button" data-sound-toggle aria-pressed="'+soundOn+'">Ton: '+(soundOn?'An':'Aus')+'</button>':'') +
+    (!online?.replay?audioSettingsMarkup():'') +
+    (coachAvailable()?coachButton():'') +
     basicButtons.map(([a, i]) => button(i, actionName(a, decision.prompt), 'primary')).join('') +
     (pendingRetreat || pendingTarget ? '<button type="button" data-mini-target-cancel>Abbrechen</button>' : '') + finish + '</div></div>' +
-    practiceHint(decision) + '<div class="miniField miniFieldZones' + (state.format === 'standard' ? ' standardTcgField' : '') + (state.historical?' historicalTcgField':'') + '">' +
+    practiceHint(decision) + (coachAvailable()?'<div class="miniCoachLayout"><aside class="miniCoachDock" data-coach-dock hidden aria-label="Spielcoach"></aside>':'')+'<div class="miniField miniFieldZones' + (state.format === 'standard' ? ' standardTcgField' : '') + (state.historical?' historicalTcgField':'') + '">' +
     (state.format === 'standard' ? '<div class="miniFullMat" aria-hidden="true">' + stadiumTexture(state.stadium?.id, true) + '<span class="miniArenaPattern miniArenaPatternFoe"></span><span class="miniArenaPattern miniArenaPatternOwn"></span></div>' :
     '<div class="miniZone miniZoneOpponent" aria-hidden="true"></div><div class="miniZone miniZoneShared" aria-hidden="true">' +
     stadiumTexture(state.stadium?.id) +
@@ -1823,9 +1936,10 @@ function render({ scheduleOpponent = true, showDialog = true, evolved = [] } = {
     benchRow(own, decision) + piles(foe) + piles(own) +
     '<section class="miniHand" aria-label="Deine Hand"><b class="miniHandCount" aria-label="' + ownHandCount +
     ' eigene Handkarten">' + ownHandCount + '</b><div class="miniOwnHandCards"><div>' + ((online?.snapshot.spectator ? own.hand.map(() => '<span class="miniHandCard">' + back() + '</span>').join('') : hand(own, decision)) ||
-    '<small>Keine Karten auf der Hand.</small>') + '</div></div></section></div>' + (showDialog ? effectDialog(decision) : '');
+    '<small>Keine Karten auf der Hand.</small>') + '</div></div></section></div>' + (coachAvailable()?'</div>':'') + (showDialog ? effectDialog(decision) : '');
   bind(decision);
   root.classList.remove('miniResolving');
+  refreshCoach();
   updateOnlineClock();
   updateStandardClock();
   for (const id of evolved) root.querySelector('[data-unit="' + id + '"] .miniSlotCard')?.classList.add('miniEvolutionFlash');

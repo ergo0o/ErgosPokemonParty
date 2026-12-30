@@ -52,7 +52,7 @@ export function miniSoundCue(event) {
 // Each sample is deterministic and cached; no oscillator/music or external assets.
 function makeBuffer(kind) {
   const rate = context.sampleRate;
-  const duration = { shuffle:.31, draw:.115, place:.085, attack:.19 }[kind];
+  const duration = { shuffle:.31, draw:.115, place:.085, attack:.19, click:.055, confirm:.105 }[kind];
   const buffer = context.createBuffer(1, Math.ceil(rate * duration), rate);
   const data = buffer.getChannelData(0);
   let low = 0, before = 0, seed = 5831;
@@ -74,6 +74,9 @@ function makeBuffer(kind) {
       value = 1.8 * paper * Math.sin(Math.PI*t/duration) + .10*low*Math.exp(-t/.045);
     } else if (kind === 'place') {
       value = (1.25*low + .26*Math.sin(2*Math.PI*170*t)) * Math.exp(-t/.019);
+    } else if (kind === 'click' || kind === 'confirm') {
+      const freq = kind==='confirm' ? 470 : 620;
+      value = (.25*Math.sin(2*Math.PI*(freq*t+1400*t*t)) + .19*paper) * Math.exp(-t/.024);
     } else {
       value = (.62*low + .35*Math.sin(2*Math.PI*(105*t-95*t*t))) * Math.exp(-t/.048) + .75*paper*Math.exp(-t/.021);
     }
@@ -98,3 +101,23 @@ export function playMiniSound(kind, signal) {
     source.start(start);
   } catch {}
 }
+
+// Only trusted, enabled controls produce a UI cue. Event delegation survives
+// board/dialog rerenders and works for both touch and keyboard activation.
+export function miniButtonCue(button) {
+  if (!button || button.disabled || button.getAttribute('aria-disabled')==='true' ||
+      button.closest('[hidden],[inert]') || button.matches('[data-sound-toggle]')) return null;
+  if (button.matches('[data-side],[data-first],[data-mini-coin],[data-mini-first],[data-draft-confirm]') ||
+      /^(zug beenden|bestätigen|partie starten|ich beginne|computer beginnt|gegner beginnt)$/i.test(button.textContent.trim())) return 'confirm';
+  return 'click';
+}
+globalThis.document?.addEventListener('click',event=>{
+  if(!event.isTrusted)return;
+  const button=event.target?.closest?.('button,summary');
+  if(!button || !(button.closest('.miniBoard,.miniPlaySetup') ||
+      (button.closest('#modal,.miniReadDialog') && document.querySelector('.miniBoard'))))return;
+  // Card artwork uses the separate placement/draw sounds; no layered click.
+  if(button.matches('.miniHandCard,.miniCardFace,.miniPoolEligible') || button.querySelector('img'))return;
+  const cue=miniButtonCue(button);
+  if(cue){unlockMiniSound();playMiniSound(cue);}
+},true);

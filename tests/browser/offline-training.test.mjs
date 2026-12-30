@@ -8,7 +8,7 @@ import {createRequire} from 'node:module';
 
 const {chromium}=createRequire(import.meta.url)('playwright');
 const site=fileURLToPath(new URL('../../site/',import.meta.url));
-const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp','.woff':'font/woff'};
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp','.woff':'font/woff','.mp3':'audio/mpeg'};
 test('mobile offline PWA caches the independent shell and card pack, reloads and starts a historical match without network',{timeout:210000},async t=>{
  const png=await readFile(resolve(site,'offline/icon-192.png'));
  const served=[],cdnRequests=[],relayRequests=[],firstAttempts=new Set(),simulatedFailures=new Set();
@@ -319,6 +319,19 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  // The installed shell must actually load and execute its gesture dependency.
  assert.equal(await page.evaluate(()=>typeof window.TCGHandGesture?.begin),'function');
  await page.locator('.miniNotice').filter({hasText:'Wähle dein aktives Basis-Pokémon.'}).waitFor();
+ const coachToggle=page.locator('.miniMessageActions [data-coach-toggle]');
+ const dock=page.locator('[data-coach-dock]');
+ await coachToggle.tap();
+ assert.equal(await coachToggle.getAttribute('aria-pressed'),'true');
+ await dock.locator('.miniCoachAdvice strong').waitFor();
+ assert.match(await dock.locator('details h3').textContent(),/Giratina|Mew/i);
+ await coachToggle.tap();assert.equal(await dock.isVisible(),false);
+ const musicToggle=page.locator('[data-music-toggle]');
+ assert.equal(await musicToggle.getAttribute('aria-pressed'),'true');
+ await musicToggle.tap();assert.equal(await musicToggle.getAttribute('aria-pressed'),'false');
+ const audioRange=await page.evaluate(async()=>{const r=await fetch('/public/audio/pixel-duel.mp3',{headers:{Range:'bytes=0-1023'}});return [r.status,(await r.arrayBuffer()).byteLength,r.headers.get('Content-Type')];});
+ assert.deepEqual(audioRange,[206,1024,'audio/mpeg']);
+ await musicToggle.tap();assert.equal(await musicToggle.getAttribute('aria-pressed'),'true');
  const playable=page.locator('[data-mini-hand].miniCanPlay').first();
  const active=page.locator('[data-seat="0"][data-slot="-1"]');
  await playable.waitFor();
@@ -489,7 +502,7 @@ test('mobile card selections support long opposing hands, duplicate tools and gr
  const server=createServer(async(req,res)=>{
   const path=new URL(req.url,'http://localhost').pathname;
   if(path==='/'){res.writeHead(200,{'Content-Type':'text/html'});return res.end(html);}
-  if(!path.startsWith('/src/')){res.writeHead(404);return res.end();}
+  if(!path.startsWith('/src/')&&path!='/public/audio/pixel-duel.mp3'){res.writeHead(404);return res.end();}
   try{const file=resolve(site,'.'+path);res.writeHead(200,{'Content-Type':types[extname(file)]});res.end(await readFile(file));}catch{res.writeHead(404);res.end();}
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>{server.closeAllConnections();server.close();});
@@ -514,6 +527,11 @@ test('mobile card selections support long opposing hands, duplicate tools and gr
   if(mode==='superior'){p.hand=['PAL/189','SVI/194','SVI/194'];p.discard=['SVE/3','SVE/3','SVE/5','SVE/5'];}
   if(mode==='palpad'){p.hand=['SVI/182'];p.discard=['OBF/186','OBF/186','PAL/185'];}
   if(mode==='arven'){p.hand=['OBF/186'];p.deck=['SVE/5','SVI/171','PAL/173',...Array(18).fill('SVE/5')];}
+  if(mode==='coach'){
+   p.active=mon('MEG/75',['MEE/14']);p.bench=[mon('MEG/74'),mon('MEG/76')];
+   p.hand=['MEE/14','MEG/116'];p.deck=['MEG/72','MEG/74',...Array(18).fill('MEE/14')];
+   q.active=mon('DRI/12');
+  }
   if(mode==='ability'){
    p.active=mon('TWM/25');p.bench=[mon('TWM/25'),mon('MEG/74'),mon('MEG/75')];
    p.hand=['MEE/9','MEE/9','MEE/9','MEE/14'];q.active=mon('TWM/25');q.hand=['MEE/9'];
@@ -522,14 +540,40 @@ test('mobile card selections support long opposing hands, duplicate tools and gr
   if(mode==='bax'){p.active=mon('PAL/60');p.bench=[mon('PAL/61')];p.hand=Array(n).fill('SVE/3');}
   if(mode==='fortune'){p.hand=['LOR/164'];q.deck=Array(20).fill('SVE/5');}
   window.selectionResult=null;
-  await window.startSelectionFixture({decks:['dragapult-hammers','dragapult-hammers'],hint:'Selection fixture',goal:state=>{
+  await window.startSelectionFixture({decks:mode==='coach'?['mega-lucario','crustle']:['dragapult-hammers','dragapult-hammers'],hint:'Selection fixture',goal:state=>{
     const [p,q]=state.players;window.selectionResult={hand:p.hand.slice(),discard:p.discard.slice(),deck:p.deck.slice(),foeHand:q.hand.slice(),foeDiscard:q.discard.slice(),tools:[p.active.tool,q.active.tool,q.bench[0]?.tool],foeLost:q.lostZone.slice(),energy:[p.active.energy.slice(),p.bench[0]?.energy.slice()]};
-    return mode!=='ability'&&(mode!=='bax'||p.active.energy.length+(p.bench[0]?.energy.length??0)===n);
+    return !['ability','coach'].includes(mode)&&(mode!=='bax'||p.active.energy.length+(p.bench[0]?.energy.length??0)===n);
   },onFinish:()=>{},scenario:{turn:4,players:[p,q]}},()=>{});
  },{mode,n});
  const dialog=page.locator('.miniEffectDialog');
  const playTrainer=async(name,targetPage=page)=>{await targetPage.locator('.miniBoard img[alt="'+name+'"]').first().click();await targetPage.locator('#modal [data-mini-choice]').first().click();};
  const confirmReveal=async()=>{await dialog.locator('.miniPublicCards').waitFor();await dialog.locator('.miniSelectionActions [data-mini-choice]').click();};
+ // The optional coach gives real match-specific advice without playing cards.
+ await start('coach');
+ const coachToggle=page.locator('.miniMessageActions [data-coach-toggle]'),coachDock=page.locator('[data-coach-dock]');
+ assert.equal(await coachDock.isVisible(),false);
+ const handCount=await page.locator('[data-mini-hand]').count();
+ await coachToggle.tap();
+ await coachDock.locator('.miniCoachAdvice strong').waitFor();
+ const baselineClicks=await page.evaluate(()=>window.cardSounds);
+ await coachToggle.tap();await coachToggle.tap();
+ assert.ok(await page.evaluate(n=>window.cardSounds>n,baselineClicks),'button click sounds without card moves');
+ assert.match(await coachDock.locator('details h3').textContent(),/Castellith/);
+ assert.ok(await page.locator('.miniCoachSuggested').count()>0);
+ assert.equal(await page.locator('[data-mini-hand]').count(),handCount);
+ assert.equal(await page.evaluate(()=>window.selectionResult),null);
+ await playTrainer('Kampfgong');
+ await dialog.locator('[data-coach-inline]').waitFor({state:'visible'});
+ await dialog.locator('.miniPoolEligible:not([disabled])').first().tap();
+ assert.equal(await dialog.locator('.miniDraftSlot img').count(),1);
+ await dialog.locator('[data-coach-toggle]').tap();
+ assert.equal(await dialog.locator('[data-coach-inline]').isVisible(),false);
+ await dialog.locator('[data-coach-toggle]').tap();
+ assert.equal(await dialog.locator('.miniDraftSlot img').count(),1);
+ await dialog.locator('[data-draft-confirm]').tap();
+ await confirmReveal();
+ await coachDock.locator('.miniCoachAdvice strong').waitFor();
+ await coachToggle.tap();
  // Legal abilities are marked on both Active and Bench; the opponent,
  // passive Solrock and an already-used Ogerpon must not be marked.
  await start('ability');
