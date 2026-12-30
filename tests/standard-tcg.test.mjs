@@ -10,7 +10,7 @@ function random(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;
 function inventory(p){return [...p.deck,...p.hand,...p.discard,...p.prizes,...field(p).flatMap(u=>[...u.stack,...u.energy,...(u.tool?[u.tool]:[])])];}
 test('all original Standard decks resolve to 60 cards and trainer handlers',()=>{
   assert.equal(STANDARD_TCG_DECKS.length,10);
-  assert.equal(new Set(STANDARD_TCG_DECKS.flatMap(d=>Object.keys(d.cards))).size,150);
+  assert.equal(new Set(STANDARD_TCG_DECKS.flatMap(d=>Object.keys(d.cards))).size,148);
   for(const d of STANDARD_TCG_DECKS){
     const ids=expand(d);assert.equal(ids.length,60,d.id);assert.ok(ids.some(basic),d.id);
     for(const id of ids){assert.ok(cards[id],id);if(['Item','Supporter'].includes(cards[id].kind))assert.ok(trainers[cards[id].rule],id);}

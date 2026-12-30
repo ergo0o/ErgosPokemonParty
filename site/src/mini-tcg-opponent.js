@@ -4,7 +4,7 @@ import { STANDARD_TCG_DECKS } from './standard-tcg-decks.js';
 import { MINI_DECK_CARDS, MINI_DECKS } from './mini-tcg-catalog.js';
 import { HISTORICAL_ENGINE_CARDS } from './bst-paf-engine-cards.js';
 const cards={...MINI_DECK_CARDS,...HISTORICAL_ENGINE_CARDS};
-import { active, basic, basicEnergy, benched, cardOf, damageAmount, energy, field, energyUnits, missingEnergy, pokemon, providesMiniEnergy, remainingHp, retreatCost } from './mini-tcg-match.js';
+import { active, basic, basicEnergy, benched, cardOf, damageAmount, energy, field, energyUnits, missingEnergy, pokemon, providesMiniEnergy, remainingHp, retreatCost, retreatPayments, miniRetreatLocked } from './mini-tcg-match.js';
 
 import { hasMiniTurnEffect, miniAttackLocked } from './mini-tcg-turn-effects.js';
 
@@ -19,7 +19,7 @@ const signature = {
   'mega-excadrill':['PBL/65','PBL/46','TEF/114','TEF/113','BLK/67'],
   'ns-zoroark':['JTG/98','JTG/97','ASC/155','SFA/39'],
   'hydrapple':['SCR/14','TWM/25','MEG/10','MEG/9','TWM/17','TWM/18'],
-  'mega-lucario':['MEG/77','MEG/76','MEG/75','MEG/74','TWM/112'],
+  'mega-lucario':['MEG/77','MEG/76','MEG/75','MEG/74','MEG/73','MEG/72'],
   fire: ['BRS/21', 'BRS/26', 'BRS/24', 'BRS/25'],
   darkness: ['BRS/94', 'BRS/92', 'BRS/93', 'BRS/91', 'BRS/90'],
   grass: ['BRS/8', 'BRS/6', 'BRS/7', 'BRS/121', 'BRS/120'],
@@ -3375,6 +3375,323 @@ function newDeckDecision(state,p,q,d,a){
  return null;
 }
 
+// Lucario/Hariyama, exact 17/32/11 list. Decisions use own cards and public
+// opponent information; an unknown hand is represented only by its size.
+const lucLine=['MEG/76','MEG/77'], hariLine=['MEG/72','MEG/73'];
+const lucCount=(p,ids)=>field(p).filter(u=>ids.includes(candidateId(u))).length;
+const lucStock=(s,p,id)=>Math.max(0,remainingPublicCopies(s,p,id)-p.hand.filter(x=>x===id).length);
+const lucFight=id=>basicEnergy(id)&&cards[id].type==='Fighting';
+const lucEnergyCount=p=>p.hand.filter(lucFight).length;
+const lucCost=u=>lucLine.includes(candidateId(u))?'FF':hariLine.includes(candidateId(u))?'FFF':candidateId(u)==='MEG/75'?'F':candidateId(u)==='MEG/74'?'FF':null;
+const lucHasMoon=p=>lucCount(p,['MEG/74'])>0;
+const lucAceValue=(s,q)=>Math.max(0,...Object.keys(deckLists[q.deckId]??{}).filter(id=>cards[id]?.aceSpec&&remainingPublicCopies(s,q,id)>0).map(id=>id==='TEF/152'&&q.deckId==='crustle'?300:id==='TWM/163'?s.turn<=4?250:90:id==='TWM/165'?220:id==='TEF/157'?240:180));
+function lucShayminValue(s,q){
+ // Phantom Dive places counters, rather than dealing bench damage.
+ return matchupHas(s,q,(_,id)=>['SFA/47','TWM/64','BRS/48','LOR/50'].includes(id))?q.deckId==='slowking'?270:210:0;
+}
+function lucBench(s,p,q,id){
+ const lines=lucCount(p,lucLine),hari=lucCount(p,hariLine),sun=lucCount(p,['MEG/75']),moon=lucCount(p,['MEG/74']);
+ const room=p.bench.filter(u=>!u).length,reserve=Math.max(0,2-lines)+Number(!moon)+Number(!sun);
+ const count=lucCount(p,[id]);
+ if(id==='MEG/76')return lines<2?330-lines*35:lines===2&&room>reserve+1&&hari===0?125:-100;
+ if(id==='MEG/74')return !moon?sun?345:300:room>reserve+1&&q.deckId==='crustle'&&sun?80:-100;
+ if(id==='MEG/75')return !sun?moon?345:305:sun===1&&room>reserve&&['crustle','alakazam-clefairy','mega-lucario'].includes(q.deckId)?150:-100;
+ if(id==='MEG/72'){
+   if(!hari&&room>reserve)return q.deckId==='crustle'?290:220;
+   if(hari===1&&room>reserve&&lines>=1&&['crustle','alakazam-clefairy','basic-box','mega-excadrill','ns-zoroark'].includes(q.deckId))return 155;
+   return -80;
+ }
+ if(id==='SFA/40'){
+   const v=lucAceValue(s,q),tool=p.hand.includes('ASC/181')||lucStock(s,p,'ASC/181')>0;
+   return !count&&room>reserve&&tool&&v>0?Math.min(295,v+(p.hand.includes('ASC/181')?30:-65)):-100;
+ }
+ if(id==='DRI/10')return !count&&room>reserve&&lucShayminValue(s,q)>0?lucShayminValue(s,q)+(field(p).length>=3?15:0):-100;
+ if(id==='POR/62')return !count&&room>reserve&&s.turn>0&&s.stadium?.id!=='DRI/180'&&!s.supporter&&!p.hand.some(x=>cards[x]?.kind==='Supporter')&&p.deck.length>2?225:-100;
+ return -100;
+}
+function lucBoostBoard(s,p,n){
+ if(!n)return [s,p];
+ const own={...p,turnEffects:[...(p.turnEffects??[]),{kind:'fightingDamageBonus',turn:s.turn,amount:30*n}]};
+ return [{...s,players:s.players.map(v=>v.index===p.index?own:v)},own];
+}
+function lucPosition(s,p,q,u,t=q.active,moved=false){
+ const ownUnit=moved?{...u,movedTurn:s.turn,confused:false,asleep:false,paralyzed:false,poison:false,burn:false,turnEffects:[]}:u;
+ const own={...p,active:ownUnit,bench:p.bench.map(v=>v===u?p.active:v)};
+ const foe=t===q.active?q:{...q,active:t,bench:q.bench.map(v=>v===t?q.active:v)};
+ return [{...s,players:s.players.map(v=>v.index===p.index?own:v.index===q.index?foe:v)},own,foe,ownUnit];
+}
+function lucAuraSupply(s,p){
+ const pool=p.discard.filter(lucFight).length;
+ const need=benched(p).reduce((n,u)=>{const cost=lucCost(u);return n+(cost?missingEnergy(u,cost,s):0);},0);
+ return Math.min(3,pool,need);
+}
+function lucAttackScore(s,p,q,u,a,i,{boosts=0}={}){
+ if(!u||!q.active||u.asleep||u.paralyzed||missingEnergy(u,a.cost,s)||miniAttackLocked(u,i,s.turn)||s.turn===1)return -1000;
+ const [board,own]=lucBoostBoard(s,p,boosts),cid=candidateId(u),t=q.active,hp=remainingHp(board,t),prize=boxAttackPrizes(board,t);
+ const raw=attackValue(board,own,u,a,i,q,true),ko=raw>=hp;
+ if(ko&&prize>=p.prizes.length&&!u.confused)return 20000;
+ let value=Math.min(hp,raw)*.85+(ko?380+prize*115+engineDenialValue(board,q,t)*.4:0);
+ const future=cid==='MEG/77'&&i===0?lucAuraSupply(s,p):0;
+ value+=future*(q.deckId==='crustle'?85:68);
+ if(cid==='MEG/77'&&i===1)value-=benched(p).some(v=>lucLine.includes(candidateId(v))&&!missingEnergy(v,'FF',s))||u.tool==='ASC/181'?15:55;
+ // Do not expose three prizes for the same prize trade if a one-prize attacker works.
+ if(ko&&cardOf(u).prizeValue===3&&publicThreat(s,q,u)>=remainingHp(s,u))value-=105;
+ if(cid==='MEG/73'){value-=remainingHp(s,u)<=70?135:20;if(ko&&prize>=2)value+=55;}
+ if(!ko&&cid==='MEG/77'&&raw===0&&future===0)value-=120;
+ if(cid==='MEG/75'&&!benched(p).some(v=>candidateId(v)==='MEG/74'))return -1000;
+ if(u.confused)value=value*.43-35;
+ return value-boosts*52;
+}
+function lucBestAttack(s,p,q,u,boosts=0){
+ if(!u||!q.active)return -1000;
+ return Math.max(-1000,...cardOf(u).attacks.map((a,i)=>lucAttackScore(s,p,q,u,a,i,{boosts})));
+}
+function lucBestBoost(s,p,q,u){
+ const max=p.hand.filter(x=>x==='MEG/124').length;
+ if(!u||cardOf(u).type!=='Fighting'||u.confused||!q.active)return {value:lucBestAttack(s,p,q,u),n:0};
+ let value=lucBestAttack(s,p,q,u),n=0;
+ for(let i=1;i<=max;i++){
+   const candidate=lucBestAttack(s,p,q,u,i);
+   // Buffs should buy a knockout or advance a specific two-hit plan, not vanish on walls.
+   const [board,own]=lucBoostBoard(s,p,i);
+   const hp=remainingHp(board,q.active),raw=guaranteedAttackDamage(board,own,q,u);
+   if(raw<hp)continue;
+   if(candidate>value+15){value=candidate;n=i;}
+ }
+ return {value,n};
+}
+function lucCanPivot(s,p){
+ if(!p.active)return false;
+ return p.hand.includes('MEG/130')&&!hasMiniTurnEffect(p,'itemLock',s.turn) || !s.retreated&&!p.active.asleep&&!p.active.paralyzed&&!miniRetreatLocked(s,p.active)&&
+ (retreatPayments(p.active,s).length>0||(!p.active.tool&&p.hand.includes('ASC/181')&&retreatCost({...p.active,tool:'ASC/181'},s)<=p.active.energy.length));
+}
+function lucTarget(s,p,q,t){
+ if(!p.active||!t)return -1000;
+ let best=-1000;
+ for(const u of [p.active,...(lucCanPivot(s,p)?benched(p):[])]){
+   const [board,own,foe,v]=lucPosition(s,p,q,u,t,u!==p.active);
+   let value=lucBestBoost(board,own,foe,v).value;
+   if(!s.attached&&lucEnergyCount(p)){
+     const charged={...v,energy:[...v.energy,'MEE/14']};
+     const chargedOwn={...own,active:charged};
+     const chargedBoard={...board,players:board.players.map(x=>x.index===p.index?chargedOwn:x)};
+     value=Math.max(value,lucBestBoost(chargedBoard,chargedOwn,foe,charged).value-45);
+   }
+   if(u!==p.active)value-=55;
+   best=Math.max(best,value);
+ }
+ return best;
+}
+function lucAttach(s,p,q,u,id){
+ if(!u||!lucFight(id))return -100;
+ const cost=lucCost(u),cid=candidateId(u);
+ if(!cost)return -160;
+ const charged={...u,energy:[...u.energy,id]},before=missingEnergy(u,cost,s),after=missingEnergy(charged,cost,s),gap=before-after;
+ if(!gap)return -110;
+ let value=120+gap*50+(after===0?75:0);
+ if(lucLine.includes(cid))value+=cid==='MEG/77'?85:55;
+ if(hariLine.includes(cid))value+=q.deckId==='crustle'?160:q.deckId==='alakazam-clefairy'?85:15;
+ if(cid==='MEG/75')value+=lucHasMoon(p)?q.deckId==='crustle'||q.deckId==='alakazam-clefairy'?125:55:-120;
+ if(cid==='MEG/74')value-=q.deckId==='crustle'?15:110;
+ if(u===p.active)value+=40;
+ if(q.active){
+   const [board,own,foe,v]=lucPosition(s,p,q,u,q.active,u!==p.active);
+   const next={...v,energy:[...v.energy,id]},ownNext={...own,active:next};
+   const nextBoard={...board,players:board.players.map(x=>x.index===p.index?ownNext:x)};
+   const gain=guaranteedAttackDamage(nextBoard,ownNext,foe,next)-guaranteedAttackDamage(board,own,foe,v);
+   value+=Math.min(250,Math.max(0,gain)*.33)*(u===p.active||lucCanPivot(s,p)?1:.45);
+   if(publicThreat(s,q,u)>=remainingHp(s,u)&&after>0&&u===p.active)value-=110;
+ }
+ if(cid==='MEG/76'&&!p.hand.includes('MEG/77')&&!lucStock(s,p,'MEG/77'))value-=130;
+ if(u===p.active&&cid==='MEG/76'&&!u.energy.length&&s.turn>1&&q.active&&missingEnergy(charged,'F',s)===0)value+=85;
+ if(cid==='MEG/72'&&!p.hand.includes('MEG/73')&&!lucStock(s,p,'MEG/73'))value-=120;
+ return value;
+}
+function lucHeal(s,p,q,u){
+ if(!u||candidateId(u)!=='MEG/77'||u.damage<=0)return -100;
+ const lost=u.energy.length,threat=q.active?publicThreat(s,q,u):0,hp=remainingHp(s,u);
+ const danger=threat>=hp,canSave=threat<cardOf(u).hp;
+ const alternate=benched(p).some(v=>lucCost(v)&&!missingEnergy(v,lucCost(v),s)&&v!==u);
+ const canAttack=u!==p.active||(!s.attached&&(!lost||lucEnergyCount(p)+lost>0))||alternate&&lucCanPivot(s,p);
+ if(!canAttack&&u===p.active&&p.prizes.length<=3&&q.active&&lucBestBoost(s,p,q,u).value>=650)return -100;
+ return u.damage*.95+(danger&&canSave?250:0)+(lost&&alternate?55:0)-(u===p.active&&!canAttack?185:0)-lost*20;
+}
+function lucStadium(s,p,q){
+ if(!q.active||!p.active||s.stadium?.id==='SSP/177')return -25;
+ const next={...s,stadium:{id:'SSP/177',owner:p.index}};
+ const knockouts=field(q).filter(u=>remainingHp(s,u)>0&&remainingHp(next,u)<=0).reduce((n,u)=>n+boxAttackPrizes(s,u),0);
+ if(knockouts>=p.prizes.length)return 20000;
+ const before=lucBestBoost(s,p,q,p.active).value,after=lucBestBoost(next,p,q,p.active).value;
+ const hostile=s.stadium?.owner===q.index;
+ const baseline=hostile?({'MEG/117':380,'SFA/54':370,'SCR/131':340,'DRI/180':lucCount(p,['POR/62'])?200:110,'TWM/149':90,'PFL/85':100,'JTG/152':280}[s.stadium.id]??160):0;
+ return knockouts?1200+knockouts*150:after>before+100?890:baseline+ (field(q).some(u=>cardOf(u).stage===2)?120:0);
+}
+function lucSearchValue(s,p,q,id){
+ const c=cards[id];if(!c)return -100;
+ const dup=p.hand.filter(x=>x===id).length;
+ if(basic(id))return lucBench(s,p,q,id)-dup*155+(id==='POR/62'&&!s.supporter&&!p.hand.some(x=>cards[x]?.kind==='Supporter')?35:0);
+ if(id==='MEG/77'){
+   const basics=lucCount(p,['MEG/76']);
+   return basics>dup?400-dup*70:lucCount(p,lucLine)<2&&!dup?145:40-dup*70;
+ }
+ if(id==='MEG/73')return lucCount(p,['MEG/72'])>dup?330-dup*75:lucCount(p,hariLine)<2&&!dup?105:25-dup*75;
+ if(lucFight(id)){
+   const best=Math.max(-100,...field(p).map(u=>lucAttach(s,p,q,u,id)));
+   return !s.attached&&lucEnergyCount(p)===0?390:lucEnergyCount(p)===0?220:lucEnergyCount(p)===1&&lucHasMoon(p)?190:Math.max(30,best*.35)-dup*25;
+ }
+ const rule=c.rule;
+ let v=40;
+ if(rule==="Lillie's Determination")v=p.hand.length<=4?270:160;
+ if(rule==='Judge')v=q.hand.length>=7?265:q.deckId==='alakazam-clefairy'?230:p.hand.length<=3?185:65;
+ if(rule==="Boss's Orders")v=Math.max(-100,...benched(q).map(t=>lucTarget(s,p,q,t)))>lucTarget(s,p,q,q.active)+80?330:140;
+ if(rule==="Wally's Compassion")v=Math.max(50,...field(p).map(u=>lucHeal(s,p,q,u)*.72));
+ if(rule==='Fighting Gong'||rule==='Poké Pad'||rule==='Ultra Ball'){
+   const filters=rule==='Fighting Gong'?x=>lucFight(x)||basic(x)&&cards[x].type==='Fighting':rule==='Poké Pad'?x=>pokemon(x)&&!cards[x].ruleBox:x=>pokemon(x);
+   // Evaluate only concrete Pokémon/energy targets; no recursive trainer valuation.
+   const best=Math.max(-100,...Object.keys(deckLists[p.deckId]??{}).filter(x=>filters(x)&&lucStock(s,p,x)>0).map(x=>lucSearchValue(s,p,q,x)));
+   v=best>275?300:best>150?205:60;
+ }
+ if(rule==='Premium Power Pro')v=q.active&&p.active&&lucBestBoost(s,p,q,p.active).n>0?340:190;
+ if(rule==='Switch')v=p.active&&(miniRetreatLocked(s,p.active)||p.active.asleep||p.active.paralyzed||retreatCost(p.active,s)>p.active.energy.length)?245:120;
+ if(rule==='Air Balloon')v=lucCount(p,['SFA/40'])&&field(p).some(u=>candidateId(u)==='SFA/40'&&!u.tool)&&lucAceValue(s,q)?320:field(p).some(u=>!u.tool&&lucLine.includes(candidateId(u)))?270:150;
+ if(rule==='Gravity Mountain')v=Math.max(80,lucStadium(s,p,q)*.55);
+ if(rule==='Secret Box')v=250;
+ return v-dup*90;
+}
+function lucDiscard(s,p,q,id){
+ const copies=p.hand.filter(x=>x===id).length;
+ if(lucFight(id)){
+   if(!s.attached&&lucEnergyCount(p)===1&&field(p).some(u=>lucCost(u)&&missingEnergy(u,lucCost(u),s)>0))return -520;
+   if(p.discard.filter(lucFight).length<3&&field(p).some(u=>lucLine.includes(candidateId(u)))&&benched(p).some(u=>lucCost(u)&&missingEnergy(u,lucCost(u),s)>0))return 260+(copies-1)*25;
+   return copies>2?160:40;
+ }
+ if(cards[id].aceSpec)return -600;
+ if(id==='MEG/124'&&copies<=2)return -200;
+ if(id==='ASC/181'&&copies===1&&lucCount(p,['SFA/40'])&&lucAceValue(s,q)>0)return -220;
+ if(id==='MEG/77'&&copies<=lucCount(p,['MEG/76']))return -420;
+ if(id==='MEG/73'&&copies<=lucCount(p,['MEG/72']))return -280;
+ return 95-lucSearchValue(s,p,q,id)*.75+Math.max(0,copies-1)*35;
+}
+function lucarioListDecision(s,p,q,d,a){
+ const id=a.card,u=a.target,rule=cards[id]?.rule,pass=a.kind==='pass',ctx=d.context??{};
+ if(d.prompt==='starter'){
+   const sun=p.hand.includes('MEG/75'),moon=p.hand.includes('MEG/74'),goingSecond=s.current!==p.index;
+   if(id==='MEG/75')return goingSecond&&moon?360:moon?270:p.hand.includes('MEG/76')?215:245;
+   if(id==='MEG/76')return p.hand.includes('MEG/77')||!goingSecond?310:260;
+   return ({'MEG/72':140,'MEG/74':145,'SFA/40':105,'DRI/10':100,'POR/62':30}[id]??20);
+ }
+ if(['openingBench','searchBench'].includes(d.prompt))return pass?0:lucBench(s,p,q,id);
+ if(d.prompt==='searchHand'||d.prompt==='pokegear')return pass?-500:lucSearchValue(s,p,q,id);
+ if(d.prompt==='discard')return id?lucDiscard(s,p,q,id):-500;
+ if(d.prompt==='recoverEnergy')return pass?(benched(p).some(v=>lucCost(v)&&missingEnergy(v,lucCost(v),s)>0)?-80:150):100;
+ if(d.prompt==='accelerate'&&u)return lucAttach(s,p,q,u,'MEE/14');
+ if(d.prompt==='entryAbility'&&d.source==='POR/62')return pass?-10:150;
+ if(d.prompt==='heal'&&u)return lucHeal(s,p,q,u);
+ if(d.prompt==='gust'){
+   const current=lucTarget(s,p,q,q.active);
+   return pass?current+25:lucTarget(s,p,q,u);
+ }
+ if(['promote','switch','forcedSwitch'].includes(d.prompt)&&u&&q.active){
+   if(!p.active){
+     const own={...p,active:u,bench:p.bench.map(v=>v===u?null:v)};
+     const board={...s,players:s.players.map(v=>v.index===p.index?own:v)};
+     return lucBestBoost(board,own,q,u).value+Math.min(150,remainingHp(s,u))-(retreatCost(u,s)>0?55:0)-(cardOf(u).prizeValue===3?60:0);
+   }
+   const [board,own,foe,v]=lucPosition(s,p,q,u,q.active,true);
+   return lucBestBoost(board,own,foe,v).value+(retreatCost(v,board)===0?20:0)-(publicThreat(board,foe,v)>=remainingHp(board,v)?(cardOf(v).prizeValue??1)*65:0);
+ }
+ if(d.prompt==='action'){
+   const current=p.active&&q.active?lucBestBoost(s,p,q,p.active).value:-1000;
+   if(a.kind==='bench'){const v=lucBench(s,p,q,id);return v>0?320+v:emergencyBench(s,p,q)?280:-100;}
+   if(a.kind==='evolve'){
+     if(id==='MEG/77'){
+       const ready=!missingEnergy(u,'F',s)||(!s.attached&&lucEnergyCount(p));
+       const threatened=q.active&&publicThreat(s,q,{...u,stack:[...u.stack,id]})>=340-u.damage;
+       return threatened&&!ready&&u!==p.active?-70:u===p.active&&ready?1080:ready?850:lucCount(p,['MEG/77'])?340:650;
+     }
+     if(id==='MEG/73'){
+       const current=lucTarget(s,p,q,q.active),best=Math.max(-1000,...benched(q).map(t=>lucTarget(s,p,q,t)));
+       if(best>=20000&&current<20000)return 19000;
+       if(best>current+90&&best>300)return 1150;
+       if(u===p.active&&!missingEnergy(u,'FFF',s)||publicThreat(s,q,u)>=remainingHp(s,u)&&publicThreat(s,q,{...u,stack:[...u.stack,id]})<150-u.damage)return 760;
+       // Keep a delayed gust for a later prize turn rather than evolve just because legal.
+       return u.energy.length>=2||q.deckId==='crustle'&&u.energy.length?680:-50;
+     }
+   }
+   if(a.kind==='ability'&&id==='MEG/74'){
+     if(p.deck.length<=3)return -80;
+     const safe=s.attached||lucEnergyCount(p)>=2||p.active&&candidateId(p.active)==='MEG/77'&&!missingEnergy(p.active,'F',s)&&lucAuraSupply(s,p)>0;
+     return safe?p.hand.length<=7?1420:500: -40;
+   }
+   if(a.kind==='attach'){
+     const v=lucAttach(s,p,q,u,id);return v>0?340+v:-100;
+   }
+   if(a.kind==='tool'&&id==='ASC/181'){
+     const cid=candidateId(u),ace=lucAceValue(s,q);
+     if(cid==='SFA/40'&&ace>0)return 920+Math.min(150,ace);
+     if(cid==='MEG/77'||cid==='MEG/76')return u===p.active&&(miniAttackLocked(u,1,s.turn)||!u.energy.length)?850:620+(u.energy.length?30:0);
+     if(hariLine.includes(cid)&&u===p.active&&retreatCost(u,s)>0)return 590;
+     if(u===p.active&&retreatCost(u,s)>0&&benched(p).some(v=>lucCost(v)&&!missingEnergy(v,lucCost(v),s)))return 610;
+     return -50;
+   }
+   if(a.kind==='stadium'&&id==='SSP/177')return lucStadium(s,p,q);
+   if(a.kind==='retreat'&&u){
+     const [board,own,foe,v]=lucPosition(s,p,q,u,q.active,true);
+     const next=lucBestBoost(board,own,foe,v).value,delta=next-current-a.payment.length*55;
+     return next>=20000&&current<20000?19000:delta>65?Math.min(1250,640+delta*.45):-100;
+   }
+   if(a.kind==='attack'){
+     const val=lucAttackScore(s,p,q,p.active,a.attack,a.attackIndex);
+     return val>=20000?val:val>=450?Math.min(530,310+val*.19):Math.max(1,val*.72);
+   }
+   if(a.kind==='play'){
+     if(rule==='Premium Power Pro'){
+       const plan=lucBestBoost(s,p,q,p.active);return plan.n>0?plan.value>=20000?19000:1120:-100;
+     }
+     if(rule==='Switch'){
+       if(!p.active||!q.active)return -100;
+       const best=Math.max(-1000,...benched(p).map(v=>{const [board,own,foe,u]=lucPosition(s,p,q,v,q.active,true);return lucBestBoost(board,own,foe,u).value;}));
+       const blocked=s.retreated||p.active.asleep||p.active.paralyzed||p.active.confused||miniRetreatLocked(s,p.active)||!retreatPayments(p.active,s).length;
+       return best>=20000&&current<20000?19000:best>current+100&&(blocked||retreatCost(p.active,s)>0)?640+Math.min(300,(best-current)*.35):-100;
+     }
+     if(rule==="Wally's Compassion"){
+       const best=Math.max(-100,...field(p).map(v=>lucHeal(s,p,q,v)));
+       return best>=290?1150:best>=210?760:-100;
+     }
+     if(rule==="Boss's Orders"){
+       const before=lucTarget(s,p,q,q.active),best=Math.max(-1000,...benched(q).map(t=>lucTarget(s,p,q,t)));
+       // A live Hariyama evolution can provide the same gust without using a supporter.
+       const free=field(p).some(v=>candidateId(v)==='MEG/72'&&v.putOnTurn!==s.turn&&v.evolvedTurn!==s.turn)&&p.hand.includes('MEG/73');
+       return best>=20000&&before<20000?free?17000:19500:best>before+95&&best>=420?free?400:850+Math.min(200,(best-before)*.3):-100;
+     }
+     if(rule==="Lillie's Determination"||rule==='Judge'){
+       const draw=rule==='Judge'?4:p.prizes.length===6?8:6,hand=p.hand.length-1;
+       if(p.deck.length+hand<=draw)return -100;
+       if(rule==='Judge'&&q.hand.length>=7&&q.deckId==='alakazam-clefairy'&&lucCount(p,['MEG/77']))return 1050;
+       if(rule==='Judge'&&q.hand.length>=8&&hand<=5)return 850;
+       return hand<=2?1000:hand<=4?730:hand<=6&&s.turn<=3&&rule!=='Judge'?420:-80;
+     }
+     if(rule==='Fighting Gong'||rule==='Poké Pad'||rule==='Ultra Ball'){
+       const filter=rule==='Fighting Gong'?x=>lucFight(x)||basic(x)&&cards[x].type==='Fighting':rule==='Poké Pad'?x=>pokemon(x)&&!cards[x].ruleBox:x=>pokemon(x);
+       const best=Math.max(-100,...Object.keys(deckLists[p.deckId]).filter(x=>filter(x)&&lucStock(s,p,x)>0).map(x=>lucSearchValue(s,p,q,x)));
+       if(rule==='Ultra Ball'){
+         const cost=p.hand.filter((_,i)=>i!==a.index).map(x=>lucDiscard(s,p,q,x)).sort((a,b)=>b-a);
+         if(best<200||cost[1]<-220&&best<370)return -80;
+         return best>=350?970:best>=250?720:410;
+       }
+       return best>=320?990:best>=200?730:best>=100?360:-90;
+     }
+     if(rule==='Secret Box'){
+       const cost=p.hand.filter((_,i)=>i!==a.index).map(x=>lucDiscard(s,p,q,x)).sort((a,b)=>b-a);
+       const categories=['Item','Tool','Supporter','Stadium'].map(kind=>Math.max(-100,...Object.keys(deckLists[p.deckId]).filter(x=>cards[x].kind===kind&&lucStock(s,p,x)>0).map(x=>lucSearchValue(s,p,q,x))));
+       const useful=categories.filter(v=>v>=120).length;
+       return useful>=3&&cost[2]>=-180?1050:useful>=2&&cost[2]>=-100?690:-90;
+     }
+   }
+ }
+ return null;
+}
+
 export function chooseMiniTcgAction(state, decision, strategy = 'tempo') {
   const p = state.players[decision.player];
   const opponent = state.players[1 - decision.player];
@@ -3422,6 +3739,27 @@ export function chooseMiniTcgAction(state, decision, strategy = 'tempo') {
       const rule=cards[option.card]?.rule;
       const draw=rule==='Judge'?4:rule==="Lillie's Determination"?(p.prizes.length===6?8:6):0;
       if(draw&&p.deck.length+p.hand.length-1<=draw)score=Math.min(score,-100);
+    }
+    if(state.format==='standard'&&!state.historical&&strategy!=='easy'&&p.deckId==='mega-lucario'){
+      const specific=lucarioListDecision(state,p,q,decision,option);
+      if(specific!==null){
+        // Preserve the established core policy while adding the new list's
+        // techs and priority for proven exact knockout / energy decisions.
+        const id=option.card,kind=option.kind,prompt=decision.prompt,cid=option.target&&candidateId(option.target);
+        const tech=['MEG/72','MEG/73','SFA/40','DRI/10','POR/62','TWM/163'].includes(id);
+        if(prompt==='action'){
+          if(specific>=19000||kind==='evolve'&&id==='MEG/73'||kind==='tool'&&id==='ASC/181'&&cid==='SFA/40'||kind==='play'&&id==='MEG/124'||
+             kind==='attack'&&q.active&&candidateId(q.active)==='DRI/12'||kind==='attach'&&q.deckId==='crustle'||
+             kind==='bench'&&tech||kind==='play'&&['TWM/163','MEG/132'].includes(id)||kind==='stadium'&&id==='SSP/177')score=specific>=19000?specific:specific*.73;
+          else if(kind==='play'&&id==='POR/76'&&q.deckId==='alakazam-clefairy')score=specific>=1000?850:score;
+          else if(kind==='play'&&['MEG/116','POR/81','MEG/131'].includes(id))score=specific<0?Math.min(score,0):Math.max(score,specific*.58);
+          else if(kind==='attack'&&id==='MEG/77'&&option.attackIndex===0&&lucAuraSupply(state,p)>=2)score+=35;
+          else if(kind==='tool'&&id==='ASC/181')score=specific<0?-50:Math.min(score,specific*.73);
+        }else if(prompt==='gust'||prompt==='accelerate'&&q.deckId==='crustle'||prompt==='heal'||prompt==='recoverEnergy')score=specific;
+        else if(['openingBench','searchBench'].includes(prompt)&&tech)score=specific*.65;
+        else if(prompt==='searchHand')score=score*.35+specific*.65;
+        else if(prompt==='discard')score=score*.55+specific*.45;
+      }
     }
     if(state.format==='standard'&&!state.historical&&strategy!=='easy'&&newArchetype(p)){
       const specific=newDeckDecision(state,p,q,decision,option);
