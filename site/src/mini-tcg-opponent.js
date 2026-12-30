@@ -3430,7 +3430,7 @@ function lucAttackScore(s,p,q,u,a,i,{boosts=0}={}){
  const [board,own]=lucBoostBoard(s,p,boosts),cid=candidateId(u),t=q.active,hp=remainingHp(board,t),prize=boxAttackPrizes(board,t);
  const raw=attackValue(board,own,u,a,i,q,true),ko=raw>=hp;
  if(ko&&prize>=p.prizes.length&&!u.confused)return 20000;
- let value=Math.min(hp,raw)*.85+(ko?380+prize*115+engineDenialValue(board,q,t)*.4:0);
+ let value=Math.min(hp,raw)*.85+(ko?380+prize*115+engineDenialValue(board,q,t)*(q.deckId==='hydrapple'?1.5:.4):0);
  const future=cid==='MEG/77'&&i===0?lucAuraSupply(s,p):0;
  value+=future*(q.deckId==='crustle'?85:68);
  if(cid==='MEG/77'&&i===1)value-=benched(p).some(v=>lucLine.includes(candidateId(v))&&!missingEnergy(v,'FF',s))||u.tool==='ASC/181'?15:55;
