@@ -544,7 +544,8 @@ test('mobile card selections support long opposing hands, duplicate tools and gr
  await page.emulateMedia({reducedMotion:'reduce'});
  await abilitySlot(-1).locator('.miniCardFace').tap();
  await page.locator('#modal [data-mini-choice]').first().tap();
- await dialog.locator('.miniPoolEligible[data-mini-choice]').first().tap();
+ await dialog.locator('.miniPoolEligible:not([disabled])').first().tap();
+ await dialog.locator('[data-draft-confirm]').tap();
  await halo(0).waitFor({state:'visible'});
  assert.equal(await halo(-1).count(),0);
  assert.equal(await halo(0).count(),1);
@@ -555,7 +556,8 @@ test('mobile card selections support long opposing hands, duplicate tools and gr
  const previousSounds=await page.evaluate(()=>window.cardSounds);
  await abilitySlot(0).locator('.miniCardFace').tap();
  await page.locator('#modal [data-mini-choice]').first().tap();
- await dialog.locator('.miniPoolEligible[data-mini-choice]').first().tap();
+ await dialog.locator('.miniPoolEligible:not([disabled])').first().tap();
+ await dialog.locator('[data-draft-confirm]').tap();
  await halo(1).waitFor({state:'visible'});
  assert.equal(await halo(0).count(),0);
  assert.equal(await page.evaluate(()=>window.cardSounds),previousSounds);

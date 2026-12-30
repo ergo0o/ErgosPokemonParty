@@ -48,6 +48,6 @@ test('confirmed search and bench placement emit anonymous sound events without r
   assert.deepEqual([...played,...motion].map(miniSoundCue).filter(Boolean),['place','place','shuffle']);
 });
 test('sound cues distinguish real shuffles, draws and placements from other motion events',()=>{
-  for(const [kind,cue] of [['shuffleDeck','shuffle'],['shuffleHand',null],['draw','draw'],['prize','draw'],['cardPlaced','place'],['attach','place'],['energyAttach','place'],['evolve','place'],['coin',null],['abilityUsed',null],['conditionDamage',null]])assert.equal(miniSoundCue({kind,count:2}),cue,kind);
+  for(const [kind,cue] of [['shuffleDeck','shuffle'],['shuffleHand','shuffle'],['draw','draw'],['prize','draw'],['cardPlaced','place'],['attach','place'],['energyAttach','place'],['evolve','place'],['coin',null],['abilityUsed',null],['conditionDamage',null]])assert.equal(miniSoundCue({kind,count:2}),cue,kind);
   assert.equal(miniSoundCue({kind:'draw',count:0}),null);
 });

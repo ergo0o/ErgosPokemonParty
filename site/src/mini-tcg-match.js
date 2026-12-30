@@ -116,11 +116,11 @@ export function damageAmount(state, attacker, target, base, options) {
   return attackDamage(state, attacker, target, base, options).total;
 }
 
-function shuffle(state, items) {
+function shuffle(state, items, record = true) {
   const owner = state.players.find(player => player.deck === items);
   if (owner) {
     owner.knownBottom = []; owner.knownTop = [];
-    state.motion?.push({ kind: 'shuffleDeck', player: owner.index });
+    if (record) state.motion?.push({ kind: 'shuffleDeck', player: owner.index });
   }
   for (let i = items.length - 1; i > 0; i--) {
     const j = Math.floor(state.random() * (i + 1));
@@ -149,7 +149,7 @@ function shuffleHandIntoDeck(state, player, silent = false) {
   const returned = player.hand.splice(0);
   player.deck.push(...returned);
   if (!silent) state.motion?.push({ kind: 'shuffleHand', player: player.index, count: returned.length });
-  shuffle(state, player.deck);
+  shuffle(state, player.deck, silent); // shuffleHand already records the audible shuffle.
 }
 
 function newUnit(state, owner, id) {

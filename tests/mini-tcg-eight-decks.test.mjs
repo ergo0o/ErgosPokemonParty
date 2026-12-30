@@ -437,6 +437,7 @@ test('the drawn prize identifies the actual position and hand refresh plays in s
   fresh.takeMotion();
   pickAction(fresh, a => a.kind === 'play' && a.card === 'MEG/119');
   assert.deepEqual(fresh.takeMotion(), [
+    { kind: 'cardPlaced', player: 0 },
     { kind: 'shuffleHand', player: 0, count: 2 },
     { kind: 'draw', player: 0, count: 6 },
   ]);

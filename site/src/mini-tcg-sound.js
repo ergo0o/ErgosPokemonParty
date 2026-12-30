@@ -40,7 +40,7 @@ globalThis.window?.addEventListener('storage', event => {
 
 export function miniSoundCue(event) {
   switch (event.kind) {
-    case 'shuffleDeck': return 'shuffle';
+    case 'shuffleDeck': case 'shuffleHand': return 'shuffle';
     case 'draw': return event.count ? 'draw' : null;
     case 'prize': return 'draw';
     case 'cardPlaced': case 'evolve': case 'attach': case 'energyAttach': return 'place';
