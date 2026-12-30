@@ -49,6 +49,7 @@ const prompts = {
   mulliganDraw: 'Wähle, wie viele Zusatzkarten du für den gegnerischen Neustart ziehst.',
   prize: 'Wähle links eine deiner verdeckten Preiskarten.',
   promote: 'Wähle dein neues aktives Pokémon auf der Bank.',
+  tmEvolutionTarget: 'Wähle bis zu zwei verschiedene Pokémon auf deiner Bank, die du mit der Technischen Maschine entwickeln möchtest.',
   rareCandyTarget: 'Wähle auf dem Spielfeld das Basis-Pokémon, das du mit Sonderbonbon entwickeln möchtest.',
   rareCandy: 'Wähle die Phase-2-Entwicklung aus deiner Hand.',
   searchBench: 'Wähle ein Basis-Pokémon für deine Bank.',

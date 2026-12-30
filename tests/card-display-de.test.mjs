@@ -4,7 +4,7 @@ import {HISTORICAL_ENGINE_CARDS} from '../site/src/bst-paf-engine-cards.js';
 import {HISTORICAL_LISTS} from '../site/src/bst-par-decks.js';
 import {displayCards,displayCardOf,displayActionAttack,displayTerm,displayDeckName,historicalGermanLabels} from '../site/src/card-display-de.js';
 test('all historical card IDs have independent German labels and unchanged rule mechanics',()=>{
- assert.equal(Object.keys(historicalGermanLabels).length,220);
+ assert.equal(Object.keys(historicalGermanLabels).length,224);
  assert.deepEqual(Object.keys(historicalGermanLabels).sort(),Object.keys(HISTORICAL_ENGINE_CARDS).sort());
  for(const [id,original] of Object.entries(HISTORICAL_ENGINE_CARDS)){
   const translated=displayCards[id];

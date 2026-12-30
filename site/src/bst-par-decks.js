@@ -92,7 +92,11 @@ const raw = [
 ['banette','banette','Banette ex','Gardevoir','Regional Dortmund',31,[20,34,6],
 "4 Shuppet SVI 87;3 Banette ex SVI 88;1 Banette LOR 73;3 Ralts SIT 67;3 Kirlia SIT 68;2 Gardevoir ex SVI 86;1 Mew ex MEW 151;1 Radiant Alakazam SIT 59;1 Spiritomb PAL 89;1 Dreepy FST 128",
 "4 Iono PAL 185;2 Professor Turo's Scenario PAR 171;2 Boss's Orders PAL 172;2 Professor's Research SVI 189;4 Ultra Ball SVI 196;4 Trekking Shoes ASR 156;4 Battle VIP Pass FST 225;4 Fog Crystal CRE 140;2 Level Ball BST 129;2 Counter Catcher PAR 160;1 Lost Vacuum LOR 162;1 Super Rod PAL 188;2 Calamitous Wasteland PAL 175",
-"6 Psychic Energy SVE 5"]
+"6 Psychic Energy SVE 5"],
+["crimson-mind","crimson-mind","Crimson Mind","Glurak / Guardevoir",null,null,[20,28,12],
+"3 Ralts ASR 60;1 Ralts SIT 67;3 Kirlia SIT 68;2 Gardevoir ex SVI 86;1 Gardevoir CRE 61;3 Charmander MEW 4;1 Charmeleon OBF 27;2 Charizard ex OBF 125;1 Mew ex MEW 151;1 Scream Tail PAR 86;1 Radiant Greninja ASR 46;1 Manaphy BRS 41",
+"4 Iono PAL 185;2 Boss's Orders PAL 172;2 Arven SVI 166;1 Worker SIT 167;4 Battle VIP Pass FST 225;4 Ultra Ball SVI 196;3 Rare Candy SVI 191;2 Level Ball BST 129;2 Super Rod PAL 188;1 Bravery Charm PAL 173;1 Technical Machine: Evolution PAR 178;1 Artazon PAL 171;1 Lost Vacuum LOR 162",
+"7 Psychic Energy SVE 5;4 Fire Energy SVE 2;1 Reversal Energy PAL 192"]
 ];
 export const HISTORICAL_CATEGORIES=Object.freeze(['pokemon','trainer','energy']);
 const basicEnergy=/^(Grass|Fire|Water|Lightning|Psychic|Fighting|Darkness|Metal) Energy$/;
@@ -104,7 +108,7 @@ export const HISTORICAL_LISTS=Object.freeze(raw.map(([id,groupId,groupName,varia
     const [,quantity,name,set,number]=match;
     return Object.freeze({count:Number(quantity),name,set,number,cardId:set+'/'+number,category:HISTORICAL_CATEGORIES[index]});
   })));
-  return Object.freeze({id,groupId,groupName,variant,name:groupName+' / '+variant,format:'BST-PAF',playable:false,printIdsVerified:false,source:Object.freeze({type:'user-supplied',tournament,placement}),counts:Object.freeze(counts),cards});
+  return Object.freeze({id,groupId,groupName,variant,name:groupName+' / '+variant,format:'BST-PAF',playable:false,printIdsVerified:false,source:Object.freeze(id==='crimson-mind'?{type:'original-deck',releaseRange:'BST-PAR'}:{type:'user-supplied',tournament,placement}),counts:Object.freeze(counts),cards});
 }));
 export function historicalListIssues(list){
   const errors=[];

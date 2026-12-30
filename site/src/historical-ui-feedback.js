@@ -69,7 +69,7 @@ const deckArenaProfiles=Object.freeze({
   'chien-pao':{colour:'#82d5ee'},
   'miraidon':{colour:'#e8d16a'},
   'roaring-moon':{colour:'#a48bb9'},
-  'gardevoir':{colour:'#e8a9d1'},
+  'gardevoir':{colour:'#e8a9d1'},'crimson-mind':{colour:'#df797f'},
   'lost-box':{colour:'#a3c8e0'},
   'lugia':{colour:'#c3d8e7'},
   'arceus':{colour:'#e2c9a3'},

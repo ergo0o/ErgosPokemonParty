@@ -429,6 +429,7 @@ function rulesFor(state) {
       if(state.stadium?.id==='TWM/149')clearMiniConditions(target);
     },
     oldEnough: target => oldEnough(state, p, target),
+    evolutionLocked: target => evolutionLocked(state, p, target),
     candy: (target, id) => canUseCandy(state, p, target, id) && !evolutionLocked(state, p, target),
     pickUnits: (player, prompt, units, optional = false, context) => choose(player, prompt, units.map(unit => unitChoice(unit)), {
       optional, context, source: r.source, force: Boolean(state.motion && (state.online || player.index === 0)),
@@ -570,6 +571,8 @@ function legalActions(r) {
     }
   }
   if ((state.turn !== 1 || p.active.stack.at(-1)==='BRS/45') && canAttackOrRetreat(p.active)) {
+    if(state.turn!==1&&p.active.tool==='PAR/178'&&!miniAttackLocked(p.active,99,state.turn)&&!missingEnergy(p.active,'C',state,true))
+      actions.push({kind:'attack',card:'PAR/178',copyCard:'PAR/178',attackIndex:0,attack:cards['PAR/178'].attacks[0],target:q.active});
     if(state.turn!==1&&p.active.tool==='PAR/177'&&!miniAttackLocked(p.active,99,state.turn)&&!missingEnergy(p.active,'C',state,true))
       actions.push({kind:'attack',card:'PAR/177',copyCard:'PAR/177',attackIndex:0,attack:cards['PAR/177'].attacks[0],target:q.active});
     if(state.turn!==1&&p.active.tool==='PAF/90'&&q.prizes.length===1&&!miniAttackLocked(p.active,99,state.turn)&&!missingEnergy(p.active,'CCC',state,true))
@@ -853,7 +856,7 @@ function* playMatch(state, openingHands, prepared = false) {
       r.discardAttached(unit, ignition);
       unit.energy = unit.energy.filter(id => id !== 'WHT/86');
     }
-    for(const u of field(p))if(['PAR/177','PAF/90'].includes(u.tool)){p.discard.push(u.tool);u.tool=null;}
+    for(const u of field(p))if(['PAR/177','PAR/178','PAF/90'].includes(u.tool)){p.discard.push(u.tool);u.tool=null;}
     for(const player of state.players)for(const u of field(player))if(u.tool==='SIT/155'&&state.stadium?.id!=='TWM/153'&&u.damage>0&&remainingHp(state,u)>0&&remainingHp(state,u)<=30){u.damage=Math.max(0,u.damage-120);player.discard.push(u.tool);u.tool=null;}
     if(state.extraYogaTurn){
       state.extraYogaTurn=false;

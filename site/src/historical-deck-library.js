@@ -4,6 +4,44 @@ import { displayCards,displayDeckName } from './card-display-de.js';
 
 // Advice for the exact saved tournament lists, not simulated win-rate claims.
 export const HISTORICAL_GUIDES=Object.freeze({
+ 'crimson-mind':{lead:'OBF/125',opening:'Beginne möglichst mit Trasla oder Glumanda. Stelle zwei Trasla und mindestens ein Glumanda auf; Pepper sucht je nach Hand VIP-Kampfpass, Sonderbonbon oder Hyperball und die TM Entwicklung. Beim zweiten Spieler kann die TM schon im ersten eigenen Zug zwei Bank-Pokémon entwickeln.',plan:'Kirlia wirft Psycho-Energien ab und zieht Karten. Guardevoir-ex lädt nur Psycho-Pokémon aus dem Ablagestapel; Glurak-ex lädt mit Infernalischer Herrschaft Feuer-Energien aus dem Deck. Guardevoir (CRE) kann mit seiner Fähigkeit beide Basisenergietypen an jedes eigene Pokémon anhängen und ist mit Umkehr-Energie ein starker Einpreiskarten-Angreifer. Brüllschweif mit Amulett der Tapferkeit erhöht das Maximum des Bankangriffs, Mew-ex kopiert passende gegnerische Attacken.',risk:'Zwei Stufe-2-Linien konkurrieren um drei Sonderbonbons und Bankplätze. Feuer-Energie im Deck behalten; Psycho-Energien gezielt abwerfen. Glurak wird mit verlorenen Preisen stärker, Guardevoir-ex ist gegen Finsternis verwundbar. Ein experimentelles Originaldeck, keine Turnierliste.',matchups:{
+ 'charizard-pidgeot':'Glurak-ex nimmt die Frontrolle ein. Guardevoir (CRE) kann mit Umkehr-Energie einen günstigen Preistausch erzwingen. Boss auf Tauboss-ex oder schwache Vorentwicklungen spart Attacken.',
+ 'gardevoir':'Glurak-ex nutzt die Finsternis-Schwäche vieler Psycho-Pokémon. Brüllschweif bedroht Kirlia, sofern Manaphy fehlt; bei Manaphy zuerst die aktive Bedrohung beseitigen.',
+ 'mew-fusion-strike':'Glurak-ex greift Mew-VMAX auf Schwäche an. Mew-ex nur bei einem konkreten Kopierziel aufstellen.',
+ 'chien-pao-baxcalibur':'Guardevoir und Brüllschweif für den Preistausch nutzen; Manaphy schützt vor Quajutsu. Boss auf Espinodon kann die Energieversorgung unterbrechen.',
+ 'giratina-lost-zone':'Manaphy schützt vor Bankschaden, nicht vor Schadensmarken. Zwei Trasla-Linien aufbauen, kleine Pokémon nicht unnötig aufstellen und Iono im Endspiel timen.',
+ 'pidgeot-control':'Energie zum Rückzug einplanen; Mew-ex ist ein kostenloser Pivot, aber kein Freipass gegen Rückzugsblockaden. Ressourcen bewahren und Glumandas Stadion-Attacke bei Bedarf nutzen.'
+ },roles:{
+ 'ASR/60':'Robustes 70-KP-Trasla, freie Entwicklungslinie; Teleportationsangriff kann einen Wechsel ermöglichen.',
+ 'SIT/67':'Viertes Trasla für einen stabilen Start und zusätzliche Kirlia.',
+ 'SIT/68':'Verfeinerung: Karten ziehen und Psycho-Energien für Guardevoir-ex abwerfen.',
+ 'SVI/86':'Motor für Psycho-Energie aus dem Ablagestapel und bei Bedarf selbst Angreifer.',
+ 'CRE/61':'Schimmernde Arkana liefert Karten und beliebige Basisenergie; Einpreis-Angreifer mit Umkehr-Energie.',
+ 'MEW/4':'Glumanda für Glurak; Stadion entfernen, falls keine bessere Attacke verfügbar ist.',
+ 'OBF/27':'Normale Entwicklung über VM oder Hand; spart Sonderbonbon.',
+ 'OBF/125':'Finsternis-Angreifer, der Feuer-Energie selbst beschafft und mit gegnerischen Preisen stärker wird.',
+ 'MEW/151':'Kostenloser Rückzug, Handauffüllung und flexible Kopierattacke mit drei beliebigen Energien.',
+ 'PAR/86':'Gezielter Schadensangriff auf beliebige gegnerische Pokémon; besonders mit Psycho-Energie und KP-Werkzeug.',
+ 'ASR/46':'Zusätzliche Karten ziehen, Psycho-Energien in den Ablagestapel bringen.',
+ 'BRS/41':'Schützt die eigene Bank vor Angriffsschaden; gegen Schadensmarken wirkungslos.',
+ 'PAL/185':'Hand auffüllen und gegnerische Hand im Endspiel verkleinern.',
+ 'PAL/172':'Verwundbare Vorentwicklungen, Motoren oder den siegbringenden Gegner in die aktive Position holen.',
+ 'SVI/166':'Sucht ein Item und ein Pokémon-Werkzeug; verbindet Sonderbonbon, Hyperball, VIP-Pass und VM.',
+ 'SIT/167':'Zieht drei Karten und entfernt problematische Stadien, etwa Pfad zum Gipfel.',
+ 'FST/225':'Erster Zug: zwei Basis-Pokémon direkt auf die Bank.',
+ 'SVI/196':'Beliebiges Pokémon suchen; Psycho-Energie oder verbrauchte Karten abwerfen.',
+ 'SVI/191':'Direkter Sprung zur Stufe 2; sorgfältig zwischen Glurak und Guardevoir aufteilen.',
+ 'BST/129':'Sucht Trasla, Kirlia oder Glutexo und weitere kleine Pokémon ohne Abwurfkosten.',
+ 'PAL/188':'Pokémon und Basisenergien zurückmischen; besonders Feuer-Energie für das nächste Glurak.',
+ 'PAL/173':'Brüllschweifs KP und damit erreichbaren Schaden erhöhen; alternativ wichtigen Basis-Pokémon Schutz geben.',
+ 'PAR/178':'Für eine beliebige Energie zwei unterschiedliche Bank-Pokémon aus dem Deck entwickeln.',
+ 'PAL/171':'Sucht pro Spieler und Zug ein Basis-Pokémon ohne Regelfeld; stabilisiert den Aufbau.',
+ 'LOR/162':'Entfernt gegnerische Werkzeuge oder problematische Stadien durch eine Karte in die Nirgendwo-Zone.',
+ 'SVE/5':'Abwurf- und Beschleunigungsressource für Psycho-Pokémon.',
+ 'SVE/2':'Gluraks Angriffsenergie; möglichst im Deck lassen, bis Infernalische Herrschaft sie holt.',
+ 'PAL/192':'Drei Energien beliebigen Typs an Nicht-Regelfeld-Entwicklungen, wenn man bei Preisen zurückliegt; besonders Guardevoir CRE.'
+ }},
+
  'mew-fusion-strike':{lead:'FST/114',opening:'Mew V und mehrere Genesect V aufstellen; die Fusionsangriff-Pokémon auf der Bank erhöhen die Kartenmenge, die Genesect nachziehen kann. Meloetta mit Kamillas Glanz früh vorbereiten.',plan:'Mit Mew VMAX passende Attacken eigener Fusionsangriff-Pokémon kopieren. Fusionsangriff-Energie und Power-Tabletten für konkrete K.-o.-Grenzen einplanen; Doppel-Turbo-Energie beschleunigt Mew.',risk:'Schneegipfelpfad schaltet Genesects Fähigkeit aus. Nicht zu viele Preise über Genesect anbieten und Power-Tabletten nicht ohne Nutzen ausgeben.',matchups:{'giratina-lost-zone':'Giratinas hohe Schadensgrenzen und VSTAR-Power beachten; früh Preise nehmen.','lost-box-sablezard':'Drapion V kann Mew VMAX bedrohen; Banken und Preisplan entsprechend absichern.'}},
  'roaring-moon':{lead:'PAR/124',opening:'Donnersichel ex, Galar-Lavados V und Zieh-Pokémon bereitstellen. Finsternis-Energie abwerfen, um sie über Finsternis-Pflaster und Professor Antiquas Vitalität wieder zu nutzen.',plan:'Mit Energietausch rasch drei Energien auf den passenden Angreifer bringen. Rasendes Ausrasten nur nutzen, wenn das sofortige K. o. den hohen Eigenschaden rechtfertigt; sonst die andere Attacke mit Stadion nutzen.',risk:'Nach dem Eigenschaden kann Donnersichel leicht ausgeschaltet werden. Energien und einen zweiten Angreifer vorbereiten; PokéStop nicht blind einsetzen.',matchups:{'charizard-pidgeot':'Das Sofort-K.-o. für ein grosses Glurak-ex aufsparen, wenn der Gegenschlag verkraftbar ist.','gardevoir':'Ein-Preis-Angreifer nicht unnötig mit Eigenschaden bekämpfen.'}},
  'miraidon-flaaffy':{lead:'SVI/81',opening:'Miraidon ex nutzt Tandem-Einheit für Elektro-Basis-Pokémon. Voltilamm und Waaty entwickeln; Elektro-Generator mit genügend Energien im Deck einsetzen.',plan:'Raikou V oder Miraidon für frühe Preise laden; Waaty nutzt Energien aus der Ablage. Raichu V für hohe Schadensgrenzen und Eisenhand ex für zusätzliche Preise vorbereiten.',risk:'Elektro-Generator kann verfehlen und Schneegipfelpfad blockiert Fähigkeiten von Pokémon mit Regelbox. Raichu verbraucht Energie, daher Ersatz vorbereiten.',matchups:{'lugia-colorless':'Elektro-Schwäche nutzen und Aeropteryx als wichtige Unterstützung beachten.','lost-box-sablezard':'Eisenhand ex kann gegen Ein-Preis-Pokémon ein günstiges Preisverhältnis schaffen.'}},
@@ -37,19 +75,19 @@ export function historicalDeckContent(deck){
  return '<div class="deckLibraryStrategy"><div class="miniDeckPreview">'+picture(guide.lead)+'</div><h3>Spielaufbau</h3><p>'+esc(guide.opening)+'</p><h3>Spielplan</h3><p>'+esc(guide.plan)+'</p><h3>Darauf achten</h3><p>'+esc(guide.risk)+'</p><h3>Gegnerische Decks</h3>'+matchups+'</div>'+
  HISTORICAL_CATEGORIES.map((category,i)=>'<h3>'+labels[category]+' ('+deck.counts[i]+')</h3><div class="deckLibraryGrid">'+deck.cards.filter(c=>c.category===category).map(c=>{
  const name=displayCards[c.cardId]?.name??c.name;
- return '<button type="button" class="deckLibraryCard" data-historical-card="'+esc(c.cardId)+'" data-quantity="'+c.count+'" aria-label="'+esc(name+' · '+c.count+' Karten · '+c.set+' '+c.number)+'">'+picture(c.cardId)+'<span class="deckLibraryQuantity" aria-hidden="true">'+c.count+'</span><span class="deckLibraryCardName">'+esc(name)+'</span><small>'+esc(c.set+' '+c.number)+'</small></button>';
+ return '<button type="button" class="deckLibraryCard" data-historical-card="'+esc(c.cardId)+'" data-quantity="'+c.count+'" aria-label="'+esc(name+' · '+c.count+' Karten · '+c.set+' '+c.number)+'">'+picture(c.cardId)+'<span class="deckLibraryQuantity" aria-hidden="true">'+c.count+'</span><span class="deckLibraryCardName">'+esc(name)+'</span><small>'+esc(c.set+' '+c.number)+'</small>'+(guide.roles?.[c.cardId]?'<small>'+esc(guide.roles[c.cardId])+'</small>':'')+'</button>';
  }).join('')+'</div>').join('');
 }
 export function mountHistoricalDeckLibrary(mount){
  const doc=mount.ownerDocument;
- mount.innerHTML='<p>'+HISTORICAL_LISTS.length+' historische Turnierdecklisten · jeweils 60 Karten. Die Tipps sind strategische Empfehlungen, keine gemessenen Matchup-Quoten. Die gespeicherten Listen enthalten auch einzelne PAF-Karten bzw. spätere Druckversionen (intern BST–PAF).</p><div class="miniDecks"></div>';
+ mount.innerHTML='<p>'+HISTORICAL_LISTS.filter(d=>d.source.type==='user-supplied').length+' historische Turnierdecklisten und ein experimentelles Originaldeck · jeweils 60 Karten. Die Tipps sind strategische Empfehlungen, keine gemessenen Matchup-Quoten. Die gespeicherten Listen enthalten auch einzelne PAF-Karten bzw. spätere Druckversionen (intern BST–PAF).</p><div class="miniDecks"></div>';
  const grid=mount.querySelector('.miniDecks');
  for(const deck of HISTORICAL_LISTS){
   const entry=doc.createElement('details');entry.dataset.historicalDeck=deck.id;entry.style.margin='1em 0';
   const summary=doc.createElement('summary');const strong=doc.createElement('strong');strong.textContent=displayDeckName(deck);summary.append(strong);entry.append(summary);
   const body=doc.createElement('div');entry.append(body);grid.append(entry);
   entry.addEventListener('toggle',()=>{if(entry.open&&!body.hasChildNodes()){
-   body.innerHTML='<p>60 Karten · '+(historicalTrainingAvailable(deck.id)?'Computertraining verfügbar':'in Vorbereitung')+'</p>'+
+   body.innerHTML='<p>'+(deck.source.type==='original-deck'?'Eigenes Deck · BST–PAR · ':'')+'60 Karten · '+(historicalTrainingAvailable(deck.id)?'Computertraining verfügbar':'in Vorbereitung')+'</p>'+
       (historicalPrintsRequiringReview(deck).length?'<p>Einzelne spätere Druckversionen müssen noch geprüft werden.</p>':'')+historicalDeckContent(deck);
   }});
  }

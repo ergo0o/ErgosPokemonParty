@@ -1043,6 +1043,20 @@ export const attacks = {
     const {target}=yield* r.pickUnits(r.p,'snipe',r.field(r.q),false,{copyDamage:40*r.field(r.p).reduce((n,u)=>n+u.energy.filter(id=>id==='FST/244').length,0),attacker:a});
     r.deal(a,target,40*r.field(r.p).reduce((n,u)=>n+u.energy.filter(id=>id==='FST/244').length,0));
   }],
+  'MEW/4':[function* (r){if(r.state.stadium){const s=r.state.stadium;r.state.players[s.owner].discard.push(s.id);r.state.stadium=null;}},null],
+  'OBF/27':[recoil(20)],
+  'PAR/178':[function* (r){
+    // This attack evolves directly from the deck, including newly played Basics.
+    let targets=r.benched(r.p).filter(u=>!r.evolutionLocked(u));
+    for(let i=0;i<2&&targets.length;i++){
+      const pick=yield* r.pickUnits(r.p,'tmEvolutionTarget',targets,true,{selectionStep:i,selectionLimit:2});
+      if(!pick)break;
+      const u=pick.target;targets=targets.filter(v=>v!==u);
+      const e=yield* r.pickCards(r.p,'searchEvolution','deck',id=>r.pokemon(id)&&r.cards[id].evolvesFrom===r.cardOf(u).name,true,{evolutionTarget:u});
+      if(e)yield* r.evolve(u,r.takeDeckCard(r.p,e.index),false);
+    }
+    r.shuffle(r.p.deck);
+  }],
   'PAR/177':[function* (r){
     for(const target of r.field(r.q))if(target.stack.length>1&&!r.blocked(target)){r.q.hand.push(target.stack.pop());}
   }],

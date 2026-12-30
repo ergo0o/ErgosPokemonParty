@@ -4,8 +4,10 @@ import {HISTORICAL_LISTS} from '../site/src/bst-par-decks.js';
 import {HISTORICAL_TRAINING_DECKS} from '../site/src/historical-training.js';
 import {HISTORICAL_GUIDES,historicalDeckContent} from '../site/src/historical-deck-library.js';
 import {displayCards} from '../site/src/card-display-de.js';
-test('every one of the 23 playable historical lists has a complete individual guide and visual 60-card list',()=>{
- assert.equal(HISTORICAL_LISTS.length,23);
+test('every one of the 24 playable historical lists has a complete individual guide and visual 60-card list',()=>{
+ assert.equal(HISTORICAL_LISTS.length,24);
+ assert.equal(HISTORICAL_LISTS.filter(d=>d.source.type==='user-supplied').length,23);
+ assert.deepEqual(Object.keys(HISTORICAL_GUIDES['crimson-mind'].roles).sort(),HISTORICAL_LISTS.find(d=>d.id==='crimson-mind').cards.map(c=>c.cardId).sort());
  assert.deepEqual(Object.keys(HISTORICAL_GUIDES).sort(),HISTORICAL_LISTS.map(d=>d.id).sort());
  for(const deck of HISTORICAL_LISTS){
   const g=HISTORICAL_GUIDES[deck.id];

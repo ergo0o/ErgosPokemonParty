@@ -4,6 +4,10 @@
 import {MINI_DECK_CARDS} from './mini-tcg-catalog.js';
 import {HISTORICAL_ENGINE_CARDS} from './bst-paf-engine-cards.js';
 export const historicalGermanLabels=Object.freeze({
+ "MEW/4":["Glumanda",["Feurige Verwüstung","Stetiger Feuerhauch"],null],
+ "OBF/27":["Glutexo",["Hitze-Tackle"],null],
+ "SVI/166":["Pepper",[],null],
+ "PAR/178":["Technische Maschine: Entwicklung",["Entwicklung"],null],
  "SIT/147":["Aeropteryx",["Turboschwinge"],"Urzeit-Turbo"],
  "SIT/138":["Lugia V",["Winddeutung","Aero-Sturzflug"],null],
  "SIT/139":["Lugia VSTAR",["Sturmwindflug"],"Beschwörender Stern"],
@@ -251,6 +255,7 @@ export function displayActionAttack(action){
  return displayTerm(attack.name);
 }
 const deckNames=Object.freeze({
+ "crimson-mind":"Crimson Mind – Glurak / Guardevoir",
  'mew-fusion-strike':'Mew VMAX / Fusionsangriff',
  'roaring-moon':'Donnersichel ex / Turbo',
  'miraidon-flaaffy':'Miraidon ex / Waaty',
