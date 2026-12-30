@@ -1037,9 +1037,9 @@ button.miniCardHit:hover, button.miniCardHit:focus-visible {
 .miniReadCard svg{flex:0 0 20px}
 .miniReadCard:hover,.miniReadCard:focus-visible{color:#fff;background:#46616a;border-color:var(--gold)}
 .miniCardSelection .miniReadHint{font-size:.8rem;color:#dbe8e4;margin-bottom:4px}
-.miniPileGallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(82px,100%),1fr));gap:8px;min-width:min(280px,69vw);max-width:560px}
+#modalContent .miniPileGallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(82px,100%),1fr));gap:8px;min-width:min(280px,69vw);max-width:560px}
 .miniPileGallery button{padding:3px;min-width:0;min-height:44px;background:#162d37;touch-action:manipulation}
-.miniPileGallery img{display:block;width:100%;aspect-ratio:23/32;object-fit:contain}
+#modalContent .miniPileGallery img{display:block;width:100%;aspect-ratio:23/32;object-fit:contain}
 .miniReadDialog{width:min(560px,96vw);max-width:96vw;max-height:95dvh;padding:10px;overflow:auto;overscroll-behavior:contain;color:#f2f6f4;background:#142b34}
 .miniReadDialog::backdrop{background:#07151be8;backdrop-filter:blur(2px)}
 .miniReadDialog header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#142b34;padding:2px 0 8px}

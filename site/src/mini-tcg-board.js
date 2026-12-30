@@ -586,7 +586,7 @@ function inspectPublicPile(player, zone){
   const discard=zone==='discard',title=discard?'Ablagestapel':'Lost Zone';
   const ids=(player[zone]??[]).slice();
   if(discard)ids.reverse();
-  const content=ids.length?'<div class="miniPileGallery">'+ids.map(id=>
+  const content=ids.length?'<div class="gallery miniPileGallery">'+ids.map(id=>
     '<button type="button" data-mini-read-card="'+h(id)+'" aria-label="'+h(cards[id].name+' ansehen')+'">'+image(id,'',true)+'</button>').join('')+'</div>':
     '<p>'+(discard?'Der Ablagestapel ist leer.':'Die Lost Zone ist leer.')+'</p>';
   bindReadOnlyCards(info('<h2>'+h(title+' · '+seatLabel(player.index))+'</h2>'+content));
