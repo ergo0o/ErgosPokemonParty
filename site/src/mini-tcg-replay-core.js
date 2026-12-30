@@ -23,7 +23,7 @@ export function restoreMiniLog(log) {
 
 export function newMiniLog(log) {
   return createMiniTcgMatch(log.decks, {
-    format: log.variant==='standard'?'standard':'mini', random: seeded(log.seed), first: log.first, captureMotion: true, online: true, deckLists: log.deckLists, tiebreaker: log.tiebreaker === true,
+    format: log.variant==='standard'?'standard':'mini', random: seeded(log.seed), first: log.first, captureMotion: true, online: true, deckLists: log.deckLists, tiebreaker: log.tiebreaker === true, legacyRules: log.rulesVersion !== 2,
   });
 }
 

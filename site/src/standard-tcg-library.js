@@ -2,6 +2,9 @@ import { STANDARD_TCG_DECKS } from './standard-tcg-decks.js';
 import { MINI_DECK_CARDS as cards } from './mini-tcg-catalog.js';
 
 export const STANDARD_GUIDES = {
+ 'crustle':{title:'Castellith Control',lead:'DRI/12',opening:'Mega-Kangama-ex zieht Karten in der Aktiven Position. Lithomith aufstellen; bei einem Start als Zweiter kann Azurill ohne Energie eine beliebige Spezial-Energie an die Bank anlegen oder Lithomith sich mit Aufstieg sofort entwickeln.',plan:'Castellith gegen Pokémon-ex nach vorne stellen. Pflanzen-Energie liefert Angriffskosten und zusätzliche KP, Nebelschleier-Energie schützt gegen Angriffseffekte, Stachel-Energie bestraft tatsächlichen Angriffsschaden. Kangama greift gezielt gegen Ein-Preis-Angreifer an. Rioba und Xerosis Handstörung erschweren Auswege. Heilung bei Bedarf, nicht automatisch verbrauchen.',risk:'Castellith verhindert nur Angriffsschaden durch Pokémon-ex: Schadensmarken, Gift, Fähigkeiten, Angriffe von Nicht-ex und Angriffe, die Effekte ignorieren, können es durchbrechen. Drei Preise für Mega-Kangama; keine unnötigen auf der Bank. Spezial-Energien sind begrenzt und nicht recycelbar.',matchups:{'dragapult-hammers':'Nebel-Energie gegen Phantomsturzflug auf der Bank; Angriffe durch Phandra und Benesaru sowie Störturm beachten.','dragapult-blaziken':'Festplatz gegen Gift/Verwirrung; Kangama nicht als einfache drei Preise oder Retreat-Lock-Ziel anbieten.','basic-box':'Viele ex-Angreifer sind blockiert; insbesondere Angriffe, die Effekte ignorieren, und Nicht-ex identifizieren.','alakazam-clefairy':'Simsalas Schadensmarken umgehen den Schutz; Kangama und Handstörung gezielt einsetzen.','slowking':'Kopierte Attacken und Schadensmarken bedrohen die Wand.','mega-excadrill':'Castellith schützt gegen Mega-ex, aber kleine Metall-Angreifer und Deckverlust beachten.','ns-zoroark':'Zekroms effektignorierende Attacke und Benesaru beachten.','hydrapple':'Kangama gegen Nicht-ex einsetzen, Castellith gegen ex; gegnerische Meganie kann angreifen.','mega-lucario':'Kangamas Kampfschwäche vermeiden; Castellith gegen Lucario, Sonnfel als Ein-Preis-Gefahr.'}},
+ 'dragapult-blaziken':{title:'Katapuldra / Lohgock / Infamomo',lead:'TWM/130',opening:'Zuerst zwei Grolldra und Phandra als Ziehmaschine aufbauen; Flemmli für Lohgock vorbereiten. Knospi kann Zeit kaufen, aber nicht blind gegen ein stärker vorbereitetes Feld. Crispin ermöglicht schnelle Angriffe auch ohne Lohgock.',plan:'Phantomsturzflug verteilt Schadensmarken für spätere Mehrfach-K.o. Lohgock lädt aus dem Ablagestapel, greift auch selbst an und wechselt danach. Infamomo mit Finsternis + einer beliebigen Energie, Boss und Düsterglocke gegen unbewegliche Ziele: Gift bei Checkup nimmt Preise, ohne Unfairen Stempel/Beatoris Ziehfähigkeit durch einen K.o. im gegnerischen Zug auszulösen. Nagelotz sperrt beidseitig Schadensmarken-Verschiebungen; Wachturm schaltet die Sperre ab. Benesaru und Infamomo je nach Matchup handhaben.',risk:'Nur acht Energien, zwei pro Angriff. Benesaru und Infamomo brauchen Finsternis-Energie. Bankraum für Angreifer und gezielte Techs freihalten; Festplatz bzw. Nebelschleier-Energie können die Gift-Falle neutralisieren. Lohgock kann nach seiner Attacke im nächsten eigenen Zug nicht erneut angreifen, solange es in der Aktiven Position bleibt.',matchups:{'dragapult-hammers':'Phandra aufbauen. Infamomo auf Mauzi, Beatori oder einzelne Unterstützer locken, wenn gewöhnlicher Spielplan zurückliegt. Nagelotz vor gegnerischem Benesaru setzen; Nebel und Wechselmöglichkeiten prüfen.','basic-box':'Boss + Infamomo auf Mauzi/Latias/Beatori; Stempel und Wachturm für eine starke Unterbrechung kombinieren.','crustle':'Kangama früh unter Druck, Castellith mit Phandra/Benesaru/Jungglut angreifen. Düsterglocke nur wenn Festplatz nicht schützt; Nebelschleier unterbindet die Gift-Falle als Angriffseffekt.','ns-zoroark':'Phantomsturzflug auf andere Ziele und Schadensmarken über Zoroarks verteilen. Infamomo als Antwort auf selbst vergiftete Angreifer; Nagelotz verhindert Benesaru.','mega-excadrill':'Lohgocks Feuer-Attacke kann Schwäche nutzen; Düsterglocke auf Stalobor, falls ein Wechsel unwahrscheinlich.','hydrapple':'Lohgock nutzt Feuerschwäche; Meganie als mögliches Lock-Ziel, falls es nicht direkt ausweichen kann.','slowking':'Früh angreifen, Ersatzlinien aufstellen; Gift-Lock gegen anfällige Unterstützer.','alakazam-clefairy':'Gift gegen Simsala und Unterstützer, falls kein Wechsel; Katapuldra kann mehrere kleine Bankziele vorbereiten.','mega-lucario':'Infamomo gegen Lunastein/Sonnfel/Hariyama, ansonsten Schadensmarken und regulärer Angriff.'}},
+
  'dragapult-hammers': {title:'Katapuldra Hammers', lead:'ASC/160', opening:'Grolldra früh aufstellen und Knospi nutzen, um Zeit zu gewinnen. Phandra und seine Ziehfähigkeit vorbereiten; ohne Sonderbonbon braucht Katapuldra-ex beide Entwicklungszüge.', plan:'Schadensmarken auf der Bank so verteilen, dass spätere Angriffe mehrere Preise ermöglichen. Crushing Hammer kann dem Gegner einen wichtigen Zug kosten.', risk:'Zu wenige vorbereitete Angreifer; Schadensmarken-Schutz beachten. Benesaru braucht eigenen Schaden, den es verschieben kann. Gegen direkte K. o. ist es weniger nützlich; Riskante Ruinen können eigenen Schaden erzeugen.', matchups:{'alakazam-clefairy':'Kleine Pokémon gezielt unter Druck setzen. Piepi ist selbst ein gefährlicher Angreifer gegen Drachen; Simsala legt Schadensmarken, die keine Schwäche auslösen.','basic-box':'Energie der nächsten Angreifer stören und Preise effizient planen.','slowking':'Flegmon und Laschoking früh unter Druck setzen.'}},
  'alakazam-clefairy':{title:'Simsala / Dummimisel / Piepi',lead:'MEG/56',opening:'Abra und Dummisel aufstellen, Entwicklung und Kartenziehen vorbereiten. Dummimisel zieht bis zu drei Karten, auch wenn nur noch eine oder zwei im Deck liegen.',plan:'Die Hand für Simsala aufbauen. Dummimisel zum Nachziehen nutzen, ohne das Deck unnötig zu leeren.',risk:'Handkartenstörung und Schadensmarken auf kleinen Bank-Pokémon.',matchups:{'dragapult-hammers':'Piepi als eigenständigen Angreifer gegen Drachen vorbereiten, auch gegen Nebel-Energie. Wunderpflaster ermöglicht einen schnellen Ersatzangreifer. Simsala profitiert bei Schadensmarken nicht von Schwäche.','ns-zoroark':'Schwäche und Preisverhältnis beachten, Ersatzangreifer vorbereiten.'}},
  'basic-box':{title:'Basic Box',lead:'MEG/104',opening:'Einen passenden Basis-Angreifer und Mauzi-ex als Unterstützungsoption vorbereiten.',plan:'Je nach gegnerischem Feld zwischen Angreifern wechseln, Energietypen für Crispin und die nächsten Attacken planen.',risk:'Viele Pokémon mit mehreren Preisen; unpassende Energien und überfüllte Bank. Mit Brunnenmaske gegnerische Unterstützungs-Pokémon im aktiven Feld festhalten, wenn ein Rückzug schwierig ist.',matchups:{'dragapult-hammers':'Einen passenden Angreifer mit Energie versorgen und einen Ersatz vorbereiten. Wichtige Items vor einer möglichen Item-Sperre durch Knospi spielen.','mega-lucario':'Kampfschwäche berücksichtigen und einen alternativen Angreifer vorbereiten.'}},
@@ -11,17 +14,74 @@ export const STANDARD_GUIDES = {
  'hydrapple':{title:'Hydrapfel / Ogerpon / Meganie',lead:'SCR/14',opening:'Ogerpon-ex als Energie- und Ziehoption nutzen; Endivie und die Apfel-Entwicklungsreihe parallel vorbereiten.',plan:'Pflanzen-Energien aufbauen, Meganie zur Energieverdoppelung nutzen und Hydrapfel-ex als skalierenden Angreifer vorbereiten.',risk:'Verlust von Meganie oder zu vielen Energien kann die Attackenkosten und den Schaden verändern.',matchups:{'mega-excadrill':'Energieversorgung und Ersatzangreifer sichern.','dragapult-hammers':'Kleine Entwicklungs-Pokémon vor Schadensmarken schützen.'}},
  'mega-lucario':{title:'Mega-Lucario',lead:'MEG/77',opening:'Riolu und frühe Kampf-Angreifer aufstellen.',plan:'Mit Sonnfel als Ein-Preis-Angreifer früh Druck machen und Lunastein zum Ziehen nutzen. Mit Aura-Hieb den nächsten Lucario-Angreifer aufladen.',risk:'Drei Preise beim Verlust eines Mega-ex, Psycho-Schwäche beachten.',matchups:{'basic-box':'Günstige Schwächen ausnutzen und den Preisplan verfolgen.','alakazam-clefairy':'Nicht unnötig in die Psycho-Schwäche spielen; alternative Angreifer nutzen.'}}
 };
+export const STANDARD_CARD_ROLES = {
+  "crustle": {
+    "MEG/104": "Aktive Ziehmaschine und kräftiger Angreifer gegen Nicht-ex; drei Preise schützen.",
+    "DRI/11": "Frühe Basis; Aufstieg ermöglicht die Entwicklung direkt über den Angriff.",
+    "DRI/12": "Ein-Preis-Wand gegen ex; 120 Schaden ignoriert gegnerische Aktiveffekte.",
+    "DLR/80": "Kostenloser Aufbau auf der Bank; Spezial-Energie aus dem Deck beschleunigen.",
+    "MEG/119": "Hand auffrischen; früh acht Karten, später sechs.",
+    "DRI/176": "Sucht passende Trainer, etwa Rioba, Heilung, Knursp oder Stadion.",
+    "MEG/114": "Gegnerische Ein-Preis-Antworten oder verwundbare Bankziele herausziehen.",
+    "WHT/84": "Castellith und jede Spezial-Energie gezielt suchen.",
+    "TEF/146": "Bis zu zwei gegnerische Items abwerfen; Wechsel- und Antwortkarten entfernen.",
+    "SFA/64": "Gegner muss seine Hand auf drei Karten reduzieren; gegen grosse Hände.",
+    "PFL/91": "80 Heilung auf dem aktiven Pokémon mit mindestens drei Energien.",
+    "DLR/101": "Aktive Heilung wächst mit jedem Reisball im Ablagestapel.",
+    "SVI/186": "Findet Unterstützer für Aufbau, Heilungssuche oder Handstörung.",
+    "TEF/144": "Findet Lithomith und/oder Azurill; keine unnötigen Bankplätze belegen.",
+    "MEG/131": "Sucht Kangama oder Castellith; zwei entbehrliche Handkarten bezahlen.",
+    "MEG/130": "Kangama aus dem Aktiven befreien oder eine castellithbasierte Wand vorschieben.",
+    "ASC/181": "Verringert Rückzugskosten; ermöglicht Wechsel mit wenig Energie.",
+    "TEF/152": "100 zusätzliche KP für die zentrale Wand; ACE SPEC.",
+    "CRI/80": "Ersetzt gegnerische Stadien und verwandelt zwei entbehrliche Handkarten in eine neue Karte.",
+    "TWM/149": "Schutz vor Gift und Verwirrung für Pokémon mit Energie.",
+    "POR/77": "Notaufbau: Basis auf die Bank, beendet den eigenen Zug.",
+    "TEF/161": "Farblose Energie und Schutz gegen gegnerische Angriffseffekte, nicht direkten Schaden.",
+    "JTG/159": "Farblose Energie; 20 Gegenschaden als Marken bei tatsächlichem Angriffsschaden im Aktiven.",
+    "POR/86": "Pflanzenkosten für Castellith und je +20 KP auf Pflanzen-Pokémon."
+  },
+  "dragapult-blaziken": {
+    "TWM/128": "Basis für zwei bis drei Phandra; früh priorisieren.",
+    "TWM/129": "Ziehengine und Ein-Preis-Angreifer gegen Castellith; erst Fähigkeit verwenden, dann entwickeln.",
+    "TWM/130": "Hauptangreifer: 200 aktiver Schaden plus sechs gezielte Schadensmarken.",
+    "DRI/40": "Basis für Lohgock und gelegentlich Not-Kartenzug.",
+    "DRI/41": "Normale Entwicklung statt Sonderbonbon; Ein-Preis-Angriff gegen Knospi/Castellith.",
+    "JTG/24": "Energie aus Ablage an beliebiges eigenes Pokémon; 200 Feuer-Schaden, danach rotieren.",
+    "PR-SV/149": "Ein-Preis-Angreifer: Gift und Rückzugssperre, 60 Gift-Schaden pro Checkup in der Aktiven Position.",
+    "TWM/95": "Mit Finsternis-Energie bis zu drei Schadensmarken verschieben; Nagelotz kann dies blockieren.",
+    "POR/62": "Beim Ausspielen von Hand einen Unterstützer suchen; nur bei Bedarf wegen zwei Preisen.",
+    "ASC/16": "Kostenloser Angriff mit Item-Sperre, Zeitgewinn, freier Rückzug.",
+    "ASC/142": "Nach Verlust im gegnerischen Zug drei Karten ziehen; bei Bedarf Bankziel angreifen.",
+    "CRI/70": "Schadensmarken-Verschiebungen für beide Spieler verhindern; über Wachturm deaktivierbar.",
+    "MEG/119": "Hand nachfüllen, Entwicklungslinien und Energien finden.",
+    "MEG/114": "Giftfalle oder gezielter Phantomsturzflug gegen Bankziele.",
+    "SCR/133": "Zwei verschiedene Basis-Energietypen; eine anlegen, andere auf Hand.",
+    "POR/81": "Sucht Ein-Preis-Pokémon, insbesondere Phandra, Flemmli, Jungglut oder Techs.",
+    "TEF/144": "Grolldra und Flemmli finden; Knospi und Nagelotz bei Bedarf.",
+    "MEG/131": "Sucht ex-Entwicklungen; Basis-Energien ggf. bewusst für Lohgock ablegen.",
+    "MEG/125": "Beschleunigt beide Phase-2-Linien; je nach Matchup und vorhandener Energie.",
+    "PBL/75": "Verwirrt beide aktiven Nicht-Finsternis-Pokémon; Infamomo bleibt unberührt.",
+    "ASC/196": "Energie oder relevantes Pokémon aus Ablage auf Hand zurückholen.",
+    "TWM/165": "Gegnerische Hand auf zwei Karten und eigene auf fünf; besonders stark zusammen mit einer Falle.",
+    "DRI/180": "Farblose Fähigkeiten abschalten, z. B. Nagelotz oder gegnerisches Kangama/Mauzi.",
+    "SCR/131": "Mit Tera-Katapuldra bis acht Bankplätze, gezielt Techs und Ersatzangreifer bereitstellen.",
+    "MEE/13": "Psycho-Anteil Phantomsturzflug, alternativ farblose Kosten für Infamomo/Lohgock.",
+    "MEE/10": "Feuer-Anteil Phantomsturzflug und Lohgock; sparsam auf andere Pokémon legen.",
+    "MEE/15": "Für Infamomo und Benesaru reservieren; nur im Notfall als farblose Energie."
+  }
+};
 const esc = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const picture = id=>'<img loading="lazy" decoding="async" src="'+esc(cards[id].image)+'" alt="'+esc(cards[id].name)+'">';
 function category(id){const k=cards[id].kind;return k==='pokemon'?'Pokémon':k.endsWith('Energy')?'Energien':'Trainerkarten';}
 export function mountStandardDeckLibrary(mount){
  const names=Object.fromEntries(STANDARD_TCG_DECKS.map(d=>[d.id,d.name]));
- mount.innerHTML='<p>Acht Turnierdecklisten · 60 Karten pro Deck. Die Tipps sind vorläufige strategische Empfehlungen, keine gemessenen Matchup-Quoten.</p><div class="miniDecks">'+STANDARD_TCG_DECKS.map(d=>{
+ mount.innerHTML='<p>'+STANDARD_TCG_DECKS.length+' Turnierdecklisten · 60 Karten pro Deck. Die Tipps sind vorläufige strategische Empfehlungen, keine gemessenen Matchup-Quoten.</p><div class="miniDecks">'+STANDARD_TCG_DECKS.map(d=>{
  const g=STANDARD_GUIDES[d.id];
  return '<details style="margin:1em 0"><summary><strong>'+esc(d.name)+'</strong>'+'</summary><div class="miniDeckPreview">'+picture(g.lead)+'</div><h3>Spielaufbau</h3><p>'+esc(g.opening)+'</p><h3>Spielplan</h3><p>'+esc(g.plan)+'</p><h3>Darauf achten</h3><p>'+esc(g.risk)+'</p><h3>Gegnerische Decks</h3>'+Object.entries(g.matchups).map(([id,tip])=>'<p><b>'+esc(names[id])+':</b> '+esc(tip)+'</p>').join('')+['Pokémon','Trainerkarten','Energien'].map(type=>{
  const entries=Object.entries(d.cards).filter(([id])=>category(id)===type);
  return '<h3>'+type+' ('+entries.reduce((n,[,v])=>n+v,0)+')</h3><div class="deckLibraryGrid">'+entries.map(([id,n])=>'<button type="button" class="deckLibraryCard" data-standard-card="'+esc(id)+'" aria-label="'+esc(cards[id].name+' · '+n+' Karten')+'">'+picture(id)+'<span class="deckLibraryQuantity" aria-hidden="true">'+n+'</span><span class="deckLibraryCardName">'+esc(cards[id].name)+'</span></button>').join('')+'</div>';
- }).join('')+'</details>';
+ }).join('')+(STANDARD_CARD_ROLES[d.id]?'<h3>Aufgaben jeder Karte</h3><ul>'+Object.entries(STANDARD_CARD_ROLES[d.id]).map(([id,role])=>'<li><b>'+esc(cards[id].name)+':</b> '+esc(role)+'</li>').join('')+'</ul>':'')+'</details>';
  }).join('')+'</div>';
  mount.onclick=event=>{const id=event.target.closest('[data-standard-card]')?.dataset.standardCard;if(id&&cards[id])info('<div class="deckLibraryDetail"><h2>'+esc(cards[id].name)+'</h2>'+picture(id)+'</div>','deckLibraryDialog');};
 }

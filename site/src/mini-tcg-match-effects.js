@@ -14,11 +14,12 @@ function* take(r, zone, prompt, filter, limit, receive, { optional = false, firs
 function* searchHand(r, filter, n = 1, optional = true) {
   const found = [];
   yield* take(r, 'deck', 'searchHand', filter, n, id => found.push(id), { optional });
-  yield* finishSearch(r, found);
+  yield* finishSearch(r, found, filter !== any || r.state.legacyRules===true);
 }
 
-function* finishSearch(r, found) {
-  yield* r.reveal(r.p, found, { destinations: found.map(() => 'hand') });
+function* finishSearch(r, found, reveal = true) {
+  // Only a search restricted by card characteristics needs public proof.
+  if (reveal) yield* r.reveal(r.p, found, { destinations: found.map(() => 'hand') });
   r.p.hand.push(...found);
   r.shuffle(r.p.deck);
 }
@@ -91,6 +92,18 @@ function* revealHandChoice(r,filter,max,optional=false){
   }
 }
 export const trainers = {
+  Eri:effect(r=>r.q.hand.length>0,function* (r){yield* revealHandChoice(r,id=>r.cards[id].kind==='Item',2,true);}),
+  "Xerosic's Machinations":effect(r=>r.q.hand.length>3,function* (r){
+    while(r.q.hand.length>3){
+      const pick=yield* r.pickCards(r.q,'discard','hand',any);
+      r.q.discard.push(r.remove(r.q.hand,pick.index));
+    }
+  }),
+  "Jumbo Ice Cream":effect(r=>r.p.active.damage>0&&r.energyCount(r.p.active,'*')>=3,function* (r){r.p.active.damage=Math.max(0,r.p.active.damage-80);}),
+  "Tasty Rice Ball":effect(r=>r.p.active.damage>0,function* (r){r.p.active.damage=Math.max(0,r.p.active.damage-30*(1+r.p.discard.filter(id=>id==='DLR/101').length));}),
+  "Dark Bell":effect(r=>[r.p.active,r.q.active].some(u=>r.cardOf(u).type!=='Darkness'&&!u.confused&&!r.conditionProtected(u)),function* (r){
+    for(const u of [r.p.active,r.q.active])if(r.cardOf(u).type!=='Darkness')r.inflict(u,'confused');
+  }),
   Penny:effect(r=>r.field(r.p).length>1&&r.field(r.p).some(u=>r.cardOf(u).stage===0),function* (r){
     const {target}=yield* r.pickUnits(r.p,'returnUnit',r.field(r.p).filter(u=>r.cardOf(u).stage===0));r.returnUnit(r.p,target,'hand');
   }),
@@ -158,7 +171,7 @@ export const trainers = {
     const {target}=yield* r.pickUnits(r.p,'accelerate',r.field(r.p));
     const pick=yield* r.pickCards(r.p,'recoverEnergy','discard',r.basicEnergy);
     r.attach(target,r.remove(r.p.discard,pick.index),'discard');
-    yield* searchHand(r,any,1);
+    yield* searchHand(r,any,1,r.state.legacyRules===true);
   }),
   Worker: effect(r=>deckHasCards(r)||r.state.stadium,function* (r){
     r.draw(r.p,3);if(r.state.stadium){const s=r.state.stadium;r.state.players[s.owner].discard.push(s.id);r.state.stadium=null;}
@@ -249,7 +262,7 @@ export const trainers = {
   }),
   'Cram-o-matic': effect(r=>r.p.hand.filter(id=>r.cards[id].kind==='Item').length>=2&&deckHasCards(r),function* (r){
     yield* take(r,'hand','discard',id=>r.cards[id].kind==='Item',1,id=>r.p.discard.push(id));
-    if(r.coin('trainer'))yield* searchHand(r,any);
+    if(r.coin('trainer'))yield* searchHand(r,any,1,r.state.legacyRules===true);
   }),
   'Escape Rope': effect(r=>r.benched(r.p).length>0||r.benched(r.q).length>0,function* (r){
     if(r.benched(r.q).length){const {target}=yield* r.pickUnits(r.q,'forcedSwitch',r.benched(r.q));r.switch(r.q,target);}
@@ -531,6 +544,8 @@ export const trainers = {
 };
 
 export const stadiums = {
+  'CRI/80':effect(r=>r.p.hand.length>=2&&deckHasCards(r),function* (r){yield* take(r,'hand','discard',any,2,id=>r.p.discard.push(id));r.draw(r.p,1);}),
+  'POR/77':effect(r=>r.space(r.p)>0&&deckHasCards(r),function* (r){yield* searchBench(r,r.basic,1);r.state.abilityEndsTurn=true;}),
   'EVS/161':effect(r=>r.space(r.p)>0&&deckHasCards(r),function* (r){yield* searchBench(r,id=>r.basic(id)&&['Lightning','Dragon'].includes(r.cards[id].type),1);}),
   'SVI/178':effect(deckHasCards,function* (r){if(r.coin('stadium'))yield* searchHand(r,r.pokemon);}),
   'PAL/171': effect(r=>r.space(r.p)>0&&deckHasCards(r),function* (r){yield* searchBench(r,id=>r.basic(id)&&!r.cards[id].ruleBox,1);}),
@@ -555,6 +570,12 @@ export const stadiums = {
 };
 
 export const abilities = {
+  'JTG/24':effect(r=>r.p.discard.some(r.basicEnergy),function* (r){
+    const energies=r.p.discard.filter(r.basicEnergy);
+    const pick=yield* r.pickUnits(r.p,'accelerate',r.field(r.p),false,{energies,seethingSpirit:true});
+    const e=yield* r.pickCards(r.p,'recoverEnergy','discard',r.basicEnergy,false,{target:pick.target,seethingSpirit:true});
+    r.attach(pick.target,r.remove(r.p.discard,e.index),'discard');
+  }),
   'EVS/103':effect(r=>r.p.discard.some(id=>r.pokemon(id)&&r.cards[id].stage===1&&!r.cards[id].name.includes('Zoroark')),function* (r,u){
     const pick=yield* r.pickCards(r.p,'recover','discard',id=>r.pokemon(id)&&r.cards[id].stage===1&&!r.cards[id].name.includes('Zoroark'),false,{target:u});
     r.transformUnit(r.p,u,r.remove(r.p.discard,pick.index));
@@ -575,7 +596,7 @@ export const abilities = {
     yield* recycle(r,id=>r.cards[id].kind==='Supporter',1,'hand');
     r.discardAttached(u,u.energy.splice(0));if(u.tool){r.p.discard.push(u.tool);u.tool=null;}r.returnUnit(r.p,u,'lostZone');
   }),
-  'SIT/59':effect(r=>r.field(r.q).length>1&&r.field(r.q).some(u=>u.damage>=10),function* (r){
+  'SIT/59':effect(r=>!r.countersLocked()&&r.field(r.q).length>1&&r.field(r.q).some(u=>u.damage>=10),function* (r){
     const from=yield* r.pickUnits(r.p,'moveCountersFrom',r.field(r.q).filter(u=>u.damage>=10));
     const to=yield* r.pickUnits(r.p,'moveCountersTo',r.field(r.q).filter(u=>u!==from.target),false,{painfulSpoons:true,from:from.target,available:Math.min(20,from.target.damage)});
     const max=Math.min(2,Math.floor(from.target.damage/10));
@@ -655,7 +676,7 @@ export const abilities = {
     r.attach(target,r.remove(r.p.hand,pick.index),'hand');
   }),repeatable:true},
 
-  'SIT/156': effect(r=>!r.p.vstarUsed&&deckHasCards(r),function* (r){r.p.vstarUsed=true;yield* searchHand(r,any);}),
+  'SIT/156': effect(r=>!r.p.vstarUsed&&deckHasCards(r),function* (r){r.p.vstarUsed=true;yield* searchHand(r,any,1,r.state.legacyRules===true);}),
 
   'ASR/46': effect(r=>r.p.hand.some(r.energy)&&deckHasCards(r),function* (r){
     yield* take(r,'hand','discard',r.energy,1,id=>r.p.discard.push(id));r.draw(r.p,2);
@@ -721,7 +742,7 @@ export const abilities = {
     r.attach(target, r.remove(r.p.hand, pick.index), 'hand');
     target.damage = Math.max(0, target.damage - 30);
   }),
-  'TWM/95': effect((r, unit) => unit.energy.some(id => r.providesEnergy(unit, id, 'D')) &&
+  'TWM/95': effect((r, unit) => !r.countersLocked() && unit.energy.some(id => r.providesEnergy(unit, id, 'D')) &&
     r.field(r.p).some(u => u.damage >= 10) && r.field(r.q).length > 0, function* (r) {
     const from = yield* r.pickUnits(r.p, 'moveCountersFrom', r.field(r.p).filter(u => u.damage >= 10));
     if (!from) return;
@@ -853,6 +874,22 @@ function* trinityCharge(r){
 }
 function* dive(r,a,t,n){r.deal(a,t,n);if(r.state.stadium){const pick=yield* r.choose(r.p,'entryAbility',[{kind:'confirm'}],{optional:true});if(pick){const s=r.state.stadium;r.state.players[s.owner].discard.push(s.id);r.state.stadium=null;}}}
 export const attacks = {
+  'DRI/11':[function* (r,a){
+    const e=yield* r.pickCards(r.p,'searchEvolution','deck',id=>r.cards[id].evolvesFrom===r.cardOf(a).species,true);
+    if(e)yield* r.evolve(a,r.takeDeckCard(r.p,e.index));r.shuffle(r.p.deck);
+  }],
+  'DRI/12':[function* (r,a,t,n){r.deal(a,t,n,{ignoreTargetEffects:true});}],
+  'DLR/80':[function* (r){
+    if(!r.benched(r.p).length)return;
+    const e=yield* r.pickCards(r.p,'searchEnergyAttach','deck',r.energy,true);
+    if(e){const {target}=yield* r.pickUnits(r.p,'accelerate',r.benched(r.p),false,{energy:e.card,energies:[e.card],azurill:true});r.attach(target,r.takeDeckCard(r.p,e.index),'deck');}
+    r.shuffle(r.p.deck);
+  }],
+  'DRI/40':[draw(1)],
+  'DRI/41':[null,function* (r,a,t,n){r.deal(a,t,n*(Number(r.coin())+Number(r.coin())));}],
+  'JTG/24':[function* (r,a,t,n){r.deal(a,t,n);r.affect(a,'attackLock',{turn:r.state.turn+2});}],
+  'PR-SV/149':[function* (r,a,t,n){r.deal(a,t,n);r.inflict(t,'poison');r.affect(t,'retreatLock');}],
+
   'PGO/55':[function* (r,a,t,n){r.deal(a,t,n);r.inflict(a,'asleep');}],
   'ASR/50':[function* (r,a,t,n){r.deal(a,t,n);yield* revealHandChoice(r,id=>['Item','Tool','Supporter','Stadium'].includes(r.cards[id].kind),1);},function* (r,a,t,n){r.deal(a,t,n);for(let i=0;i<2&&a.energy.length;i++){const pick=yield* r.choose(r.p,'discardAttached',a.energy.map((card,index)=>({kind:'card',card,index,zone:'attached'})));r.discardAttached(a,[r.remove(a.energy,pick.index)]);}r.inflict(t,'paralyzed');}],
   'PAL/40':[function* (r){const milled=r.takeDeckCards(r.q,2);yield* r.reveal(r.q,milled,{label:'mill',destinations:milled.map(()=> 'discard')});r.q.discard.push(...milled);},function* (r,a,t,n){r.deal(a,t,n);let targets=r.benched(r.p);for(let i=0;i<3&&targets.length;i++){const pick=yield* r.pickUnits(r.p,'accelerate',targets,true);if(!pick)break;targets=targets.filter(u=>u!==pick.target);const e=yield* r.pickCards(r.p,'searchEnergyAttach','deck',id=>r.basicEnergy(id)&&r.cards[id].type==='Fire',true);if(e)r.attach(pick.target,r.takeDeckCard(r.p,e.index),'deck');}r.shuffle(r.p.deck);}],
@@ -1360,3 +1397,5 @@ export const attacks = {
     r.deal(attacker, target, 30 * r.q.hand.length);
   }],
 };
+
+attacks['TWM/130'] = attacks['ASC/160'];

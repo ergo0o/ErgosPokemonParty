@@ -62,7 +62,7 @@ export function missingEnergy(unit, cost, state, toolAttack=false) {
   return missing + Math.max(0, count([...cost], x => x === 'C') - symbols.length);
 }
 
-export const maxHp = (state, unit) => cardOf(unit).hp + (unit.tool==='PAL/173'&&cardOf(unit).stage===0&&state.stadium?.id!=='TWM/153'?50:0) + (['TEF/140','PAR/159'].includes(unit.tool)&&cardOf(unit).ancient&&state.stadium?.id!=='TWM/153'?60:0) - (state.stadium?.id === 'SSP/177' && cardOf(unit).stage === 2 ? 30 : 0);
+export const maxHp = (state, unit) => cardOf(unit).hp + (unit.tool==='TEF/152'&&state.stadium?.id!=='TWM/153'?100:0) + (cardOf(unit).type==='Grass'?20*unit.energy.filter(id=>id==='POR/86').length:0) + (unit.tool==='PAL/173'&&cardOf(unit).stage===0&&state.stadium?.id!=='TWM/153'?50:0) + (['TEF/140','PAR/159'].includes(unit.tool)&&cardOf(unit).ancient&&state.stadium?.id!=='TWM/153'?60:0) - (state.stadium?.id === 'SSP/177' && cardOf(unit).stage === 2 ? 30 : 0);
 export const remainingHp = (state, unit) => maxHp(state, unit) - unit.damage;
 export const active = (state, unit) => state.players[unit.owner].active === unit;
 
@@ -76,6 +76,7 @@ export function blocksAttackEffect(state, target, attackerOwner = state.current)
 export function attackDamage(state, attacker, target, base, { ignoreWeakness = false, ignoreResistance = false, ignoreTargetEffects = false } = {}) {
   const result = { base, bonus: 0, weakness: 1, resistance: 0, after: 0, total: base };
   if (!base) return result;
+  if(!ignoreTargetEffects&&attacker.owner!==target.owner&&target.stack.at(-1)==='DRI/12'&&!historicalAbilityDisabled(state,target)&&/[- ]ex$/i.test(cardOf(attacker).name)){result.total=0;return result;}
   if(!ignoreTargetEffects&&attacker.owner!==target.owner&&target.stack.at(-1)==='PAL/97'&&!historicalAbilityDisabled(state,target)&&(pokemonV(attacker)||cardOf(attacker).name.endsWith(' ex'))){result.total=0;return result;}
   const vest=(!ignoreTargetEffects&&attacker.owner!==target.owner&&target.tool==='PAR/162'&&state.stadium?.id!=='TWM/153'&&state.players[target.owner].prizes.length>state.players[attacker.owner].prizes.length)?40:0;
   if (!ignoreTargetEffects && attacker.owner !== target.owner && hasMiniTurnEffect(target, 'attackProtection', state.turn)) { result.total = 0; return result; }
@@ -248,6 +249,8 @@ export function miniRetreatLocked(state, unit) {
 function* evolve(r, target, id, fromHand) {
   target.stack.push(id);
   target.evolvedTurn = r.state.turn;
+  // A newly evolved Pokémon has its own ability, even if the earlier stage used one.
+  if (!r.state.legacyRules) delete target.usedTurn;
   resetActiveEffects(target);
   r.state.motion?.push({ kind: 'evolve', unit: target.id });
   const trigger = fromHand && evolutionTriggers[id];
@@ -297,7 +300,8 @@ function rulesFor(state) {
   const p = state.players[state.current];
   const q = state.players[1 - state.current];
   const r = {
-    state, p, q, cards, blocked:target=>blocksAttackEffect(state,target,p.index), field, benched, pokemon, basic, energy, basicEnergy, fullName, cardOf, remainingHp:u=>remainingHp(state,u),clearConditions:clearMiniConditions, source: null, retreatCost:u=>retreatCost(u,state),
+    state, p, q, cards, conditionProtected: u=>state.stadium?.id==='TWM/149'&&u.energy.length>0 || ['TEF/140','PAR/159'].includes(u.tool)&&cardOf(u).ancient&&state.stadium?.id!=='TWM/153',
+    countersLocked:()=>state.stadium?.id!=='DRI/180'&&state.players.some(player=>field(player).some(u=>u.stack.at(-1)==='CRI/70'&&!historicalAbilityDisabled(state,u))), blocked:target=>blocksAttackEffect(state,target,p.index), field, benched, pokemon, basic, energy, basicEnergy, fullName, cardOf, remainingHp:u=>remainingHp(state,u),clearConditions:clearMiniConditions, source: null, retreatCost:u=>retreatCost(u,state),
     space: player => openBenchSlots(player).length, shuffle: items => shuffle(state, items),
     shuffleHand: player => shuffleHandIntoDeck(state, player),
     discardHand(player) {
@@ -363,6 +367,11 @@ function rulesFor(state) {
       const report = attackDamage(state, attacker, target, base, options);
       const fullHp=target.damage===0;
       target.damage += report.total;
+      // Retaliation applies only to real attack damage on the Active, including lethal damage.
+      if(state.resolvingAttack&&attacker.owner!==target.owner&&active(state,target)&&report.total>0){
+        const retaliation=20*target.energy.filter(id=>id==='JTG/159').length;
+        if(retaliation){attacker.damage+=retaliation;state.motion?.push({kind:'damageCounters',unit:attacker.id,player:attacker.owner,damage:retaliation});}
+      }
       if(state.resolvingAttack&&attacker.owner!==target.owner&&target.tool==='LOR/154'&&pokemonV(target)&&fullHp&&report.total>0&&remainingHp(state,target)<=0)state.boxDisasterTriggers.push(attacker);
       if (state.resolvingAttack && state.handheldFanTriggers && report.total > 0 &&
           attacker.owner !== target.owner && active(state, target) && target.tool === 'TWM/150' &&
@@ -377,7 +386,7 @@ function rulesFor(state) {
     },
     inflict(target, condition) {
       if (!active(state, target)) return;
-      if(['TEF/140','PAR/159'].includes(target.tool)&&cardOf(target).ancient&&state.stadium?.id!=='TWM/153')return;
+      if(r.conditionProtected(target))return;
       if (blocksAttackEffect(state, target, p.index)) return;
       applyMiniCondition(target, condition, state.turn);
       state.motion?.push({ kind: 'condition', condition, unit: target.id, name: cardOf(target).name });
@@ -413,6 +422,7 @@ function rulesFor(state) {
       if (source!=null) state.motion?.push({ kind: 'attach', player: target.owner, unit: target.id, card: id, source });
       else state.motion?.push({kind:'energyAttach',player:target.owner,unit:target.id});
       target.energy.push(id);
+      if(state.stadium?.id==='TWM/149')clearMiniConditions(target);
     },
     oldEnough: target => oldEnough(state, p, target),
     candy: (target, id) => canUseCandy(state, p, target, id) && !evolutionLocked(state, p, target),
@@ -634,6 +644,7 @@ function* apply(r, action) {
       if (previous) state.players[previous.owner].discard.push(previous.id);
       state.stadium = { id: remove(p.hand, index), owner: p.index };
       state.playedStadium = true;
+      if(state.stadium.id==='TWM/149')for(const player of state.players)for(const unit of field(player))if(unit.energy.length)clearMiniConditions(unit);
       yield* reconcileBenches(state, cards[previous?.id]?.rule === 'Area Zero Underdepths' ? previous.owner : p.index);
       break;
     }
@@ -664,7 +675,7 @@ function* apply(r, action) {
       if (p.active.confused && !r.coin('confusion', p.active)) r.placeCounters(p.active, 30);
       else {
         const run = attacks[action.copyCard ?? card]?.[action.attackIndex];
-        const visualEffect=({'ASC/160:1':'phantomDive','LOR/70:0':'lostMine','LOR/131:1':'starRequiem','ASC/16:0':'itchyPollen'})[(action.copyCard ?? card)+':'+action.attackIndex];
+        const visualEffect=({'ASC/160:1':'phantomDive','TWM/130:1':'phantomDive','LOR/70:0':'lostMine','LOR/131:1':'starRequiem','ASC/16:0':'itchyPollen'})[(action.copyCard ?? card)+':'+action.attackIndex];
         if(visualEffect) state.motion?.push({kind:'specialEffect',effect:visualEffect,player:p.index,unit:p.active.id});
         state.resolvingAttack = true;
         state.attackUser = p.active;
@@ -851,7 +862,7 @@ function* playMatch(state, openingHands, prepared = false) {
     state.inCheckup = true;
     checkMiniConditions(state.players.map(player => player.active).filter(Boolean), state.turn, state.current, r.coin,
       (condition, damage, unit) => state.motion?.push({ kind: 'conditionDamage', condition, damage, unit: unit.id, name: cardOf(unit).name }),
-      unit=>10+20*Number(field(state.players[1-unit.owner]).some(u=>u.stack.at(-1)==='LOR/123'&&!historicalAbilityDisabled(state,u))));
+      unit=>10+20*Number(field(state.players[1-unit.owner]).some(u=>u.stack.at(-1)==='LOR/123'&&!historicalAbilityDisabled(state,u)))+50*Number(state.players[1-unit.owner].active?.stack.at(-1)==='PR-SV/149'&&!historicalAbilityDisabled(state,state.players[1-unit.owner].active)));
     yield* settleKnockouts(state);
     state.inCheckup = false;
     markProgress();
@@ -866,7 +877,7 @@ export function automaticFinalPrizeIndex(decision) {
     ? decision.options.length-1 : -1;
 }
 
-export function createMiniTcgMatch(deckIds, { random = Math.random, first = 0, tiebreaker = false, captureMotion = false, openingHands, online = false, deckLists, format = 'mini', tutorialScenario = null, historical = false } = {}) {
+export function createMiniTcgMatch(deckIds, { random = Math.random, first = 0, tiebreaker = false, captureMotion = false, openingHands, online = false, deckLists, format = 'mini', tutorialScenario = null, historical = false, legacyRules = false } = {}) {
   if (!['mini', 'standard'].includes(format)) throw new Error('Unknown TCG format');
   const normalSetup = format === 'standard' ? STANDARD_TCG_SETUP : MINI_TCG_SETUP;
   const setup = normalSetup;
@@ -879,7 +890,7 @@ export function createMiniTcgMatch(deckIds, { random = Math.random, first = 0, t
   if (format === 'standard' && (!Array.isArray(deckLists) || deckLists.length !== 2 || deckLists.some(list => !Array.isArray(list) || list.length !== 60 || list.some(id => !cards[id]) || !list.some(basic)))) throw new Error('Standard TCG requires two supported 60-card deck lists');
   const state = {
     turn: 0, nextId: 1, current: first, random, tiebreaker, online, result: null, stadium: null, format, setup,
-    motion: captureMotion ? [] : null, ...(historical?{historical:true}:{}),
+    legacyRules, motion: captureMotion ? [] : null, ...(historical?{historical:true}:{}),
     players: decks.map((deck, index) => ({
       index, deckId: deck.id, active: null, bench: Array(benchSize).fill(null), hand: [], discard: [], lostZone: [], prizes: [],
       deck: deckLists ? deckLists[index].slice() : Object.entries(deck.cards).flatMap(([id, n]) => Array(n).fill(id)),

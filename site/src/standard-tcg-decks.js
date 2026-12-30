@@ -292,6 +292,79 @@ export const STANDARD_TCG_DECKS = [
       33,
       11
     ]
+  },
+  {
+    "id": "crustle",
+    "name": "Castellith / Mega-Kangama-ex",
+    "cards": {
+      "MEG/104": 4,
+      "DRI/11": 3,
+      "DRI/12": 3,
+      "DLR/80": 1,
+      "MEG/119": 4,
+      "DRI/176": 4,
+      "MEG/114": 4,
+      "WHT/84": 3,
+      "TEF/146": 2,
+      "SFA/64": 1,
+      "PFL/91": 4,
+      "DLR/101": 4,
+      "SVI/186": 2,
+      "TEF/144": 2,
+      "MEG/131": 1,
+      "MEG/130": 1,
+      "ASC/181": 1,
+      "TEF/152": 1,
+      "CRI/80": 1,
+      "TWM/149": 1,
+      "POR/77": 1,
+      "TEF/161": 4,
+      "JTG/159": 4,
+      "POR/86": 4
+    },
+    "counts": [
+      11,
+      37,
+      12
+    ]
+  },
+  {
+    "id": "dragapult-blaziken",
+    "name": "Katapuldra-ex / Lohgock-ex",
+    "cards": {
+      "TWM/128": 4,
+      "TWM/129": 4,
+      "TWM/130": 2,
+      "DRI/40": 2,
+      "DRI/41": 1,
+      "JTG/24": 2,
+      "PR-SV/149": 2,
+      "TWM/95": 1,
+      "POR/62": 1,
+      "ASC/16": 1,
+      "ASC/142": 1,
+      "CRI/70": 1,
+      "MEG/119": 4,
+      "MEG/114": 4,
+      "SCR/133": 2,
+      "POR/81": 4,
+      "TEF/144": 4,
+      "MEG/131": 3,
+      "MEG/125": 2,
+      "PBL/75": 2,
+      "ASC/196": 2,
+      "TWM/165": 1,
+      "DRI/180": 1,
+      "SCR/131": 1,
+      "MEE/13": 3,
+      "MEE/10": 3,
+      "MEE/15": 2
+    },
+    "counts": [
+      22,
+      30,
+      8
+    ]
   }
 ];
 

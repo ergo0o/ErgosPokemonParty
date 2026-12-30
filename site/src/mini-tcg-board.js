@@ -79,7 +79,7 @@ let rememberedSetup = { own: 'fire', opponent: 'solrock', difficulty: 'normal' }
 
 export function mountMiniTcgSetup(container, onExit, format = 'mini', historical = false) {
   const pool = historical ? HISTORICAL_TRAINING_DECKS : format === 'standard' ? STANDARD_TCG_DECKS : MINI_DECKS;
-  const previews = historical ? pool.map(d=>d.preview) : format === 'standard' ? ['ASC/160','MEG/56','MEG/104','SCR/58','PBL/65','JTG/98','SCR/14','MEG/77'] : starterPreviews;
+  const previews = historical ? pool.map(d=>d.preview) : format === 'standard' ? ['ASC/160','MEG/56','MEG/104','SCR/58','PBL/65','JTG/98','SCR/14','MEG/77','DRI/12','TWM/130'] : starterPreviews;
   const options = '<option value="random">Zufälliges Deck</option>' + pool.map(d =>
     '<option value="' + d.id + '">' + h(deckLabel(d)) + '</option>').join('');
   const select = (key, label) => '<div><label>' + label + '<select name="' + key + '">' + options +

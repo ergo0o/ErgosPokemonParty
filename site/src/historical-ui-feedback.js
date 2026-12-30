@@ -87,7 +87,9 @@ const deckArenaProfiles=Object.freeze({
   'mega-excadrill':{colour:'#aebfc8'},
   'ns-zoroark':{colour:'#8d9ac4'},
   'hydrapple':{colour:'#a3d18a'},
-  'mega-lucario':{colour:'#d9b18b'}
+  'mega-lucario':{colour:'#d9b18b'},
+  'crustle':{colour:'#b1ce78'},
+  'dragapult-blaziken':{colour:'#e79c7d'}
 });
 export function arenaTheme(state,decks,cards,{spectator=false}={}){
   const [own,foe]=state.players;
