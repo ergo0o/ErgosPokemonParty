@@ -42,6 +42,14 @@ jobs:
           curl --fail --silent --show-error --retry 5 --retry-all-errors https://ergos-pokemon-party-private.pages.dev/api/health | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const j=JSON.parse(s);if(j.database!==true||j.independentAuth!==true||j.invitationManagement!==true||j.pokemonNames!==true||j.accountSecurity!==true||j.passwordRecovery!==true||j.sessionManagement!==true)process.exit(1);console.log("Independent API, database binding invitation schema, Pokémon claims account security, recovery and session management verified")})'
           curl --fail --silent --show-error --retry 5 --retry-all-errors https://ergos-pokemon-party-private.pages.dev/api/access
           curl --fail --silent --show-error --retry 5 --retry-all-errors https://ergos-pokemon-party-private.pages.dev/ -o /dev/null
+      - name: Verify deployed music loops
+        run: |
+          for file in pixel-duel.mp3 pixel-lounge.mp3; do
+            curl --fail --silent --show-error --retry 5 --retry-all-errors "https://ergos-pokemon-party-private.pages.dev/public/audio/$file?verify=$GITHUB_SHA" -o "/tmp/$file"
+            cmp "site/public/audio/$file" "/tmp/$file"
+          done
+          curl --fail --silent --show-error --retry 5 --retry-all-errors "https://ergos-pokemon-party-private.pages.dev/src/mini-tcg-music.js?verify=$GITHUB_SHA" -o /tmp/live-mini-tcg-music.js
+          cmp site/src/mini-tcg-music.js /tmp/live-mini-tcg-music.js
       - name: Verify deployed offline image
         run: |
           curl --fail --silent --show-error --max-time 25 'https://ergos-pokemon-party-private.pages.dev/offline/card-images/tpci/FST/FST_113_R_DE_LG.png' -o /tmp/offline-card-test.png

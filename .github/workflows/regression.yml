@@ -92,4 +92,5 @@ jobs:
             timeout 120s npx playwright install-deps chromium
             smoke
           fi
+      - run: node --test tests/browser/music-loop.test.mjs
       - run: node --test tests/browser/offline-training.test.mjs
