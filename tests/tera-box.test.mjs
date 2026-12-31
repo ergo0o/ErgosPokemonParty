@@ -56,3 +56,23 @@ test('Tera AI equips Genesect early, denying Stamp, and can take a decisive Clef
  assert.equal(damageAmount(h.state,h.state.players[0].active,h.state.players[1].active,160),320);
  assert.equal(ai(h).kind,'attack');
 });
+
+test('revised Tera Box retains Fiaro and Stamp with reliable turn-one access',()=>{
+ const list=STANDARD_TCG_DECKS.find(x=>x.id==='tera-box').cards;
+ for(const [id,n] of Object.entries({'SCR/114':4,'SCR/115':3,'SCR/118':2,'POR/81':4,'MEG/131':3,'TEF/144':1,'SSP/189':1,'MEG/115':2,'DLR/88':1,'MEG/104':1,'TWM/165':1,'SFA/40':1,'JTG/151':2,'SSP/170':1,'MEE/11':1}))assert.equal(list[id],n,id);
+ const g=match(player(unit('SCR/114'),{hand:['POR/81','MEE/13'],deck:['MEE/13','SCR/118','SCR/115','SFA/40',...Array(20).fill('MEE/13')]}),undefined,0);
+ assert.equal(ai(g).card,'POR/81');act(g,'play','POR/81');assert.equal(ai(g).card,'SCR/118');
+});
+
+test('Fiaro requires a colourless Mega ex; AI benches it and arbitrary search stays hidden',()=>{
+ const absent=match(player(unit('TWM/25'),{hand:['DLR/88']}));
+ assert.ok(!absent.decision.options.some(a=>a.kind==='bench'&&a.card==='DLR/88'));
+ const g=match(player(unit('MEG/104'),{hand:['DLR/88']}));
+ if(ai(g).kind==='ability')g.dispatch(chooseMiniTcgAction(g.state,g.decision,'pro'));
+ assert.equal(ai(g).card,'DLR/88');assert.equal(ai(g).kind,'bench');
+ act(g,'bench','DLR/88');assert.ok(g.state.players[0].bench.some(v=>v?.stack.at(-1)==='DLR/88'));
+ const h=match(player(unit('DLR/88',['MEE/9','MEE/11']),{bench:[unit('MEG/104')],deck:['MEE/13','MEG/114','SCR/115',...Array(20).fill('MEE/13')]}),player(unit('ASC/160'),{bench:[unit('ASC/158')]}));
+ act(h,'attack','DLR/88');assert.equal(h.decision.prompt,'searchHand');
+ pick(h,a=>a.card==='MEG/114');pick(h,a=>a.card==='SCR/115');
+ assert.notEqual(h.decision.prompt,'publicReveal');assert.ok(h.state.players[0].hand.includes('SCR/115'));assert.ok(h.state.players[0].hand.includes('MEG/114'));
+});
