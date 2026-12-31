@@ -1,6 +1,7 @@
 import '/src/hand-gesture.js';
 import {textImageCache,offlineImageScanner} from '/src/offline-image-runtime.js';
 import {feedbackEnabled,setFeedbackEnabled,feedbackKey,arenaPreferences,arenaPreferenceKey,setArenaPreference} from '/src/historical-ui-feedback.js';
+import {miniMusicEnabled,setMiniMusicEnabled,setMiniMusicLobby,miniMusicChange} from '/src/mini-tcg-music.js';
 import {mountMiniTcgSetup} from '/src/mini-tcg-board.js';
 import {displayCards as cards,displayTerm} from '/src/card-display-de.js';
 import {offlineImageURLs} from '/src/offline-card-images.js';
@@ -71,6 +72,11 @@ window.escapeStat=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>
 window.applyOwnBackground=()=>{};
 window.info=(html,cls='')=>{const d=document.createElement('div');d.innerHTML=html;$('modalContent').className=cls;$('modalContent').replaceChildren(d);if(!$('modal').open)$('modal').showModal();return d;};
 $('close').onclick=()=>$('modal').close();
+const musicToggle=$('offlineMusic');
+function refreshMusicToggle(){musicToggle.checked=miniMusicEnabled();}
+musicToggle.onchange=()=>setMiniMusicEnabled(musicToggle.checked);
+window.addEventListener(miniMusicChange,refreshMusicToggle);
+refreshMusicToggle();setMiniMusicLobby(true);
 const effectToggle=$('historicalFeedback');
 effectToggle.checked=feedbackEnabled();
 effectToggle.onchange=()=>setFeedbackEnabled(effectToggle.checked);

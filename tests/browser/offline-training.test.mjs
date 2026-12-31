@@ -332,8 +332,10 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  const musicToggle=page.locator('[data-music-toggle]');
  assert.equal(await musicToggle.getAttribute('aria-pressed'),'true');
  await musicToggle.tap();assert.equal(await musicToggle.getAttribute('aria-pressed'),'false');
- const audioRange=await page.evaluate(async()=>{const r=await fetch('/public/audio/pixel-duel.mp3',{headers:{Range:'bytes=0-1023'}});return [r.status,(await r.arrayBuffer()).byteLength,r.headers.get('Content-Type')];});
- assert.deepEqual(audioRange,[206,1024,'audio/mpeg']);
+ for(const track of ['pixel-duel.mp3','pixel-lounge.mp3']){
+  const audioRange=await page.evaluate(async track=>{const r=await fetch('/public/audio/'+track,{headers:{Range:'bytes=0-1023'}});return [r.status,(await r.arrayBuffer()).byteLength,r.headers.get('Content-Type')];},track);
+  assert.deepEqual(audioRange,[206,1024,'audio/mpeg']);
+ }
  await musicToggle.tap();assert.equal(await musicToggle.getAttribute('aria-pressed'),'true');
  const playable=page.locator('[data-mini-hand].miniCanPlay').first();
  const active=page.locator('[data-seat="0"][data-slot="-1"]');

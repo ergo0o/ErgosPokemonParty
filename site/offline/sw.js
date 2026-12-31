@@ -3,7 +3,7 @@ const VERSION='ergo-offline-v1';
 const CORE=VERSION+'-core', MEDIA='ergo-offline-media-v3';
 const paths=[
  '/offline/','/offline/offline.js','/offline/offline.css','/offline/manifest.webmanifest','/offline/icon-192.png','/offline/icon-512.png','/offline/icon-maskable-512.png',
- '/src/style.css?v=0296','/src/brand.css?v=2','/src/ergos-pixel.woff','/src/historical-zone.css?v=8','/public/audio/pixel-duel.mp3','/public/cards/back.webp','/public/heads.webp','/public/tails.webp','/public/energy_symbols.webp',
+ '/src/style.css?v=0296','/src/brand.css?v=2','/src/ergos-pixel.woff','/src/historical-zone.css?v=8','/public/audio/pixel-duel.mp3','/public/audio/pixel-lounge.mp3','/public/cards/back.webp','/public/heads.webp','/public/tails.webp','/public/energy_symbols.webp',
  ...['colorless','darkness','dragon','fighting','fire','grass','lightning','metal','psychic','water'].map(x=>'/public/icons/'+x+'.png'),
  ...['hand-gesture.js','offline-image-runtime.js','historical-ui-feedback.js','mes-engine.js','multiplayer-formats.js','tcg-formats.js','mini-tcg-board.js','mini-tcg-sound.js','mini-tcg-music.js','mini-tcg-coach.js','standard-tcg-library.js','historical-deck-library.js','card-display-de.js','mini-tcg-match.js','mini-tcg-catalog.js','mini-tcg-match-effects.js','mini-tcg-conditions.js','mini-tcg-turn-effects.js','mini-tcg-opponent.js','mini-tcg-setup.js','mini-tcg-replay-core.js','mini-tcg-play-options.js','standard-tcg-start.js','standard-tcg-decks.js','historical-training.js','offline-card-images.js','historical-opponent.js','bst-par-decks.js','bst-paf-engine-cards.js','mini-tcg-opponent-motion.js?v=historical-training2','mini-tcg-card-areas.js?v=historical-training4','mini-tcg-table-motion.js?v=historical-zone2'].map(x=>'/src/'+x)
 ];
@@ -65,7 +65,7 @@ self.addEventListener('fetch',e=>{
   if(!cached)return fetch(req);
   // Safari and mobile media elements may request byte ranges even offline.
   const range=req.headers.get('Range');
-  if(url.pathname==='/public/audio/pixel-duel.mp3'&&range){
+  if(['/public/audio/pixel-duel.mp3','/public/audio/pixel-lounge.mp3'].includes(url.pathname)&&range){
    const bytes=await cached.arrayBuffer(),size=bytes.byteLength;
    const m=/^bytes=(\d*)-(\d*)$/.exec(range);
    const start=m?(m[1]?Number(m[1]):Math.max(0,size-Number(m[2]))):size;
