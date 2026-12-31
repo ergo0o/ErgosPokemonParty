@@ -78,3 +78,12 @@ test('every included deck can receive a legal coach recommendation in its first 
   }
  }
 });
+test('Ghost Arsenal coach explains Pad before Gwynn to reach the discard threshold, without reading hidden cards',()=>{
+ const g=createMiniTcgMatch(['ghost-arsenal','dragapult-hammers'],{format:'standard',captureMotion:true,random:()=>.1,tutorialScenario:{turn:4,players:[
+  player(mon('PBL/39',['MEE/13']),{discard:['PBL/33','PBL/34'],hand:['POR/81','PBL/78','PBL/5','MEE/13'],deck:['MEE/13','PBL/6','PBL/39',...Array(25).fill('MEE/13')]}),
+  player(mon('ASC/160'))
+ ]}});
+ const before=JSON.stringify(g.state),advice=coachAdvice(g.state,g.decision);
+ assert.equal(legal(g,advice).card,'POR/81');assert.match(advice.reason,/Gwynn.*Angriffsschwellen/);
+ assert.equal(JSON.stringify(g.state),before);
+});

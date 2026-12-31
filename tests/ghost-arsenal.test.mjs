@@ -106,3 +106,37 @@ test('After Hammer strands an active Shuppet, the AI attaches for retreat into i
  assert.equal(ai(g).kind,'retreat');assert.equal(ai(g).target.stack.at(-1),'PBL/39');g.dispatch(chooseMiniTcgAction(g.state,g.decision,'pro'));
  assert.equal(ai(g).kind,'attack');
 });
+test('AI searches disposable ghosts before Gwynn to unlock Moruda this turn',()=>{
+ const g=match(player(unit('PBL/39',['MEE/13']),{discard:ghosts(2),hand:['POR/81','PBL/78','PBL/33','MEE/13'],deck:['MEE/13','PBL/6','PBL/39',...Array(28).fill('MEE/13')]}));
+ assert.equal(ai(g).card,'POR/81');act(g,'play','POR/81');
+ assert.ok(['PBL/5','PBL/6','PBL/33','PBL/34'].includes(ai(g).card));
+ g.dispatch(chooseMiniTcgAction(g.state,g.decision,'pro'));if(g.decision?.prompt==='publicReveal')g.dispatch(0);
+ assert.equal(ai(g).card,'PBL/78');act(g,'play','PBL/78');
+ g.dispatch(chooseMiniTcgAction(g.state,g.decision,'pro'));g.dispatch(chooseMiniTcgAction(g.state,g.decision,'pro'));
+ assert.equal(hideSneakCount(g.state.players[0]),4);
+ act(g,'attack','PBL/39');assert.equal(g.state.players[1].active.damage,170);
+});
+test('A missing main attacker still takes priority over searching for Gwynn fodder',()=>{
+ const g=match(player(unit('PBL/33'),{hand:['POR/81','PBL/78'],deck:['MEE/13','PBL/6','PBL/39',...Array(28).fill('MEE/13')]}));
+ act(g,'play','POR/81');assert.equal(ai(g).card,'PBL/39');
+});
+test('A two-card hand after Stamp searches Gwynn fodder even after unlocking the 170-damage threshold',()=>{
+ const g=match(player(unit('PBL/39',['MEE/13']),{discard:ghosts(6),hand:['POR/81','PBL/78'],deck:['MEE/13','PBL/6','PBL/39',...Array(28).fill('MEE/13')]}));
+ assert.equal(ai(g).card,'POR/81');act(g,'play','POR/81');
+ assert.equal(ai(g).card,'PBL/6');g.dispatch(chooseMiniTcgAction(g.state,g.decision,'pro'));if(g.decision?.prompt==='publicReveal')g.dispatch(0);
+ assert.equal(ai(g).card,'PBL/78');act(g,'play','PBL/78');
+ if(g.decision?.prompt==='discard')g.dispatch(chooseMiniTcgAction(g.state,g.decision,'pro'));
+ if(g.decision?.prompt==='discard')g.dispatch(chooseMiniTcgAction(g.state,g.decision,'pro'));
+ assert.equal(hideSneakCount(g.state.players[0]),7);
+ assert.ok(g.state.players[0].hand.length>=3);
+});
+test('Against Phantom Dive the AI does not bench its third exposed Moruda without a reason',()=>{
+ const g=match(player(unit('PBL/39',['MEE/13']),{discard:ghosts(4),hand:['PBL/39'],bench:[unit('PBL/39')]}),player(unit('ASC/160',['MEE/13','MEE/10'])));
+ assert.notEqual(ai(g).kind,'bench');
+ if(ai(g).kind==='attach'){assert.equal(ai(g).target,g.state.players[0].bench[0]);g.dispatch(chooseMiniTcgAction(g.state,g.decision,'pro'));}
+ assert.equal(ai(g).kind,'attack');
+});
+test('Gwynn cannot be evaluated using duplicate trainers as discardable Pokémon',()=>{
+ const g=match(player(unit('PBL/39',['MEE/13']),{discard:ghosts(4),hand:['PBL/78','PBL/39','ASC/181','ASC/181','MEG/114','MEG/114']}));
+ const choice=ai(g);assert.notEqual(choice.card,'PBL/78');
+});

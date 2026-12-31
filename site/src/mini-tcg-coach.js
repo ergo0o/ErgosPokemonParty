@@ -7,7 +7,7 @@ import { HISTORICAL_TRAINING_DECKS } from './historical-training.js';
 import { STANDARD_GUIDES, STANDARD_CARD_ROLES } from './standard-tcg-library.js';
 import { HISTORICAL_GUIDES } from './historical-deck-library.js';
 import { displayCards as cards, displayCardOf as cardOf, displayActionAttack, displayDeckName } from './card-display-de.js';
-import { field, missingEnergy, remainingHp } from './mini-tcg-match.js';
+import { field, missingEnergy, remainingHp, hideSneakCount } from './mini-tcg-match.js';
 
 const decks = Object.fromEntries([...MINI_DECKS,...STANDARD_TCG_DECKS,...HISTORICAL_TRAINING_DECKS].map(d=>[d.id,d]));
 const guides = {...STANDARD_GUIDES,...HISTORICAL_GUIDES};
@@ -135,6 +135,18 @@ function minGap(state,u) {
 }
 function reasonFor(state,d,a) {
   const p=state.players[0],q=state.players[1],id=a.card,u=a.target,role=STANDARD_CARD_ROLES[p.deckId]?.[id];
+  if(p.deckId==='ghost-arsenal'){
+    const ghost=['PBL/5','PBL/6','PBL/33','PBL/34'].includes(id),n=hideSneakCount(p);
+    const moruda=field(p).some(v=>top(v)==='PBL/39')||p.hand.includes('PBL/39');
+    if(a.kind==='play'&&id==='POR/81'&&p.hand.includes('PBL/78')&&moruda&&!state.supporter&&(n<4||p.hand.length<=4))return 'Suche zuerst ein entbehrliches Versteckspiel-Pokémon. Wirf es danach mit Gwynn ab: Du ziehst neue Karten und bereitest die Angriffsschwellen vor.';
+    if(d.prompt==='searchHand'&&d.source==='POR/81'&&ghost&&p.hand.includes('PBL/78')&&moruda)return 'Dieses Versteckspiel-Pokémon kann Gwynn als Abwurf dienen. Behalte wichtige Entwicklungs-Pokémon, wenn du sie für einen Angriff brauchst.';
+    if(a.kind==='play'&&id==='PBL/78')return 'Wirf ein oder zwei Pokémon ohne Regelbox ab. Pro abgeworfenem Pokémon ziehst du drei Karten. Entbehrliche Versteckspiel-Pokémon bereiten zusätzlich Moruda, Fatalitcha und Kryppuk vor.';
+    if(d.prompt==='discard'&&ghost){
+      const goal=[4,6,13].find(v=>v>n);
+      return 'Nach diesem Abwurf liegen '+(n+1)+' Versteckspiel-Pokémon im Ablagestapel. '+(goal?'Die nächste Angriffsschwelle liegt bei '+goal+'.':'Alle drei Angriffsschwellen sind bereits erreicht.')+' Bewahre einen Ersatzangreifer und genügend Energie auf.';
+    }
+    if(a.kind==='attack'&&id==='PBL/39')return 'Mit '+n+' Versteckspiel-Pokémon im Ablagestapel macht Moruda '+(n>=4?'170':'30')+' Grundschaden vor Schwäche, Resistenz und anderen Effekten. Plane den nächsten Angreifer für den Preiskartentausch.';
+  }
   if(a.kind==='end')return 'Der Coach sieht momentan keinen besseren legalen Zug. Behalte Ressourcen für den nächsten Zug; du musst nicht alle Karten ausspielen.';
   if(a.kind==='pass')return 'Die weitere Auswahl ist freiwillig. Spare Ressourcen oder Bankplätze, wenn du sie später besser gebrauchen kannst.';
   if(a.kind==='ability')return abilityReasons[id]??role??'Nutze die verfügbare Fähigkeit vor dem Angriff, um deinen Spielplan weiter aufzubauen.';
