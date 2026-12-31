@@ -9,8 +9,8 @@ const expand = d => Object.entries(d.cards).flatMap(([id,n])=>Array(n).fill(id))
 function random(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
 function inventory(p){return [...p.deck,...p.hand,...p.discard,...p.prizes,...field(p).flatMap(u=>[...u.stack,...u.energy,...(u.tool?[u.tool]:[])])];}
 test('all original Standard decks resolve to 60 cards and trainer handlers',()=>{
-  assert.equal(STANDARD_TCG_DECKS.length,11);
-  assert.equal(new Set(STANDARD_TCG_DECKS.flatMap(d=>Object.keys(d.cards))).size,152);
+  assert.equal(STANDARD_TCG_DECKS.length,12);
+  assert.equal(new Set(STANDARD_TCG_DECKS.flatMap(d=>Object.keys(d.cards))).size,160);
   for(const d of STANDARD_TCG_DECKS){
     const ids=expand(d);assert.equal(ids.length,60,d.id);assert.ok(ids.some(basic),d.id);
     for(const id of ids){assert.ok(cards[id],id);if(['Item','Supporter'].includes(cards[id].kind))assert.ok(trainers[cards[id].rule],id);}

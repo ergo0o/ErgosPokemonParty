@@ -402,6 +402,40 @@ export const STANDARD_TCG_DECKS = [
     27,
     11
   ]
+},
+{
+  "id": "ghost-arsenal",
+  "name": "Ghost Arsenal / Moruda",
+  "cards": {
+    "PBL/39": 4,
+    "PBL/33": 4,
+    "PBL/34": 4,
+    "PBL/5": 4,
+    "PBL/6": 4,
+    "PBL/35": 1,
+    "SFA/40": 2,
+    "DRI/10": 1,
+    "PBL/78": 4,
+    "TEF/147": 2,
+    "MEG/114": 2,
+    "MEG/119": 1,
+    "POR/81": 4,
+    "MEG/131": 4,
+    "ASC/196": 2,
+    "MEG/130": 1,
+    "CRI/80": 2,
+    "PFL/85": 1,
+    "ASC/181": 2,
+    "TWM/158": 2,
+    "TEF/152": 1,
+    "POR/88": 4,
+    "MEE/13": 4
+  },
+  "counts": [
+    24,
+    28,
+    8
+  ]
 }
 ];
 

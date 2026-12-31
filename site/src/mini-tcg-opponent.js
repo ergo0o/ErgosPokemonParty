@@ -4,7 +4,7 @@ import { STANDARD_TCG_DECKS } from './standard-tcg-decks.js';
 import { MINI_DECK_CARDS, MINI_DECKS } from './mini-tcg-catalog.js';
 import { HISTORICAL_ENGINE_CARDS } from './bst-paf-engine-cards.js';
 const cards={...MINI_DECK_CARDS,...HISTORICAL_ENGINE_CARDS};
-import { active, basic, basicEnergy, benched, cardOf, damageAmount, energy, field, energyUnits, missingEnergy, pokemon, providesMiniEnergy, remainingHp, retreatCost, retreatPayments, miniRetreatLocked } from './mini-tcg-match.js';
+import { active, basic, basicEnergy, benched, cardOf, damageAmount, energy, field, energyUnits, missingEnergy, pokemon, providesMiniEnergy, remainingHp, retreatCost, retreatPayments, miniRetreatLocked, hideSneakProtected, hideSneakCount } from './mini-tcg-match.js';
 
 import { hasMiniTurnEffect, miniAttackLocked } from './mini-tcg-turn-effects.js';
 
@@ -15,6 +15,7 @@ const signature = {
   'dragapult-blaziken':['TWM/130','TWM/129','TWM/128','JTG/24','DRI/40','DRI/41','PR-SV/149'],
   'alakazam-clefairy':['MEG/56','MEG/55','MEG/54','TEF/129','JTG/56'],
   'basic-box':['MEG/104','POR/62','TWM/25','TEF/123','JTG/56'],
+  'ghost-arsenal':['PBL/39','PBL/33','PBL/34','PBL/5','PBL/6','PBL/35'],
   'tera-box':['SCR/114','SCR/115','SCR/118','JTG/56','TWM/25'],
   'slowking':['SCR/58','SCR/57','MEG/104','30C/66'],
   'mega-excadrill':['PBL/65','PBL/46','TEF/114','TEF/113','BLK/67'],
@@ -474,7 +475,7 @@ function phantomCounterPlan(state,p,q,budget,preferred=null){
 }
 // Jointly value a donor's survival and the recipient's attack/counter thresholds.
 function adrenaTransferValue(state,p,q,from,to,n){
-  if(!from||!to||n<=0||from.damage<n||remainingHp(state,to)<=0)return -1000;
+  if(!from||!to||n<=0||from.damage<n||remainingHp(state,to)<=0||hideSneakProtected(state,to)||(state.stadium?.id==='PFL/85'&&to!==q.active))return -1000;
   const hp=remainingHp(state,to),prize=cardOf(to).prizeValue??1;
   const threat=publicThreat(state,q,from),ownHp=remainingHp(state,from);
   const heal=n*.65+(from===p.active?30:0)+(threat>=ownHp&&threat<ownHp+n?180:0);
@@ -493,7 +494,7 @@ function adrenaTransferValue(state,p,q,from,to,n){
   return heal+n+engineDenialValue(state,q,to)*.12+(hp>200&&hp-n<=200?65:0);
 }
 function counterShield(state,q,u){
-  return state.stadium?.id==='PFL/85'||hasMiniTurnEffect(u,'attackProtection',state.turn)||u.energy.includes('TEF/161')||(cardOf(u).type==='Fighting'&&u.energy.includes('POR/87'));
+  return hideSneakProtected(state,u)||(state.stadium?.id==='PFL/85'&&u!==q.active)||hasMiniTurnEffect(u,'attackProtection',state.turn)||u.energy.includes('TEF/161')||(cardOf(u).type==='Fighting'&&u.energy.includes('POR/87'));
 }
 function attackValue(state, player, unit, attack, index, opponent, damageOnly=false) {
   const target = opponent.active;
@@ -505,6 +506,7 @@ function attackValue(state, player, unit, attack, index, opponent, damageOnly=fa
   let penalty = 0;
   let options = {};
   switch (id) {
+    case 'PBL/39': base+=hideSneakCount(player)>=4?140:0;break;
     case 'ASC/16': if(index===0&&player.deckId==='dragapult-hammers')bonus+=dragapultItemLockValue(state,player,opponent);break;
     case 'TWM/130': case 'ASC/160': if(index===1)bonus+=Math.min(60,benched(opponent).length*30);break;
     case 'SSP/111': base=20*field(player).filter(u=>cardOf(u).stage===0).length;break;
@@ -2581,7 +2583,7 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
         return heal*2+(threat>=hp&&threat<hp+heal?150:0)+(u===p.active?20:0);
       }
       const hp=remainingHp(state,u),prize=cardOf(u).prizeValue??1;
-      if(hp<=0)return -1000;
+      if(hp<=0||hideSneakProtected(state,u)||(state.stadium?.id==='PFL/85'&&u!==q.active))return -1000;
       const available=Math.min(30,Math.max(0,...field(p).map(v=>v.damage)));
       const critical=['ASC/159','TEF/114','MEG/55','JTG/98','MEG/10','TEF/129'].includes(candidateId(u));
       if(hp<=available)return 500+prize*100+(critical?30:0)+engineDenialValue(state,q,u)-hp;
@@ -2593,7 +2595,7 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     if(prompt==='spreadCounter'&&context?.counterDamage&&strategy!=='easy'&&u){
       const hp=remainingHp(state,u),n=context.counterDamage;
       if(hp<=0)return -1000;
-      if(state.stadium?.id==='PFL/85'||hasMiniTurnEffect(u,'attackProtection',state.turn)||u.energy.includes('TEF/161')||(cardOf(u).type==='Fighting'&&u.energy.includes('POR/87')))return -100;
+      if(counterShield(state,q,u)||hasMiniTurnEffect(u,'attackProtection',state.turn)||u.energy.includes('TEF/161')||(cardOf(u).type==='Fighting'&&u.energy.includes('POR/87')))return -100;
       const gained=hp<=n?(cardOf(u).prizeValue??1):0;
       const pending=field(q).filter(v=>v!==u&&remainingHp(state,v)<=0).reduce((sum,v)=>sum+(cardOf(v).prizeValue??1),0);
       return Math.min(hp,n)+(gained?200+100*gained:0)+(gained&&gained+pending>=p.prizes.length?10000:0)+u.energy.length*5;
@@ -2604,7 +2606,7 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     if(prompt==='spreadCounter'&&strategy!=='easy'){
       if(!u)return -100;
       const hp=remainingHp(state,u);
-      if(hp<=0)return -1000;
+      if(hp<=0||counterShield(state,q,u))return -1000;
       const prize=cardOf(u).prizeValue??1;
       const critical=['ASC/159','TEF/114','MEG/55','JTG/98','MEG/10','TEF/129'].includes(candidateId(u));
       if(hp<=10)return 1000+prize*100+(critical?50:0)+engineDenialValue(state,q,u);
@@ -3893,6 +3895,202 @@ function teraBoxDecision(state,p,q,d,a,fallback){
  return null;
 }
 
+// Ghost Arsenal: all strategic evaluations use own hand/discard and public opposing zones.
+const ghostIds=new Set(['PBL/5','PBL/6','PBL/33','PBL/34']);
+const ghostAttackers=new Set(['PBL/39','PBL/34','PBL/6','PBL/35','ASC/16']);
+const ghostCount=(p,id)=>field(p).filter(u=>candidateId(u)===id).length;
+const ghostHand=(p,id)=>p.hand.filter(x=>x===id).length;
+const ghostEnergy=id=>id==='POR/88'||id==='MEE/13';
+const ghostAce=(s,q)=>matchupHas(s,q,c=>c?.aceSpec);
+const ghostDragapult=q=>['dragapult-hammers','dragapult-blaziken'].includes(q.deckId);
+const ghostSpreadThreat=q=>['dragapult-hammers','dragapult-blaziken','alakazam-clefairy','ghost-arsenal'].includes(q.deckId);
+function ghostHit(s,p,q,u,target=q.active){
+ if(!target||!u||u.asleep||u.paralyzed||miniAttackLocked(u,0,s.turn))return -100;
+ const id=candidateId(u),atk=cardOf(u).attacks[0];
+ if(!atk||missingEnergy(u,atk.cost,s))return -100;
+ const n=hideSneakCount(p),op={...q,active:target,bench:q.bench.map(v=>v===target?q.active:v)};
+ const board={...s,players:s.players.map(v=>v.index===q.index?op:v)};
+ const hit=(v,points)=>({v,points:Math.max(0,points),ko:points>0&&points>=remainingHp(s,v)});
+ const counter=(v,points)=>hit(v,counterShield(board,op,v)?0:points);
+ let hits=[];
+ if(id==='PBL/6')hits=n>=6?field(op).map(v=>counter(v,40)):[];
+ else if(id==='PBL/35')hits=n>=13?field(op).map(v=>counter(v,3*v.damage)).sort((a,b)=>ghostHitValue(s,b)-ghostHitValue(s,a)).slice(0,2):[];
+ else if(id==='PBL/5')hits=[counter(target,10)];
+ else hits=[hit(target,damageAmount(board,u,target,atk.damage+(id==='PBL/39'&&n>=4?140:0)))];
+ const prizes=hits.reduce((n,x)=>n+(x.ko?(cardOf(x.v).prizeValue??1):0),0);
+ let value=hits.reduce((n,x)=>n+ghostHitValue(s,x),0)+(prizes>=p.prizes.length?20000:0);
+ if(id==='ASC/16'){
+  const items=Object.keys(deckLists[q.deckId]??{}).filter(x=>cards[x]?.kind==='Item').reduce((n,id)=>n+remainingPublicCopies(s,q,id),0);
+  value+=items>=8?(q.turns<=1?380:q.turns<=2?260:q.turns<=3?140:20):0;
+ }
+ if(id==='PBL/34'&&p.deck.length>1)value+=p.hand.length<=3?175:85;
+ if(id==='PBL/6'&&n>=6){
+  value+=field(op).length>=4?65:0;
+  if(ghostDragapult(q))value+=hits.filter(x=>x.points&&['ASC/158','ASC/159','TWM/128','TWM/129'].includes(candidateId(x.v))).length*55;
+  if(n>=10&&p.prizes.length>=3)value+=hits.filter(x=>x.points&&x.v.damage>=20&&x.v.damage+40>=remainingHp(s,x.v)/3).length*35;
+ }
+ // Placing damage on a high-HP active for the next Dhelmise / Spiritomb can matter.
+ if(id==='PBL/39'&&n>=4&&target.damage===0&&remainingHp(s,target)<=340)value+=30;
+ return u.confused?value*.5:value;
+}
+function ghostHitValue(s,x){
+ return Math.min(x.points,Math.max(0,remainingHp(s,x.v)))*(x.v===s.players[x.v.owner].active?1:.85)+(x.ko?220+260*(cardOf(x.v).prizeValue??1):0);
+}
+function ghostBench(s,p,q,id){
+ const count=ghostCount(p,id),room=p.bench.filter(v=>!v).length,n=hideSneakCount(p);
+ if(!room)return -100;
+ if(id==='PBL/39')return count===0?480:count===1&&room>=2&&(n>=2||p.turns>=2)?260:count===2&&room>=3?80:-100;
+ if(id==='PBL/33')return count+ghostCount(p,'PBL/34')===0?320:room>=3&&ghostHand(p,'PBL/34')>count?160:-100;
+ if(id==='PBL/5')return count+ghostCount(p,'PBL/6')===0&&room>=2&&(n>=3||p.turns<=2)?250:room>=3&&ghostHand(p,'PBL/6')>count?140:-100;
+ if(id==='ASC/16')return !count&&q.turns<=2&&room>=2?360:-100;
+ if(id==='PBL/35')return n>=12&&!count&&room>=1&&field(q).filter(u=>u.damage>=40).length>=1?400:-100;
+ if(id==='SFA/40')return !count&&ghostAce(s,q)&&room>=2?(p.hand.some(x=>cards[x]?.kind==='Tool')?350:100):-100;
+ if(id==='DRI/10')return !count&&room>=2&&(matchupHas(s,q,(_,x)=>['TWM/64','SFA/47','PBL/9','JTG/123','ASC/142'].includes(x))||q.deckId==='slowking')?270:-100;
+ return -50;
+}
+function ghostDiscard(s,p,q,id){
+ const count=ghostHand(p,id),n=hideSneakCount(p),board=field(p),ready=board.some(u=>ghostAttackers.has(candidateId(u)));
+ if(ghostIds.has(id)){
+  const base=id==='PBL/33'||id==='PBL/5',other=id==='PBL/33'?'PBL/34':id==='PBL/5'?'PBL/6':id==='PBL/34'?'PBL/33':'PBL/5';
+  const needed=base?(!ghostCount(p,id)&&!ghostCount(p,other)&&ghostHand(p,other)>0&&!ready):ghostCount(p,other)>0&&!ghostCount(p,id);
+  return 200+(n<4?110:n<6?75:n<13?30:0)+Math.max(0,count-1)*60-(needed&&count===1?380:0);
+ }
+ if(id==='PBL/39')return count>=2&&ghostCount(p,id)>=1?80:count>=3?80:-450;
+ if(id==='PBL/35')return n<5&&p.prizes.length<=2?-60:-300;
+ if(id==='SFA/40')return ghostCount(p,id)>0||!ghostAce(s,q)?160:-130;
+ if(id==='DRI/10'||id==='ASC/16')return ghostBench(s,p,q,id)<0?150:-120;
+ if(ghostEnergy(id))return p.hand.filter(ghostEnergy).length>=3?50:-450;
+ if(id==='ASC/196')return count>=2?35:-320;
+ if(id==='TEF/152')return -400;
+ if(id==='MEG/114')return count>=2?35:-180;
+ if(id==='MEG/130')return count>=2?60:-180;
+ if(id==='PFL/85')return ghostSpreadThreat(q)?-110:100;
+ if(id==='MEG/119')return p.hand.length>5?75:-140;
+ if(id==='TEF/147'||id==='PBL/78')return count>=2?90:-150;
+ if(id==='POR/81'||id==='MEG/131')return count>=2?80:-100;
+ if(cards[id]?.kind==='Tool')return count>=2?80:-90;
+ return count>=2?70:-80;
+}
+function ghostCard(s,p,q,id){
+ const h=p.hand,n=hideSneakCount(p),cnt=ghostHand(p,id),board=field(p),room=p.bench.filter(v=>!v).length;
+ if(!id)return -100;
+ if(ghostEnergy(id))return h.some(ghostEnergy)?150:650;
+ if(id==='PBL/39')return ghostCount(p,id)+cnt===0?570:ghostCount(p,id)+cnt<=1?440:160;
+ if(id==='PBL/34'||id==='PBL/6'){
+  const basicId=id==='PBL/34'?'PBL/33':'PBL/5';
+  if(ghostCount(p,basicId)>cnt&&(id==='PBL/34'||n>=4))return 510;
+  return n<13&&h.some(x=>['PBL/78','MEG/131','CRI/80'].includes(x))?230:90;
+ }
+ if(ghostIds.has(id)){
+  const deploy=ghostBench(s,p,q,id);
+  return Math.max(deploy-cnt*100,n<13&&h.some(x=>['PBL/78','MEG/131','CRI/80'].includes(x))?230:100);
+ }
+ if(id==='PBL/35')return n>=11&&field(q).some(v=>v.damage>=40)&&!cnt&&!ghostCount(p,id)?540:10;
+ if(id==='SFA/40'||id==='DRI/10'||id==='ASC/16')return ghostBench(s,p,q,id)-cnt*100;
+ if(id==='TWM/163')return n<8&&h.length>=3?610:300;
+ if(id==='TEF/152')return ghostCount(p,'PBL/39')&&!board.some(u=>u.tool===id)?340:70;
+ if(id==='TWM/158'||id==='ASC/181'){
+  if(ghostAce(s,q)&&board.some(u=>candidateId(u)==='SFA/40'&&!u.tool))return 480;
+  if(id==='ASC/181'&&p.active&&retreatCost(p.active,s)>0)return 300;
+  return 170;
+ }
+ if(id==='PBL/78')return h.filter(x=>ghostIds.has(x)).length>=2?560:h.some(x=>ghostIds.has(x))?290:120;
+ if(id==='TEF/147')return n<6&&p.deck.length>=8?440:p.deck.length>=8?200:0;
+ if(id==='MEG/119')return h.length<=3?400:120;
+ if(id==='ASC/196')return !h.some(ghostEnergy)&&p.discard.some(basicEnergy)?560:p.discard.includes('PBL/39')&&ghostCount(p,'PBL/39')+ghostHand(p,'PBL/39')<2?510:140;
+ if(id==='MEG/114')return p.active&&Math.max(0,...benched(q).map(v=>ghostHit(s,p,q,p.active,v)))>ghostHit(s,p,q,p.active)+300?550:220;
+ if(id==='MEG/130')return p.active&&retreatCost(p.active,s)>0&&board.some(v=>v!==p.active&&ghostHit(s,p,q,v)>ghostHit(s,p,q,p.active)+100)?540:190;
+ if(id==='CRI/80')return n<13&&s.stadium?.id!=='CRI/80'?255:60;
+ if(id==='PFL/85')return ghostSpreadThreat(q)&&board.some(u=>u!==p.active&&!hideSneakProtected(s,u))?260:30;
+ if(id==='POR/81')return ghostCount(p,'PBL/39')+ghostHand(p,'PBL/39')<2?490:230;
+ if(id==='MEG/131')return h.filter(x=>ghostIds.has(x)).length>=2&&n<13?520:190;
+ return 100;
+}
+function ghostDecision(s,p,q,d,a){
+ const id=a.card,u=a.target,pass=a.kind==='pass',n=hideSneakCount(p),board=field(p),hand=p.hand,active=p.active;
+ const usable=x=>ghostHit(s,p,q,x),current=usable(active);
+ const positiveDiscard=hand.map(x=>ghostDiscard(s,p,q,x)).sort((a,b)=>b-a);
+ const availableAttack=board.some(v=>ghostAttackers.has(candidateId(v)));
+ if(d.prompt==='starter')return id==='ASC/16'?610:id==='PBL/39'?400+(hand.some(ghostEnergy)?100:0):id==='PBL/33'?300:id==='PBL/5'?260:id==='SFA/40'?80:0;
+ if(['openingBench','searchBench'].includes(d.prompt))return pass?0:ghostBench(s,p,q,id);
+ if(['searchHand','recover','pokegear'].includes(d.prompt)){
+  if(d.source==='TEF/147'){
+   // Keep necessary resources; the unwanted Hide 'n' Sneak cards fuel the attacks.
+   return ghostIds.has(id)?ghostCard(s,p,q,id)-(n<6?250:100):ghostCard(s,p,q,id);
+  }
+  return pass?0:ghostCard(s,p,q,id);
+ }
+ if(d.prompt==='discard'&&id)return ghostDiscard(s,p,q,id);
+ if(d.prompt==='spreadCounter'&&d.context?.spiritomb&&u)return ghostHitValue(s,{v:u,points:counterShield(s,q,u)?0:3*u.damage,ko:!counterShield(s,q,u)&&3*u.damage>=remainingHp(s,u)});
+ if(d.prompt==='gust'&&u)return ghostHit(s,p,q,active,u);
+ if(['promote','switch','forcedSwitch'].includes(d.prompt)&&u)return usable(u)+(ghostAttackers.has(candidateId(u))?80:0)+(candidateId(u)==='PBL/39'?45:0)-retreatCost(u,s)*15;
+ if(d.prompt==='benchReduction'&&u)return -usable(u)+(hideSneakProtected(s,u)?100:0);
+ if(d.prompt!=='action')return null;
+ if(a.kind==='end')return -5;
+ if(a.kind==='bench'){
+  const v=ghostBench(s,p,q,id);
+  return v>0?650+v:(!benched(p).length&&publicThreat(s,q,active)>=remainingHp(s,active)?500:-100);
+ }
+ if(a.kind==='evolve'&&u){
+  if(id==='PBL/34')return ghostCount(p,'PBL/34')===0||u.energy.length?1180:n>=13?580:-100;
+  if(id==='PBL/6')return n>=5||u.energy.length?1350:hand.some(x=>x==='PBL/78')&&n<4?-80:660;
+ }
+ if(a.kind==='attach'&&u&&ghostEnergy(id)){
+  const c=candidateId(u),atk=cardOf(u).attacks[0];
+  const charged={...u,energy:[...u.energy,id]},v=usable(charged),old=usable(u),setup=id==='POR/88'&&cardOf(u).type==='Psychic'&&p.bench.filter(x=>!x).length>=2&&ghostCount(p,'PBL/39')<2;
+  // A single attachment to a stranded active can enable a retreat into an already loaded attacker.
+  // Do not spend the turn attaching to a second reserve while Budew/Hammers keep us stuck.
+  if(u===active&&!s.retreated&&!miniRetreatLocked(s,active)&&!active.asleep&&!active.paralyzed&&
+    !retreatPayments(active,s).length&&retreatPayments(charged,s).length&&
+    Math.max(-100,...benched(p).map(usable))>Math.max(0,v)+100)return 1600+(setup?50:0);
+  if(!atk||!missingEnergy(u,atk.cost,s))return -100;
+  if(!ghostAttackers.has(c)&&!['PBL/33','PBL/5'].includes(c))return -100;
+  if(c==='PBL/35'&&n<12)return -100;
+  if(c==='PBL/6'&&n<5&&!hand.some(x=>x==='PBL/78'||x==='TEF/147'))return -60;
+  const weakStarter=['PBL/33','PBL/5'].includes(c)&&!ghostHand(p,c==='PBL/33'?'PBL/34':'PBL/6')&&board.some(w=>w!==u&&candidateId(w)==='PBL/39');
+  return 670+(u===active&&!weakStarter?220:0)+Math.max(0,v-old)*.6+(setup?190:0)+(c==='PBL/39'?100:0)+(c==='PBL/34'?85:0);
+ }
+ if(a.kind==='tool'&&u){
+  if(candidateId(u)==='SFA/40'&&ghostAce(s,q)&&['ASC/181','TWM/158'].includes(id))return 1800;
+  if(id==='TEF/152'&&candidateId(u)==='PBL/39'&&u.damage<40)return u===active?1450:960;
+  if(id==='ASC/181'&&u===active&&retreatCost(u,s)>0&&board.some(v=>v!==u&&usable(v)>current+80))return 1550;
+  if(id==='ASC/181'&&candidateId(u)==='PBL/39'&&retreatCost(u,s)>1)return 640;
+  if(id==='TWM/158'&&u===active&&p.deck.length>2&&ghostAttackers.has(candidateId(u)))return 1350;
+  return -100;
+ }
+ if(a.kind==='stadium'){
+  if(id==='CRI/80'&&(n<13||s.stadium?.id==='PFL/85')&&s.stadium?.id!=='CRI/80')return 750+Math.max(0,positiveDiscard[1]??0);
+  if(id==='PFL/85'&&ghostSpreadThreat(q)&&s.stadium?.id!=='PFL/85'&&board.some(v=>v!==active&&!hideSneakProtected(s,v))&&!board.some(v=>['PBL/6','PBL/35'].includes(candidateId(v))&&usable(v)>140))return 850;
+  return -100;
+ }
+ if(a.kind==='useStadium'&&id==='CRI/80')return positiveDiscard[1]>80&&p.deck.length>2&&n<14?1260:-100;
+ if(a.kind==='retreat'&&u){
+  const after=usable(u),cost=a.payment?.length??0;
+  if(after>=20000)return 25000;
+  return after>=0&&(after>current+Math.max(60,cost*80)||cost===0&&after>current+10)?1000+Math.min(700,after-current)-cost*30:-100;
+ }
+ if(a.kind==='attack')return current>=20000?30000:current>=0?700+current*.9:20;
+ if(a.kind==='play'){
+  if(id==='TWM/163')return n<13&&positiveDiscard[2]>0?1750:n<4&&positiveDiscard[1]>0&&hand.length>=5?1400:-100;
+  if(id==='PBL/78')return p.deck.length>=3&&positiveDiscard[0]>0&&(positiveDiscard[1]>0||hand.length<=3)?1210+Math.min(200,positiveDiscard[0]*.4)+(positiveDiscard[1]>0?180:0):-100;
+  if(id==='TEF/147')return p.deck.length>=7&&n<13&&(n<6||hand.length<=4)?1240:n>=13&&hand.length<=2&&p.deck.length>7?740:-100;
+  if(id==='MEG/119')return hand.length<=3&&p.deck.length+hand.length-1>(p.prizes.length===6?8:6)?1250:hand.length<=5?550:-100;
+  if(id==='MEG/114'&&active){const best=Math.max(-100,...benched(q).map(v=>ghostHit(s,p,q,active,v)));return best>=20000?24000:best>current+200&&best>350?1400+(best-current)*.3:-100;}
+  if(id==='MEG/130'&&active){const best=Math.max(-100,...benched(p).map(v=>usable(v)));return best>current+100&&best>150?1400:!ghostAttackers.has(candidateId(active))&&best>0?1200:-100;}
+  if(id==='ASC/196'){
+   const gain=Math.max(0,...p.discard.filter(x=>pokemon(x)||basicEnergy(x)).map(x=>ghostCard(s,p,q,x)));
+   return gain>=400?940+gain*.5:-100;
+  }
+  if(id==='POR/81'||id==='MEG/131'){
+   const gain=Math.max(0,...Object.keys(deckLists[p.deckId]??{}).filter(x=>pokemon(x)&&remainingPublicCopies(s,p,x)>ghostHand(p,x)).map(x=>ghostCard(s,p,q,x)));
+   if(id==='POR/81')return gain>=200?800+gain*.6:-100;
+   const fodder=hand.filter(x=>ghostIds.has(x)&&ghostDiscard(s,p,q,x)>80).length;
+   return gain>=430&&(fodder>=2||!availableAttack)||fodder>=2&&n<6?1050+gain*.4:-100;
+  }
+ }
+ return null;
+}
+
 export function chooseMiniTcgAction(state, decision, strategy = 'tempo') {
   const p = state.players[decision.player];
   const opponent = state.players[1 - decision.player];
@@ -3903,6 +4101,7 @@ export function chooseMiniTcgAction(state, decision, strategy = 'tempo') {
   let choice = 0;
   for (const [index, option] of decision.options.entries()) {
     let score = (state.historical&&strategy!=='easy'?historicalDecisionScore(state,decision,option):null) ?? choiceValue(state, scoringPlayer, q, decision.prompt, option, strategy, decision.context);
+    if(state.format==='standard'&&p.deckId==='ghost-arsenal'&&strategy!=='easy'){const specific=ghostDecision(state,p,q,decision,option);if(specific!==null)score=specific;}
     if(tera){const specific=teraBoxDecision(state,p,q,decision,option,score);if(specific!==null)score=specific;}
     if(state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'&&decision.prompt==='action'&&p.active&&q.active&&candidateId(p.active)==='MEG/56'&&!p.active.asleep&&!p.active.paralyzed&&!p.active.confused&&!missingEnergy(p.active,'P',state)&&decision.options.some(a=>a.kind==='attack'&&a.card==='MEG/56')){
       const hp=remainingHp(state,q.active);

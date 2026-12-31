@@ -1,0 +1,752 @@
+{
+  "description": "Ghost Arsenal final strategy; all original opponent decklists retained. Paired alternating starting positions; simulation outcomes are estimates of these simulator AIs only, not tournament win rates.",
+  "seed": 902613,
+  "selectedList": "base",
+  "finalResults": [
+    {
+      "variant": "base",
+      "opponent": "dragapult-hammers",
+      "count": 60,
+      "base": 902613,
+      "wins": 21,
+      "losses": 39,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 12,
+      "secondWins": 9,
+      "turns": 871,
+      "attacks": {
+        "PBL/39": 259,
+        "PBL/34": 49,
+        "PBL/6": 11,
+        "PBL/33": 8,
+        "PBL/5": 2,
+        "PBL/35": 2
+      },
+      "reasons": {
+        "losses:knockout": 38,
+        "wins:knockout": 20,
+        "wins:deck": 1,
+        "losses:deck": 1
+      },
+      "stampUsed": 16,
+      "early170": 3,
+      "firstAttackTurn": 117,
+      "firstAttackCount": 59
+    },
+    {
+      "variant": "base",
+      "opponent": "dragapult-blaziken",
+      "count": 60,
+      "base": 902613,
+      "wins": 20,
+      "losses": 40,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 10,
+      "secondWins": 10,
+      "turns": 1037,
+      "attacks": {
+        "PBL/39": 318,
+        "PBL/34": 73,
+        "PBL/6": 12,
+        "PBL/33": 17,
+        "PBL/5": 1
+      },
+      "reasons": {
+        "losses:knockout": 40,
+        "wins:knockout": 19,
+        "wins:deck": 1
+      },
+      "stampUsed": 21,
+      "early170": 1,
+      "firstAttackTurn": 123,
+      "firstAttackCount": 59
+    },
+    {
+      "variant": "base",
+      "opponent": "alakazam-clefairy",
+      "count": 30,
+      "base": 902613,
+      "wins": 29,
+      "losses": 1,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 14,
+      "secondWins": 15,
+      "turns": 613,
+      "attacks": {
+        "PBL/39": 125,
+        "PBL/34": 84,
+        "PBL/5": 2,
+        "PBL/6": 17,
+        "PBL/33": 4
+      },
+      "reasons": {
+        "wins:deck": 13,
+        "wins:knockout": 16,
+        "losses:knockout": 1
+      },
+      "stampUsed": 0,
+      "early170": 0,
+      "firstAttackTurn": 64,
+      "firstAttackCount": 30
+    },
+    {
+      "variant": "base",
+      "opponent": "basic-box",
+      "count": 30,
+      "base": 902613,
+      "wins": 16,
+      "losses": 14,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 8,
+      "secondWins": 8,
+      "turns": 499,
+      "attacks": {
+        "PBL/39": 148,
+        "PBL/34": 27,
+        "PBL/5": 2,
+        "PBL/6": 8,
+        "PBL/33": 7
+      },
+      "reasons": {
+        "wins:knockout": 16,
+        "losses:knockout": 14
+      },
+      "stampUsed": 8,
+      "early170": 1,
+      "firstAttackTurn": 52,
+      "firstAttackCount": 28
+    },
+    {
+      "variant": "base",
+      "opponent": "slowking",
+      "count": 30,
+      "base": 902613,
+      "wins": 19,
+      "losses": 11,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 9,
+      "secondWins": 10,
+      "turns": 474,
+      "attacks": {
+        "PBL/39": 151,
+        "PBL/34": 31,
+        "PBL/5": 2,
+        "PBL/6": 5,
+        "PBL/33": 9
+      },
+      "reasons": {
+        "wins:knockout": 19,
+        "losses:knockout": 11
+      },
+      "stampUsed": 0,
+      "early170": 0,
+      "firstAttackTurn": 68,
+      "firstAttackCount": 30
+    },
+    {
+      "variant": "base",
+      "opponent": "mega-excadrill",
+      "count": 30,
+      "base": 902613,
+      "wins": 4,
+      "losses": 26,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 3,
+      "secondWins": 1,
+      "turns": 453,
+      "attacks": {
+        "PBL/39": 104,
+        "PBL/34": 25,
+        "PBL/6": 3,
+        "PBL/33": 7,
+        "PBL/5": 2
+      },
+      "reasons": {
+        "losses:knockout": 26,
+        "wins:knockout": 4
+      },
+      "stampUsed": 0,
+      "early170": 1,
+      "firstAttackTurn": 61,
+      "firstAttackCount": 29
+    },
+    {
+      "variant": "base",
+      "opponent": "ns-zoroark",
+      "count": 30,
+      "base": 902613,
+      "wins": 23,
+      "losses": 7,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 10,
+      "secondWins": 13,
+      "turns": 485,
+      "attacks": {
+        "PBL/39": 130,
+        "PBL/34": 42,
+        "PBL/6": 4,
+        "PBL/33": 5,
+        "PBL/5": 1
+      },
+      "reasons": {
+        "losses:knockout": 7,
+        "wins:deck": 17,
+        "wins:knockout": 6
+      },
+      "stampUsed": 0,
+      "early170": 2,
+      "firstAttackTurn": 56,
+      "firstAttackCount": 28
+    },
+    {
+      "variant": "base",
+      "opponent": "hydrapple",
+      "count": 30,
+      "base": 902613,
+      "wins": 5,
+      "losses": 25,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 3,
+      "secondWins": 2,
+      "turns": 447,
+      "attacks": {
+        "PBL/39": 116,
+        "PBL/6": 11,
+        "PBL/5": 3,
+        "PBL/34": 20,
+        "PBL/33": 7
+      },
+      "reasons": {
+        "losses:knockout": 25,
+        "wins:knockout": 4,
+        "wins:deck": 1
+      },
+      "stampUsed": 11,
+      "early170": 4,
+      "firstAttackTurn": 64,
+      "firstAttackCount": 30
+    },
+    {
+      "variant": "base",
+      "opponent": "mega-lucario",
+      "count": 30,
+      "base": 902613,
+      "wins": 25,
+      "losses": 5,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 13,
+      "secondWins": 12,
+      "turns": 393,
+      "attacks": {
+        "PBL/39": 130,
+        "PBL/34": 20,
+        "PBL/5": 2,
+        "PBL/33": 5,
+        "PBL/6": 3
+      },
+      "reasons": {
+        "wins:knockout": 24,
+        "wins:deck": 1,
+        "losses:knockout": 5
+      },
+      "stampUsed": 0,
+      "early170": 4,
+      "firstAttackTurn": 62,
+      "firstAttackCount": 30
+    },
+    {
+      "variant": "base",
+      "opponent": "crustle",
+      "count": 30,
+      "base": 902613,
+      "wins": 20,
+      "losses": 10,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 12,
+      "secondWins": 8,
+      "turns": 574,
+      "attacks": {
+        "PBL/39": 204,
+        "PBL/35": 1,
+        "PBL/34": 22,
+        "PBL/5": 3,
+        "PBL/6": 8,
+        "PBL/33": 7
+      },
+      "reasons": {
+        "wins:knockout": 19,
+        "losses:knockout": 10,
+        "wins:deck": 1
+      },
+      "stampUsed": 0,
+      "early170": 1,
+      "firstAttackTurn": 63,
+      "firstAttackCount": 30
+    },
+    {
+      "variant": "base",
+      "opponent": "tera-box",
+      "count": 30,
+      "base": 902613,
+      "wins": 13,
+      "losses": 17,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 10,
+      "secondWins": 3,
+      "turns": 506,
+      "attacks": {
+        "PBL/34": 25,
+        "PBL/39": 133,
+        "PBL/6": 13,
+        "PBL/5": 3,
+        "PBL/33": 7
+      },
+      "reasons": {
+        "wins:knockout": 12,
+        "losses:knockout": 16,
+        "losses:deck": 1,
+        "wins:deck": 1
+      },
+      "stampUsed": 15,
+      "early170": 3,
+      "firstAttackTurn": 61,
+      "firstAttackCount": 29
+    },
+    {
+      "variant": "budewdraw",
+      "opponent": "dragapult-hammers",
+      "count": 60,
+      "base": 902613,
+      "wins": 22,
+      "losses": 38,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 13,
+      "secondWins": 9,
+      "turns": 882,
+      "attacks": {
+        "PBL/34": 53,
+        "ASC/16": 19,
+        "PBL/39": 250,
+        "PBL/33": 9,
+        "PBL/6": 14,
+        "PBL/5": 2
+      },
+      "reasons": {
+        "losses:knockout": 38,
+        "wins:knockout": 20,
+        "wins:deck": 2
+      },
+      "stampUsed": 23,
+      "early170": 2,
+      "firstAttackTurn": 99,
+      "firstAttackCount": 60
+    },
+    {
+      "variant": "budewdraw",
+      "opponent": "dragapult-blaziken",
+      "count": 60,
+      "base": 902613,
+      "wins": 18,
+      "losses": 42,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 10,
+      "secondWins": 8,
+      "turns": 995,
+      "attacks": {
+        "PBL/39": 288,
+        "PBL/34": 63,
+        "PBL/6": 11,
+        "ASC/16": 27,
+        "PBL/35": 1,
+        "PBL/33": 6,
+        "PBL/5": 1
+      },
+      "reasons": {
+        "losses:knockout": 41,
+        "wins:knockout": 18,
+        "losses:deck": 1
+      },
+      "stampUsed": 22,
+      "early170": 3,
+      "firstAttackTurn": 114,
+      "firstAttackCount": 59
+    }
+  ],
+  "priorHoldout": [
+    {
+      "variant": "base",
+      "opponent": "dragapult-hammers",
+      "count": 60,
+      "base": 902613,
+      "wins": 19,
+      "losses": 41,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 12,
+      "secondWins": 7,
+      "turns": 857,
+      "attacks": {
+        "PBL/39": 238,
+        "PBL/34": 51,
+        "PBL/6": 14,
+        "PBL/5": 8,
+        "PBL/33": 7,
+        "PBL/35": 2
+      },
+      "reasons": {
+        "losses:knockout": 40,
+        "wins:knockout": 18,
+        "wins:deck": 1,
+        "losses:deck": 1
+      },
+      "stampUsed": 17,
+      "early170": 3,
+      "firstAttackTurn": 119,
+      "firstAttackCount": 59
+    },
+    {
+      "variant": "base",
+      "opponent": "dragapult-blaziken",
+      "count": 60,
+      "base": 902613,
+      "wins": 19,
+      "losses": 41,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 10,
+      "secondWins": 9,
+      "turns": 1060,
+      "attacks": {
+        "PBL/39": 289,
+        "PBL/34": 71,
+        "PBL/6": 24,
+        "PBL/5": 11,
+        "PBL/33": 18
+      },
+      "reasons": {
+        "losses:knockout": 41,
+        "wins:knockout": 16,
+        "wins:deck": 3
+      },
+      "stampUsed": 21,
+      "early170": 1,
+      "firstAttackTurn": 121,
+      "firstAttackCount": 58
+    },
+    {
+      "variant": "spread",
+      "opponent": "dragapult-hammers",
+      "count": 60,
+      "base": 902613,
+      "wins": 18,
+      "losses": 42,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 9,
+      "secondWins": 9,
+      "turns": 798,
+      "attacks": {
+        "PBL/39": 219,
+        "PBL/34": 56,
+        "PBL/6": 17,
+        "PBL/5": 10,
+        "PBL/33": 10
+      },
+      "reasons": {
+        "losses:knockout": 42,
+        "wins:knockout": 18
+      },
+      "stampUsed": 19,
+      "early170": 4,
+      "firstAttackTurn": 111,
+      "firstAttackCount": 59
+    },
+    {
+      "variant": "spread",
+      "opponent": "dragapult-blaziken",
+      "count": 60,
+      "base": 902613,
+      "wins": 20,
+      "losses": 40,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 8,
+      "secondWins": 12,
+      "turns": 1005,
+      "attacks": {
+        "PBL/39": 307,
+        "PBL/34": 72,
+        "PBL/6": 9,
+        "PBL/5": 9,
+        "PBL/33": 12
+      },
+      "reasons": {
+        "losses:knockout": 37,
+        "wins:knockout": 20,
+        "losses:deck": 3
+      },
+      "stampUsed": 24,
+      "early170": 5,
+      "firstAttackTurn": 123,
+      "firstAttackCount": 60
+    },
+    {
+      "variant": "energy",
+      "opponent": "dragapult-hammers",
+      "count": 60,
+      "base": 902613,
+      "wins": 20,
+      "losses": 40,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 11,
+      "secondWins": 9,
+      "turns": 868,
+      "attacks": {
+        "PBL/34": 58,
+        "PBL/39": 264,
+        "PBL/6": 14,
+        "PBL/5": 7,
+        "PBL/33": 12
+      },
+      "reasons": {
+        "losses:knockout": 40,
+        "wins:knockout": 18,
+        "wins:deck": 2
+      },
+      "stampUsed": 25,
+      "early170": 2,
+      "firstAttackTurn": 104,
+      "firstAttackCount": 60
+    },
+    {
+      "variant": "energy",
+      "opponent": "dragapult-blaziken",
+      "count": 60,
+      "base": 902613,
+      "wins": 18,
+      "losses": 42,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 11,
+      "secondWins": 7,
+      "turns": 999,
+      "attacks": {
+        "PBL/39": 297,
+        "PBL/34": 71,
+        "PBL/6": 16,
+        "PBL/5": 9,
+        "PBL/35": 2,
+        "PBL/33": 17
+      },
+      "reasons": {
+        "losses:knockout": 38,
+        "wins:knockout": 17,
+        "losses:deck": 4,
+        "wins:deck": 1
+      },
+      "stampUsed": 21,
+      "early170": 4,
+      "firstAttackTurn": 118,
+      "firstAttackCount": 60
+    },
+    {
+      "variant": "engine",
+      "opponent": "dragapult-hammers",
+      "count": 60,
+      "base": 902613,
+      "wins": 17,
+      "losses": 43,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 9,
+      "secondWins": 8,
+      "turns": 820,
+      "attacks": {
+        "PBL/39": 221,
+        "PBL/34": 54,
+        "PBL/6": 19,
+        "PBL/5": 10,
+        "PBL/33": 11
+      },
+      "reasons": {
+        "losses:knockout": 43,
+        "wins:knockout": 16,
+        "wins:deck": 1
+      },
+      "stampUsed": 18,
+      "early170": 2,
+      "firstAttackTurn": 116,
+      "firstAttackCount": 60
+    },
+    {
+      "variant": "engine",
+      "opponent": "dragapult-blaziken",
+      "count": 60,
+      "base": 902613,
+      "wins": 25,
+      "losses": 35,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 17,
+      "secondWins": 8,
+      "turns": 966,
+      "attacks": {
+        "PBL/39": 293,
+        "PBL/34": 66,
+        "PBL/5": 10,
+        "PBL/6": 12,
+        "PBL/33": 14
+      },
+      "reasons": {
+        "losses:knockout": 33,
+        "wins:knockout": 24,
+        "wins:deck": 1,
+        "losses:deck": 2
+      },
+      "stampUsed": 15,
+      "early170": 4,
+      "firstAttackTurn": 115,
+      "firstAttackCount": 60
+    },
+    {
+      "variant": "budew",
+      "opponent": "dragapult-hammers",
+      "count": 60,
+      "base": 902613,
+      "wins": 22,
+      "losses": 38,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 13,
+      "secondWins": 9,
+      "turns": 828,
+      "attacks": {
+        "PBL/34": 49,
+        "PBL/39": 217,
+        "ASC/16": 29,
+        "PBL/33": 8,
+        "PBL/6": 6,
+        "PBL/5": 2
+      },
+      "reasons": {
+        "losses:knockout": 38,
+        "wins:knockout": 20,
+        "wins:deck": 2
+      },
+      "stampUsed": 27,
+      "early170": 3,
+      "firstAttackTurn": 103,
+      "firstAttackCount": 59
+    },
+    {
+      "variant": "budew",
+      "opponent": "dragapult-blaziken",
+      "count": 60,
+      "base": 902613,
+      "wins": 19,
+      "losses": 41,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 11,
+      "secondWins": 8,
+      "turns": 1003,
+      "attacks": {
+        "PBL/39": 297,
+        "PBL/34": 64,
+        "PBL/6": 10,
+        "ASC/16": 29,
+        "PBL/33": 8,
+        "PBL/5": 3
+      },
+      "reasons": {
+        "losses:knockout": 40,
+        "wins:knockout": 19,
+        "losses:deck": 1
+      },
+      "stampUsed": 17,
+      "early170": 1,
+      "firstAttackTurn": 107,
+      "firstAttackCount": 59
+    },
+    {
+      "variant": "budewdraw",
+      "opponent": "dragapult-hammers",
+      "count": 60,
+      "base": 902613,
+      "wins": 21,
+      "losses": 39,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 13,
+      "secondWins": 8,
+      "turns": 887,
+      "attacks": {
+        "PBL/34": 54,
+        "ASC/16": 24,
+        "PBL/39": 236,
+        "PBL/33": 10,
+        "PBL/5": 6,
+        "PBL/6": 14
+      },
+      "reasons": {
+        "losses:knockout": 39,
+        "wins:knockout": 19,
+        "wins:deck": 2
+      },
+      "stampUsed": 23,
+      "early170": 2,
+      "firstAttackTurn": 102,
+      "firstAttackCount": 60
+    },
+    {
+      "variant": "budewdraw",
+      "opponent": "dragapult-blaziken",
+      "count": 60,
+      "base": 902613,
+      "wins": 18,
+      "losses": 42,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 10,
+      "secondWins": 8,
+      "turns": 990,
+      "attacks": {
+        "PBL/39": 277,
+        "PBL/34": 63,
+        "PBL/6": 10,
+        "ASC/16": 28,
+        "PBL/5": 6,
+        "PBL/35": 1,
+        "PBL/33": 7
+      },
+      "reasons": {
+        "losses:knockout": 41,
+        "wins:knockout": 17,
+        "wins:deck": 1,
+        "losses:deck": 1
+      },
+      "stampUsed": 22,
+      "early170": 3,
+      "firstAttackTurn": 118,
+      "firstAttackCount": 59
+    }
+  ],
+  "notes": [
+    "Prior holdout used preceding AI versions; compare final base and final budewdraw directly. Original list retained because no tested change consistently improves both Dragapult variants.",
+    "Run node scripts/simulate-ghost-arsenal.mjs 60 902613 dragapult-hammers,dragapult-blaziken base; run with 30 games per non-Dragapult opponent for the remaining final results."
+  ]
+}

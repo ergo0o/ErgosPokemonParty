@@ -84,6 +84,7 @@ const deckArenaProfiles=Object.freeze({
   'alakazam':{colour:'#e3b6e9'},
   'basic-box':{colour:'#9bd0bc'},
   'tera-box':{colour:'#c6a6ff'},
+  'ghost-arsenal':{colour:'#ad85cf'},
   'slowking':{colour:'#c4a5e0'},
   'mega-excadrill':{colour:'#aebfc8'},
   'ns-zoroark':{colour:'#8d9ac4'},

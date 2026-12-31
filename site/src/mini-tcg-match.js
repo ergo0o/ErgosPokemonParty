@@ -66,9 +66,12 @@ export const maxHp = (state, unit) => cardOf(unit).hp + (unit.tool==='TEF/152'&&
 export const remainingHp = (state, unit) => maxHp(state, unit) - unit.damage;
 export const active = (state, unit) => state.players[unit.owner].active === unit;
 
+export const hideSneakProtected = (state,target) => Boolean(target?.stack && cardOf(target)?.hideSneak && !historicalAbilityDisabled(state,target));
+export const hideSneakCount = player => player.discard.filter(id=>cards[id]?.hideSneak).length;
+
 export function blocksAttackEffect(state, target, attackerOwner = state.current) {
   return Boolean(state.resolvingAttack && target?.owner !== attackerOwner && target?.stack &&
-    ((target.stack.at(-1)==='PAF/8'&&!historicalAbilityDisabled(state,target)) || hasMiniTurnEffect(target, 'attackProtection', state.turn) ||
+    (hideSneakProtected(state,target) || (target.stack.at(-1)==='PAF/8'&&!historicalAbilityDisabled(state,target)) || hasMiniTurnEffect(target, 'attackProtection', state.turn) ||
      target.energy?.includes('TEF/161') ||
      (cardOf(target).type === 'Fighting' && target.energy?.includes('POR/87'))));
 }
@@ -303,9 +306,10 @@ export function retreatPayments(unit, state) {
 function rulesFor(state) {
   const p = state.players[state.current];
   const q = state.players[1 - state.current];
+  const blocked = target => blocksAttackEffect(state,target,p.index) || Boolean(target?.owner!==p.index && pokemon(r.source) && hideSneakProtected(state,target));
   const r = {
     state, p, q, cards, conditionProtected: u=>state.stadium?.id==='TWM/149'&&u.energy.length>0 || ['TEF/140','PAR/159'].includes(u.tool)&&cardOf(u).ancient&&state.stadium?.id!=='TWM/153',
-    countersLocked:()=>state.stadium?.id!=='DRI/180'&&state.players.some(player=>field(player).some(u=>u.stack.at(-1)==='CRI/70'&&!historicalAbilityDisabled(state,u))), blocked:target=>blocksAttackEffect(state,target,p.index), field, benched, pokemon, basic, energy, basicEnergy, fullName, cardOf, remainingHp:u=>remainingHp(state,u),clearConditions:clearMiniConditions, source: null, retreatCost:u=>retreatCost(u,state),
+    countersLocked:()=>state.stadium?.id!=='DRI/180'&&state.players.some(player=>field(player).some(u=>u.stack.at(-1)==='CRI/70'&&!historicalAbilityDisabled(state,u))), blocked, hideSneakCount, field, benched, pokemon, basic, energy, basicEnergy, fullName, cardOf, remainingHp:u=>remainingHp(state,u),clearConditions:clearMiniConditions, source: null, retreatCost:u=>retreatCost(u,state),
     space: player => openBenchSlots(player).length, shuffle: items => shuffle(state, items),
     shuffleHand: player => shuffleHandIntoDeck(state, player),
     discardHand(player) {
@@ -346,7 +350,7 @@ function rulesFor(state) {
         options: [{ kind: 'confirm' }],
       };
     },
-    switch: (player, target) => { if (!blocksAttackEffect(state, player.active, p.index)) switchActive(state, player, target); },
+    switch: (player, target) => { if (!blocked(player.active)) switchActive(state, player, target); },
     bench: (player, id) => bench(state, player, id),
     evolve: (target, id, fromHand = false) => evolve(r, target, id, fromHand),
     transformUnit(player,unit,id){
@@ -359,7 +363,7 @@ function rulesFor(state) {
       return replacement;
     },
     returnUnit(player, unit, zone) {
-      if (blocksAttackEffect(state, unit, p.index)) return false;
+      if (blocked(unit)) return false;
       const departing = removeFromField(player, unit);
       player[zone].push(...departing);
       state.motion?.push({ kind: 'returnUnit', player: player.index, unit: unit.id, cards: departing, zone });
@@ -394,12 +398,12 @@ function rulesFor(state) {
     inflict(target, condition) {
       if (!active(state, target)) return;
       if(r.conditionProtected(target))return;
-      if (blocksAttackEffect(state, target, p.index)) return;
+      if (blocked(target)) return;
       applyMiniCondition(target, condition, state.turn);
       state.motion?.push({ kind: 'condition', condition, unit: target.id, name: cardOf(target).name });
     },
     affect(subject, kind, { turn = state.turn + 1, amount, stack, attackIndex } = {}) {
-      if (blocksAttackEffect(state, subject, p.index)) return;
+      if (blocked(subject)) return;
       applyMiniTurnEffect(subject, kind, turn, { source: r.source, amount, stack, attackIndex });
       if (kind === 'attackLock' && state.motion) {
         const card = cardOf(subject);
@@ -413,11 +417,11 @@ function rulesFor(state) {
       if (picked) r.affect(target, 'attackLock', { attackIndex: picked.attackIndex });
     },
     knockoutByEffect(target) {
-      if (blocksAttackEffect(state,target,p.index)) return false;
+      if (blocked(target)) return false;
       target.damage=Math.max(target.damage,maxHp(state,target));return true;
     },
     placeCounters(target, points) {
-      if (target.owner !== p.index && (blocksAttackEffect(state, target, p.index) ||
+      if (target.owner !== p.index && (blocked(target) ||
           (state.stadium?.id === 'PFL/85' && !active(state, target)) || (!active(state,target)&&state.resolvingAttack&&cardOf(p.active).stage===0&&field(state.players[target.owner]).some(u=>u.stack.at(-1)==='PAR/126'&&!historicalAbilityDisabled(state,u))))) return false;
       target.damage += points;
       state.attackResult = { counters: points / 10, target: cardOf(target).name };
@@ -547,10 +551,10 @@ function legalActions(r) {
         actions.push({ ...action, kind: 'evolve', target });
       }
     }
-    if (energy(id) && !state.attached && !(card.aceSpec && field(q).some(u => u.stack.at(-1) === 'SFA/40' && u.tool))) {
+    if (energy(id) && !state.attached && !(card.aceSpec && field(q).some(u => u.stack.at(-1) === 'SFA/40' && u.tool && !historicalAbilityDisabled(state,u)))) {
       for (const target of field(p).filter(u=>(id!=='FST/244'||cardOf(u).fusionStrike)&&(id!=='BST/140'||cardOf(u).rapidStrike))) actions.push({ ...action, kind: 'attach', target });
     }
-    const aceLocked = card.aceSpec && field(q).some(u => u.stack.at(-1) === 'SFA/40' && u.tool);
+    const aceLocked = card.aceSpec && field(q).some(u => u.stack.at(-1) === 'SFA/40' && u.tool && !historicalAbilityDisabled(state,u));
     if (card.kind === 'Tool' && !aceLocked) {
       for (const target of field(p).filter(unit => !unit.tool)) actions.push({ ...action, kind: 'tool', target });
     }

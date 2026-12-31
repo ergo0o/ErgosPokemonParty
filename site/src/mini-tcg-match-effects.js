@@ -101,6 +101,16 @@ function* revealHandChoice(r,filter,max,optional=false){
   }
 }
 export const trainers = {
+  "Explorer's Guidance": effect(deckHasCards,function* (r){
+    const top=r.takeDeckCards(r.p,6);
+    for(let i=0;i<2&&top.length;i++){
+      const pick=yield* r.pickLookedAtCards(r.p,'searchHand',top,any);
+      if(!pick)break;
+      r.p.hand.push(top.splice(pick.index,1)[0]);
+    }
+    yield* r.reveal(r.p,top,{zone:'deck',label:'discard',destinations:top.map(()=> 'discard')});
+    r.p.discard.push(...top);
+  }),
   Gwynn: effect(r=>r.p.hand.some(id=>r.pokemon(id)&&!r.cards[id].ruleBox),function* (r){
     let n=0;
     for(let i=0;i<2;i++){
@@ -900,6 +910,14 @@ function* trinityCharge(r){
 }
 function* dive(r,a,t,n){r.deal(a,t,n);if(r.state.stadium){const pick=yield* r.choose(r.p,'entryAbility',[{kind:'confirm'}],{optional:true});if(pick){const s=r.state.stadium;r.state.players[s.owner].discard.push(s.id);r.state.stadium=null;}}}
 export const attacks = {
+  'PBL/39':[function* (r,a,t,n){r.deal(a,t,n+(r.hideSneakCount(r.p)>=4?140:0));}],
+  'PBL/5':[function* (r,a,t){r.placeCounters(t,10);}],
+  'PBL/6':[function* (r){if(r.hideSneakCount(r.p)>=6)for(const t of r.field(r.q))r.placeCounters(t,40);}],
+  'PBL/34':[function* (r,a,t,n){r.deal(a,t,n);yield* searchHand(r,any,1);}],
+  'PBL/35':[function* (r){if(r.hideSneakCount(r.p)<13)return;let targets=r.field(r.q);for(let i=0;i<2&&targets.length;i++){
+    const pick=yield* r.pickUnits(r.p,'spreadCounter',targets,false,{spiritomb:true});
+    if(!pick)break;r.placeCounters(pick.target,3*pick.target.damage);targets=targets.filter(u=>u!==pick.target);
+  }}],
   'SCR/114':[function* (r,a,t,n){r.deal(a,t,n*[r.coin(),r.coin(),r.coin()].filter(Boolean).length);}],
   'SCR/118':[function* (r,a,t,n){if(r.state.stadium)r.deal(a,t,n);}],
   'DRI/11':[function* (r,a){
