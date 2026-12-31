@@ -165,7 +165,7 @@ const picture = id=>'<img loading="lazy" decoding="async" src="'+esc(cards[id].i
 function category(id){const k=cards[id].kind;return k==='pokemon'?'Pokémon':k.endsWith('Energy')?'Energien':'Trainerkarten';}
 export function mountStandardDeckLibrary(mount){
  const names=Object.fromEntries(STANDARD_TCG_DECKS.map(d=>[d.id,d.name]));
- mount.innerHTML='<p>'+STANDARD_TCG_DECKS.length+' Turnierdecklisten · 60 Karten pro Deck. Die Tipps sind vorläufige strategische Empfehlungen, keine gemessenen Matchup-Quoten.</p><div class="miniDecks">'+STANDARD_TCG_DECKS.map(d=>{
+ mount.innerHTML='<p>'+STANDARD_TCG_DECKS.length+' Decklisten · 60 Karten pro Deck. Die Tipps sind vorläufige strategische Empfehlungen, keine gemessenen Matchup-Quoten.</p><div class="miniDecks">'+STANDARD_TCG_DECKS.map(d=>{
  const g=STANDARD_GUIDES[d.id];
  return '<details style="margin:1em 0"><summary><strong>'+esc(d.name)+'</strong>'+'</summary><div class="miniDeckPreview">'+picture(g.lead)+'</div><h3>Spielaufbau</h3><p>'+esc(g.opening)+'</p><h3>Spielplan</h3><p>'+esc(g.plan)+'</p><h3>Darauf achten</h3><p>'+esc(g.risk)+'</p><h3>Gegnerische Decks</h3>'+Object.entries(g.matchups).map(([id,tip])=>'<p><b>'+esc(names[id])+':</b> '+esc(tip)+'</p>').join('')+['Pokémon','Trainerkarten','Energien'].map(type=>{
  const entries=Object.entries(d.cards).filter(([id])=>category(id)===type);
