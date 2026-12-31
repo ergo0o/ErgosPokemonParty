@@ -222,7 +222,7 @@ test('historical format has the same deck overview navigation and all 24 visual 
  assert.equal(await p.locator('#historicalTraining').isVisible(),false);
  await p.locator('.menuTile[data-nav=standardDecks]').click();
  await p.locator('.miniDecks details').first().waitFor();
- assert.equal(await p.locator('.miniDecks details').count(),10);
+ assert.equal(await p.locator('.miniDecks details').count(),11);
  await context.close();
 });
 

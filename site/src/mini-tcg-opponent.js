@@ -15,6 +15,7 @@ const signature = {
   'dragapult-blaziken':['TWM/130','TWM/129','TWM/128','JTG/24','DRI/40','DRI/41','PR-SV/149'],
   'alakazam-clefairy':['MEG/56','MEG/55','MEG/54','TEF/129','JTG/56'],
   'basic-box':['MEG/104','POR/62','TWM/25','TEF/123','JTG/56'],
+  'tera-box':['SCR/114','SCR/115','SCR/118','JTG/56','TWM/25'],
   'slowking':['SCR/58','SCR/57','MEG/104','30C/66'],
   'mega-excadrill':['PBL/65','PBL/46','TEF/114','TEF/113','BLK/67'],
   'ns-zoroark':['JTG/98','JTG/97','ASC/155','SFA/39'],
@@ -3692,14 +3693,199 @@ function lucarioListDecision(s,p,q,d,a){
  return null;
 }
 
+// Tera Box has a separate setup and prize-trade policy. Use only its own hand
+// and public board information; keep the opposing policy untouched.
+const teraDragon=q=>['dragapult-hammers','dragapult-blaziken'].includes(q.deckId)||field(q).some(v=>cardOf(v).type==='Dragon');
+const teraUnits=(p,id)=>field(p).filter(v=>candidateId(v)===id);
+const teraLiveStamp=(state,q)=>matchupHas(state,q,c=>c?.rule==='Unfair Stamp')&&!q.discard.includes('TWM/165')&&!q.lost?.includes('TWM/165');
+const teraCost=u=>({'JTG/56':'PC','TWM/25':'GGG','TWM/64':'WCC','MEG/104':'CCC','SCR/118':'C','SCR/115':'CC','SSP/76':'PPC'}[candidateId(u)]);
+function teraBench(state,p,q,id){
+ const count=x=>teraUnits(p,x).length,room=p.bench.filter(v=>!v).length,hand=p.hand,early=p.turns<=2;
+ if(!room)return -100;
+ if(id==='SCR/118')return state.turn<=2&&p.turns<=1&&!count(id)&&p.fanCallTurn!==state.turn?440:-90;
+ if(id==='SCR/114')return count(id)<2&&early?290-count(id)*35:room>=2&&count(id)<2&&hand.includes('SCR/115')?170:-35;
+ if(id==='TWM/25')return !count(id)?380:count(id)<2&&room>=2?240:count(id)<3&&hand.some(e=>cards[e]?.type==='Grass')&&room>=2?120:-30;
+ if(id==='JTG/56')return teraDragon(q)?count(id)<1?380:count(id)<2&&room>=2?260:room>=2&&p.prizes.length<=4?135:-20:count(id)<1&&room>=2?170:-50;
+ if(id==='TWM/64')return !count(id)&&(early||field(q).filter(v=>remainingHp(state,v)<=120).length>=2)&&room>=2?250:-60;
+ if(id==='SSP/76')return !count(id)?290:-70;
+ if(id==='SFA/40')return !count(id)&&teraLiveStamp(state,q)&&room>=2?(hand.some(x=>cards[x]?.kind==='Tool')?315:150):-100;
+ if(id==='MEG/104')return !count(id)&&early&&p.active&&remainingHp(state,p.active)<=110&&room>=3?130:-80;
+ if(id==='POR/62')return !count(id)&&!state.supporter&&!hand.some(x=>cards[x]?.kind==='Supporter')&&room>=2?260:-80;
+ if(id==='ASC/142')return !count(id)&&early===false&&p.lastOpponentTurnKnockout===state.turn-1&&hand.length<=5&&room?380:-80;
+ if(id==='CRI/70')return !count(id)&&room>=2&&field(q).some(v=>candidateId(v)==='TWM/95'&&v.energy.length)?270:-85;
+ return -60;
+}
+function teraAttack(state,p,q,u,target=q.active,onlyIndex=null){
+ if(!u||!target||u.asleep||u.paralyzed)return -100;
+ const foe={...q,active:target};
+ return Math.max(-30,...cardOf(u).attacks.map((a,i)=>{
+  if((onlyIndex!==null&&onlyIndex!==i)||missingEnergy(u,a.cost,state)||miniAttackLocked(u,i,state.turn))return -100;
+  if(candidateId(u)==='SCR/118'&&!state.stadium)return -100;
+  const raw=attackValue(state,p,u,a,i,foe,true),hp=remainingHp(state,target),prize=boxAttackPrizes(state,target);
+  let gain=Math.min(raw,hp)+(raw>=hp?320+prize*145+(prize>=p.prizes.length?12000:0):0);
+  if(candidateId(u)==='TWM/64'&&i===1){
+   const n=Math.max(0,...benched(q).filter(v=>v!==target).map(v=>damageAmount(state,u,v,120)>=remainingHp(state,v)?boxAttackPrizes(state,v):0));
+   gain+=n?250+n*135+(n+(raw>=hp?prize:0)>=p.prizes.length?12000:0):0;
+  }
+  return u.confused?gain*.48:gain;
+ }));
+}
+function teraCharge(state,p,q,u,e){
+ const id=candidateId(u),cost=teraCost(u);
+ if(!cost||!e)return -110;
+ const after={...u,energy:[...u.energy,e]},gap=missingEnergy(u,cost,state),left=missingEnergy(after,cost,state);
+ if(id==='TWM/25'&&cards[e]?.type==='Grass'&&u.usedTurn!==state.turn&&p.hand.includes(e)&&gap===left&&gap>0)return -60;
+ let value=(gap-left)*150+(gap>0&&left===0?95:0);
+ if(gap===left)return id==='TWM/25'&&q.active&&teraAttack(state,p,q,after)>teraAttack(state,p,q,u)+100?140:-85;
+ if(id==='JTG/56'&&teraDragon(q))value+=100+(cards[e].type==='Psychic'&&!u.energy.some(x=>cards[x]?.type==='Psychic')?65:0);
+ if(id==='TWM/64')value+=field(q).filter(v=>remainingHp(state,v)<=120).length>=2?85:10;
+ if(id==='SCR/118')value+=state.stadium&&q.active&&remainingHp(state,q.active)<=70&&u===p.active?175:-110;
+ if(id==='SCR/115'&&u!==p.active)return -90;
+ if(['SCR/115','SSP/76'].includes(id))value-=90;
+ if(id==='MEG/104')value-=45;
+ if(u===p.active)value+=55;
+ if(q.active&&teraAttack(state,p,q,after)>teraAttack(state,p,q,u)+200)value+=145;
+ if(q.active&&publicThreat(state,q,u)>=remainingHp(state,u)&&left>0&&u===p.active)value-=150;
+ const ready=field(p).some(v=>v!==u&&teraAttack(state,p,q,v)>=500);
+ if(ready&&u===p.active&&left>0)value-=50;
+ return value;
+}
+function teraCard(state,p,q,id,selected=[]){
+ const h=[...p.hand,...selected],n=x=>h.filter(v=>v===x).length,count=x=>teraUnits(p,x).length,units=field(p),c=cards[id],rule=c?.rule,room=p.bench.filter(v=>!v).length;
+ if(!c)return -100;
+ if(id==='SCR/115')return 180+Math.max(0,count('SCR/114')-n(id))*190+(units.some(v=>cardOf(v).tera)?55:0)-n(id)*130;
+ if(id==='SCR/114')return p.turns<=2&&count(id)+n(id)<2?380-45*(count(id)+n(id)):count(id)+n(id)<2&&room>=2?150:-40;
+ if(id==='SCR/118')return p.turns<=1&&!count(id)&&!n(id)?440:-50;
+ if(pokemon(id))return teraBench(state,p,q,id)-n(id)*145;
+ if(energy(id))return Math.max(-50,...units.map(u=>teraCharge(state,p,q,u,id)))-h.filter(energy).length*45;
+ const needTera=!units.some(v=>cardOf(v).tera)&&!h.some(x=>cards[x]?.tera);
+ const needClef=teraDragon(q)&&count('JTG/56')+n('JTG/56')<1;
+ const needNoct=count('SCR/114')>n('SCR/115')&&state.stadium?.id!=='DRI/180';
+ const support=h.filter(x=>cards[x]?.kind==='Supporter'&&x!=='MEG/114').length;
+ const gene=units.find(v=>candidateId(v)==='SFA/40'&&!v.tool);
+ const clef=units.find(v=>candidateId(v)==='JTG/56'&&!v.tool);
+ const charge=Math.max(0,...units.flatMap(v=>['MEE/9','MEE/13','MEE/11'].map(e=>teraCharge(state,p,q,v,e))));
+ let value=110;
+ if(rule==='Crispin')value=!state.supporter&&charge>=150?370+charge*.22:170;
+ if(rule==="Lillie's Determination")value=!state.supporter&&h.length<=6?340:190;
+ if(rule==="Boss's Orders")value=benched(q).some(v=>teraAttack(state,p,q,p.active,v)>=500&&teraAttack(state,p,q,p.active,v)>teraAttack(state,p,q,p.active)+200)?520:135;
+ if(rule==='Cyrano')value=needTera||needClef?490:130;
+ if(rule==='Gwynn')value=h.filter(x=>pokemon(x)&&!cards[x].ruleBox).length>=3?260:100;
+ if(rule==='Poké Pad'||rule==='Poke Pad'||id==='POR/81')value=needNoct?430:!count('SCR/118')&&p.turns===1?370:teraLiveStamp(state,q)&&!count('SFA/40')?235:145;
+ if(rule==='Ultra Ball')value=needTera||needClef?480:needNoct?410:170;
+ if(rule==='Tera Orb')value=needTera?500:!count('TWM/25')?285:105;
+ if(rule==='Night Stretcher')value=p.discard.some(x=>x==='JTG/56'||x==='SCR/115')?310:p.discard.some(energy)&&!h.some(energy)?300:110;
+ if(rule==='Wondrous Patch')value=p.discard.includes('MEE/13')&&benched(p).some(v=>candidateId(v)==='JTG/56'&&missingEnergy(v,'PC',state))?450:155;
+ if(rule==='Energy Switch')value=units.some(v=>candidateId(v)==='TWM/25'&&v.energy.length)&&clef&&missingEnergy(clef,'PC',state)>0?325:140;
+ if(id==='SCR/131')value=state.stadium?.id!=='SCR/131'?430+Number(needClef)*50:150;
+ if(id==='JTG/151')value=clef?350:needClef?230:100;
+ if(id==='ASC/181'||id==='TWM/158')value=gene&&teraLiveStamp(state,q)?550:p.active&&retreatCost(p.active,state)>0&&id==='ASC/181'?260:105;
+ if(id==='TWM/165')value=p.lastOpponentTurnKnockout===state.turn-1&&q.hand.length>=4?350:150;
+ if(c.kind==='Supporter'&&rule!=="Boss's Orders"&&support>0)value-=support*105;
+ return value-n(id)*140;
+}
+function teraBoxDecision(state,p,q,d,a,fallback){
+ const id=a.card,u=a.target,c=cards[id],rule=c?.rule,ctx=d.context??{},pass=a.kind==='pass',units=field(p),count=x=>teraUnits(p,x).length;
+ const cost=u&&teraCost(u);
+ if(d.prompt==='starter')return ({'SCR/118':480,'MEG/104':410,'TWM/25':370,'SCR/114':300,'TWM/64':250,'JTG/56':200,'SSP/76':150,'SFA/40':70,'POR/62':40,'ASC/142':30}[id]??20);
+ if(['openingBench','searchBench'].includes(d.prompt))return pass?0:teraBench(state,p,q,id);
+ if(d.prompt==='searchHand'&&ctx.teraSearch==='fan'){
+  const h=[...p.hand,...ctx.selected],n=x=>h.filter(v=>v===x).length;
+  if(id==='SCR/114')return count(id)+n(id)<2?380-60*n(id):45;
+  if(id==='SCR/115')return n(id)<count('SCR/114')+n('SCR/114')?410-55*n(id):100-40*n(id);
+  if(id==='CRI/70')return 10;
+  return pass?0:-15;
+ }
+ if(ctx.crispin){
+  const selected=ctx.selected??[],types=['MEE/9','MEE/13','MEE/11'].filter(e=>remainingPublicCopies(state,p,e)>0);
+  const evalPair=(e,f,target)=>Math.max(-100,...(target?[target]:units).map(v=>{
+   if(!e)return -100;
+   const k=teraCost(v);if(!k)return -100;
+   const after={...v,energy:[...v.energy,e,...(f&&!state.attached?[f]:[])]};
+   return teraCharge(state,p,q,v,e)+(missingEnergy(v,k,state)-missingEnergy(after,k,state))*100+(teraAttack(state,p,q,after)>teraAttack(state,p,q,v)+200?180:0);
+  }));
+  if(d.prompt==='searchHand')return pass?0:Math.max(evalPair(id),...(selected.length?selected:types.filter(e=>cards[e]?.type!==cards[id]?.type)).map(e=>Math.max(evalPair(id,e),evalPair(e,id))));
+  if(d.prompt==='crispinAttach')return evalPair(id,selected.find(e=>e!==id));
+  if(d.prompt==='crispinDestination')return a.destination==='field'?100:0;
+  if(d.prompt==='accelerate'&&u&&ctx.energies?.length)return evalPair(ctx.energies[0],selected.find(e=>e!==ctx.energies[0]),u);
+ }
+ if(['searchHand','recover','pokegear'].includes(d.prompt))return pass?5:teraCard(state,p,q,id,ctx.selected??[]);
+ if(d.prompt==='discard'&&id){let score=-teraCard(state,p,q,id)+p.hand.filter(x=>x===id).length*45;if(id==='MEE/9'&&count('TWM/25')&&p.hand.filter(x=>x===id).length<=count('TWM/25')+1)score-=230;if(id==='MEE/13'&&count('JTG/56')&&p.hand.filter(x=>x===id).length<=1)score-=160;return score;}
+ if(d.prompt==='accelerate'&&u&&ctx.source==='PFL/94')return teraCharge(state,p,q,u,'MEE/13');
+ if(d.prompt==='gust'&&u)return teraAttack(state,p,q,p.active,u)+engineDenialValue(state,q,u)*.15;
+ if(['promote','switch','forcedSwitch'].includes(d.prompt)&&u)return teraAttack(state,p,q,u)+(cost?Math.max(0,160-missingEnergy(u,cost,state)*75):0)+(retreatCost(u,state)===0?70:0)-(boxAttackPrizes(state,u)-1)*35;
+ if(d.prompt==='benchReduction'&&u)return -teraAttack(state,p,q,u)-u.energy.length*90-(candidateId(u)==='SFA/40'&&u.tool&&teraLiveStamp(state,q)?400:0);
+ if(d.prompt!=='action')return null;
+ if(a.kind==='ability'&&id==='SCR/118')return 2400;
+ if(a.kind==='ability'&&id==='TWM/25')return p.deck.length>=2?1700:-60;
+ if(a.kind==='ability'&&['ASC/142','MEG/104'].includes(id))return p.deck.length>=4?1650:-60;
+ if(a.kind==='evolve'&&id==='SCR/115'){if(!units.some(v=>cardOf(v).tera)||state.stadium?.id==='DRI/180')return -60;const ready=teraAttack(state,p,q,p.active)>=500;return ready&&p.hand.length>=6&&p.prizes.length>2&&teraLiveStamp(state,q)&&!units.some(v=>candidateId(v)==='SFA/40'&&v.tool)?250:1550;}
+ if(a.kind==='bench'){
+  let val=teraBench(state,p,q,id);
+  // A bench slot is worth an immediate knockout if it powers Moonlight Rondo.
+  if(q.active&&cardOf(q.active).type==='Dragon'&&units.some(v=>candidateId(v)==='JTG/56'&&!missingEnergy(v,'PC',state))){
+    const v=units.find(v=>candidateId(v)==='JTG/56'&&!missingEnergy(v,'PC',state)),raw=guaranteedAttackDamage(state,p,q,v),hp=remainingHp(state,q.active);
+    if(raw<hp&&raw+40>=hp)val=Math.max(val,500);
+  }
+  return val>0?500+val:emergencyBench(state,p,q)?300:-100;
+ }
+ if(a.kind==='attach'&&u){const v=teraCharge(state,p,q,u,id);return v>0?300+v:-90;}
+ if(a.kind==='tool'&&u){
+  if(candidateId(u)==='SFA/40'&&teraLiveStamp(state,q)&&['ASC/181','TWM/158'].includes(id))return 1420;
+  if(id==='JTG/151')return candidateId(u)==='JTG/56'?950+Number(u===p.active)*90+u.energy.length*30:-100;
+  if(id==='TWM/158')return u===p.active&&remainingHp(state,u)>=60&&p.deck.length>=4?640:-80;
+  if(id==='ASC/181')return u===p.active&&retreatCost(u,state)>0?700:!count('SSP/76')&&retreatCost(u,state)>0?365:-80;
+ }
+ if(a.kind==='stadium'&&id==='SCR/131')return state.stadium?.id!=='SCR/131'&&units.some(v=>cardOf(v).tera)?1050:-30;
+ if(a.kind==='attack'&&p.active&&q.active){
+  if(id==='SCR/118'&&!state.stadium)return -40;
+  const attack=teraAttack(state,p,q,p.active,q.active,a.attackIndex);return attack>=12000?25000:Math.max(fallback,attack*.82);
+ }
+ if(a.kind==='retreat'&&u&&p.active){
+  const before=teraAttack(state,p,q,p.active),after=teraAttack(state,p,q,u);
+  if(after>=12000)return 25000;
+  if(after>=500&&after>before+140)return 1200+Math.min(450,after-before);
+  if(before>=500&&after<before+70)return -100;
+ }
+ if(a.kind==='play'){
+  if(rule==='Lillie\'s Determination'||rule==='Gwynn'){
+   if(rule==='Gwynn')return p.hand.filter(x=>pokemon(x)&&!cards[x].ruleBox).length>=3&&p.hand.length<=6?800:-80;
+   const n=p.prizes.length===6?8:6;
+   if(p.deck.length+p.hand.length-1<=n)return -100;
+   return p.hand.length<=3?1200:p.hand.length<=5?750:p.hand.length<=7?420:-50;
+  }
+  if(rule==='Crispin'){
+   const gain=Math.max(0,...units.flatMap(v=>['MEE/9','MEE/13','MEE/11'].filter(e=>remainingPublicCopies(state,p,e)>0).map(e=>teraCharge(state,p,q,v,e))));
+   return gain>=170?1000+Math.min(250,gain*.5):gain>=100?750:-50;
+  }
+  if(id==='POR/81'||id==='MEG/131'||id==='SSP/189'||id==='ASC/196'){
+   const allowed=x=>id==='POR/81'?pokemon(x)&&!cards[x].ruleBox:id==='MEG/131'?pokemon(x):id==='SSP/189'?cards[x]?.tera:pokemon(x)||basicEnergy(x);
+   const pool=id==='ASC/196'?p.discard:Object.keys(deckLists[p.deckId]??{}).filter(x=>remainingPublicCopies(state,p,x)>p.hand.filter(v=>v===x).length);
+   const gain=Math.max(0,...pool.filter(allowed).map(x=>teraCard(state,p,q,x)));
+   return gain>=180?600+gain:gain>=100&&p.hand.length<=4?500:-70;
+  }
+  if(rule==='Wondrous Patch'){const gain=Math.max(0,...benched(p).filter(v=>cardOf(v).type==='Psychic').map(v=>teraCharge(state,p,q,v,'MEE/13')));return gain>100?1050+gain:-80;}
+  if(rule==='Cyrano')return !units.some(v=>cardOf(v).tera)||!count('JTG/56')&&teraDragon(q)?990:450;
+  if(rule==="Boss's Orders"&&q.active){
+   const before=teraAttack(state,p,q,p.active),best=Math.max(0,...benched(q).map(v=>teraAttack(state,p,q,p.active,v)));
+   return best>before+200&&best>=500?best>=12000?24000:1260:30;
+  }
+  if(rule==='Unfair Stamp')return q.hand.length>=5||p.hand.length<=2?1350:q.hand.length>=3?620:-50;
+ }
+ return null;
+}
+
 export function chooseMiniTcgAction(state, decision, strategy = 'tempo') {
   const p = state.players[decision.player];
   const opponent = state.players[1 - decision.player];
   const q = state.turn === 0 ? { ...opponent, active: null, bench: [] } : opponent;
+  const tera=state.format==='standard'&&!state.historical&&p.deckId==='tera-box'&&strategy!=='easy';
+  const scoringPlayer=tera?{...p,deckId:'basic-box'}:p;
   let best = -Infinity;
   let choice = 0;
   for (const [index, option] of decision.options.entries()) {
-    let score = (state.historical&&strategy!=='easy'?historicalDecisionScore(state,decision,option):null) ?? choiceValue(state, p, q, decision.prompt, option, strategy, decision.context);
+    let score = (state.historical&&strategy!=='easy'?historicalDecisionScore(state,decision,option):null) ?? choiceValue(state, scoringPlayer, q, decision.prompt, option, strategy, decision.context);
+    if(tera){const specific=teraBoxDecision(state,p,q,decision,option,score);if(specific!==null)score=specific;}
     if(state.format==='standard'&&p.deckId==='alakazam-clefairy'&&strategy!=='easy'&&decision.prompt==='action'&&p.active&&q.active&&candidateId(p.active)==='MEG/56'&&!p.active.asleep&&!p.active.paralyzed&&!p.active.confused&&!missingEnergy(p.active,'P',state)&&decision.options.some(a=>a.kind==='attack'&&a.card==='MEG/56')){
       const hp=remainingHp(state,q.active);
       const damage=alakazamCounterDamage(state,p,q.active);

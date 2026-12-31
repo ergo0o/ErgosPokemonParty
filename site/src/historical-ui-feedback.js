@@ -83,6 +83,7 @@ const deckArenaProfiles=Object.freeze({
   'pidgeot':{colour:'#e1c6a4'},
   'alakazam':{colour:'#e3b6e9'},
   'basic-box':{colour:'#9bd0bc'},
+  'tera-box':{colour:'#c6a6ff'},
   'slowking':{colour:'#c4a5e0'},
   'mega-excadrill':{colour:'#aebfc8'},
   'ns-zoroark':{colour:'#8d9ac4'},

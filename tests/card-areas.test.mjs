@@ -16,7 +16,7 @@ test('existing Pokemon prints retain measured areas; new prints have safe labell
  for(const [id,c] of pokemon){
   const a=miniCardActionAreas(id);
   assert.ok(a,id);
-  const newPrints=['DRI/11','DRI/12','DLR/80','DRI/40','DRI/41','JTG/24','PR-SV/149','CRI/70','TWM/130'];
+  const newPrints=['DRI/11','DRI/12','DLR/80','DRI/40','DRI/41','JTG/24','PR-SV/149','CRI/70','TWM/130','SCR/114','SCR/115','SCR/118'];
   assert.equal(Boolean(a.provisional),newPrints.includes(id),id);
   assert.equal(a.attacks.length,c.attacks.length,id);
   assert.equal(Boolean(a.ability),Boolean(c.ability),id);
@@ -43,3 +43,4 @@ test('trainers and energies do not acquire Pokemon action rectangles',()=>{
  for(const [id,c] of Object.entries(MINI_DECK_CARDS))
   if(c.kind!=='pokemon')assert.equal(miniCardActionAreas(id),null,id);
 });
+

@@ -1,4 +1,4 @@
-// Exact user-supplied tournament exports. Card definitions and rules are integrated separately.
+// User-supplied tournament exports plus the custom Tera Box. Card definitions and rules are integrated separately.
 export const STANDARD_TCG_DECKS = [
   {
     "id": "dragapult-hammers",
@@ -360,7 +360,45 @@ export const STANDARD_TCG_DECKS = [
       30,
       8
     ]
-  }
+  },
+{
+  "id": "tera-box",
+  "name": "Tera-Box / Noctuh",
+  "cards": {
+      "SCR/114": 3,
+      "SCR/115": 3,
+      "SCR/118": 2,
+      "JTG/56": 3,
+      "TWM/25": 3,
+      "TWM/64": 1,
+      "SSP/76": 1,
+      "MEG/104": 1,
+      "SFA/40": 1,
+      "POR/62": 1,
+      "ASC/142": 1,
+      "SCR/133": 4,
+      "MEG/114": 2,
+      "MEG/119": 3,
+      "POR/81": 4,
+      "MEG/131": 2,
+      "ASC/196": 2,
+      "MEG/115": 1,
+      "SCR/131": 3,
+      "ASC/181": 2,
+      "TWM/158": 1,
+      "JTG/151": 2,
+      "TWM/165": 1,
+      "MEE/9": 5,
+      "MEE/13": 5,
+      "MEE/11": 2,
+      "PFL/94": 1
+  },
+  "counts": [
+    20,
+    28,
+    12
+  ]
+}
 ];
 
 export const TCG_FORMAT_ID = 'TEF-DLR';

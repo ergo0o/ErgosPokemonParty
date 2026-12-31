@@ -17,6 +17,15 @@ function* searchHand(r, filter, n = 1, optional = true) {
   yield* finishSearch(r, found, filter !== any || r.state.legacyRules===true);
 }
 
+function* teraSearch(r, filter, n, source) {
+  const found=[];
+  for(let i=0;i<n;i++){
+    const pick=yield* r.pickCards(r.p,'searchHand','deck',filter,true,{teraSearch:source,selected:[...found],selectionStep:i,selectionLimit:n});
+    if(!pick)break;
+    found.push(r.takeDeckCard(r.p,pick.index));
+  }
+  yield* finishSearch(r,found,true);
+}
 function* finishSearch(r, found, reveal = true) {
   // Only a search restricted by card characteristics needs public proof.
   if (reveal) yield* r.reveal(r.p, found, { destinations: found.map(() => 'hand') });
@@ -92,6 +101,15 @@ function* revealHandChoice(r,filter,max,optional=false){
   }
 }
 export const trainers = {
+  Gwynn: effect(r=>r.p.hand.some(id=>r.pokemon(id)&&!r.cards[id].ruleBox),function* (r){
+    let n=0;
+    for(let i=0;i<2;i++){
+      const pick=yield* r.pickCards(r.p,'discard','hand',id=>r.pokemon(id)&&!r.cards[id].ruleBox,i>0,{gwynn:true});
+      if(!pick)break;
+      r.p.discard.push(r.remove(r.p.hand,pick.index));n++;
+    }
+    r.draw(r.p,3*n);
+  }),
   Eri:effect(r=>r.q.hand.length>0,function* (r){yield* revealHandChoice(r,id=>r.cards[id].kind==='Item',2,true);}),
   "Xerosic's Machinations":effect(r=>r.q.hand.length>3,function* (r){
     while(r.q.hand.length>3){
@@ -570,6 +588,10 @@ export const stadiums = {
 };
 
 export const abilities = {
+  'SCR/118': effect(r=>r.p.turns===1&&r.p.fanCallTurn!==r.state.turn&&r.p.deck.length>0,function* (r){
+    r.p.fanCallTurn=r.state.turn;
+    yield* teraSearch(r,id=>r.pokemon(id)&&r.cards[id].type==='Colorless'&&r.cards[id].hp<=100,3,'fan');
+  }),
   'JTG/24':effect(r=>r.p.discard.some(r.basicEnergy),function* (r){
     const energies=r.p.discard.filter(r.basicEnergy);
     const pick=yield* r.pickUnits(r.p,'accelerate',r.field(r.p),false,{energies,seethingSpirit:true});
@@ -824,6 +846,10 @@ const onEvolutionDraw = n => function* (r) {
   if (r.p.deck.length && (yield* r.choose(r.p, 'evolutionDraw', [{ kind: 'draw', number: n }], { optional: true }))) r.draw(r.p, n);
 };
 export const evolutionTriggers = {
+  'SCR/115': function* (r,u){
+    if(r.state.stadium?.id==='DRI/180'||!r.field(r.p).some(v=>r.cardOf(v).tera))return;
+    yield* teraSearch(r,id=>['Item','Tool','Supporter','Stadium'].includes(r.cards[id]?.kind),2,'jewel');
+  },
   'OBF/125': function* (r,u){
     if(r.state.stadium?.id==='CRE/148')return;
     for(let i=0;i<3;i++){
@@ -874,6 +900,8 @@ function* trinityCharge(r){
 }
 function* dive(r,a,t,n){r.deal(a,t,n);if(r.state.stadium){const pick=yield* r.choose(r.p,'entryAbility',[{kind:'confirm'}],{optional:true});if(pick){const s=r.state.stadium;r.state.players[s.owner].discard.push(s.id);r.state.stadium=null;}}}
 export const attacks = {
+  'SCR/114':[function* (r,a,t,n){r.deal(a,t,n*[r.coin(),r.coin(),r.coin()].filter(Boolean).length);}],
+  'SCR/118':[function* (r,a,t,n){if(r.state.stadium)r.deal(a,t,n);}],
   'DRI/11':[function* (r,a){
     const e=yield* r.pickCards(r.p,'searchEvolution','deck',id=>r.cards[id].evolvesFrom===r.cardOf(a).species,true);
     if(e)yield* r.evolve(a,r.takeDeckCard(r.p,e.index));r.shuffle(r.p.deck);

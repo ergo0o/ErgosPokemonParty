@@ -96,23 +96,23 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  catch(err){throw new Error('Offline pack status: '+await page.locator('#packState').innerText()+'; CDN requests: '+cdnRequests.length,{cause:err});}
  await peer.locator('#packState').filter({hasText:'Offline-Paket gespeichert. Du kannst die App jetzt ohne Internet öffnen.'}).waitFor({timeout:45000});
  assert.equal(simulatedFailures.size,11);
- assert.equal(relayRequests.length,458,'overlapping tabs share transfers including retries of the 11 failed images');
+ assert.equal(relayRequests.length,462,'overlapping tabs share transfers including retries of the 11 failed images');
  await peer.locator('#historicalFeedback').uncheck();
  await page.waitForFunction(()=>!document.querySelector('#historicalFeedback').checked);
  await peer.locator('#historicalFeedback').check();
  await page.waitForFunction(()=>document.querySelector('#historicalFeedback').checked);
  const saved=await page.evaluate(async()=>{const media=await caches.open('ergo-offline-media-v3');return (await media.keys()).length;});
- assert.equal(saved,447);
- assert.equal(new Set(relayRequests).size,447);
+ assert.equal(saved,451);
+ assert.equal(new Set(relayRequests).size,451);
  assert.ok(relayRequests.every(path=>/_R_DE_LG\.webp$/.test(path)),'all cached playable artwork must be German');
- assert.match(await page.locator('#allPackState').innerText(),/447 \/ 447/);
- assert.equal(await page.evaluate(async()=>{const c=await caches.open('ergo-offline-media-v3');const keys=await c.keys();let n=0;for(const k of keys){const r=await c.match(k);if(r.type!=='opaque'&&(await r.blob()).size>0)n++;}return n;}),447);
+ assert.match(await page.locator('#allPackState').innerText(),/451 \/ 451/);
+ assert.equal(await page.evaluate(async()=>{const c=await caches.open('ergo-offline-media-v3');const keys=await c.keys();let n=0;for(const k of keys){const r=await c.match(k);if(r.type!=='opaque'&&(await r.blob()).size>0)n++;}return n;}),451);
  assert.ok(!served.some(path=>path.startsWith('/api/')));
- assert.ok(cdnRequests.length>=447,'must exercise real service-worker image downloads');
+ assert.ok(cdnRequests.length>=451,'must exercise real service-worker image downloads');
  // Repeat the download: already stored images must not cause another relay call.
  await page.locator('#download').click();
  await page.locator('#packState').filter({hasText:'Offline-Paket gespeichert. Du kannst die App jetzt ohne Internet öffnen.'}).waitFor();
- assert.equal(relayRequests.length,458);
+ assert.equal(relayRequests.length,462);
  // A cache entry that exists but contains a damaged response must not be
  // advertised as ready. Repair only the affected entries, preserving the rest.
  const damaged=await page.evaluate(async()=>{
@@ -123,12 +123,12 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
   return [key.url,second.url];
  });
  await page.reload({waitUntil:'domcontentloaded'});
- await page.locator('#allPackState').filter({hasText:'445 / 447'}).waitFor();
+ await page.locator('#allPackState').filter({hasText:'449 / 451'}).waitFor();
  assert.equal(await page.evaluate(async keys=>{const c=await caches.open('ergo-offline-media-v3');return (await Promise.all(keys.map(key=>c.match(key)))).filter(Boolean).length;},damaged),0);
  await page.locator('#downloadAll').click();
  await page.locator('#packState').filter({hasText:'Offline-Paket gespeichert. Du kannst die App jetzt ohne Internet öffnen.'}).waitFor({timeout:45000});
- assert.equal(relayRequests.length,460);
- assert.match(await page.locator('#allPackState').innerText(),/447 \/ 447/);
+ assert.equal(relayRequests.length,464);
+ assert.match(await page.locator('#allPackState').innerText(),/451 \/ 451/);
 
  // Exercise the actual board's allocation controls in a deterministic tutorial fixture.
  const allocationPage=await context.newPage();

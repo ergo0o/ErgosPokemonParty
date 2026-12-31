@@ -3,7 +3,7 @@
 export const STANDARD_START = Object.freeze({
  'dragapult-hammers': 'first', 'alakazam-clefairy': 'first', 'basic-box': 'situational',
  'slowking': 'situational', 'mega-excadrill': 'second', 'ns-zoroark': 'first',
- 'hydrapple': 'first', 'mega-lucario': 'first', 'crustle':'second', 'dragapult-blaziken':'first',
+ 'hydrapple': 'first', 'mega-lucario': 'first', 'crustle':'second', 'dragapult-blaziken':'first', 'tera-box':'first',
 });
 export const MATCHUP_ORDER=['dragapult-hammers','alakazam-clefairy','basic-box','slowking','mega-excadrill','ns-zoroark','hydrapple','mega-lucario'];
 export const MATCHUP_START=Object.freeze({

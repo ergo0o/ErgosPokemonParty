@@ -376,6 +376,9 @@ function rulesFor(state) {
         const retaliation=20*target.energy.filter(id=>id==='JTG/159').length;
         if(retaliation){attacker.damage+=retaliation;state.motion?.push({kind:'damageCounters',unit:attacker.id,player:attacker.owner,damage:retaliation});}
       }
+      if(state.resolvingAttack&&attacker.owner!==target.owner&&active(state,target)&&report.total>0&&target.tool==='TWM/158'&&state.stadium?.id!=='TWM/153'){
+        state.luckyHelmetTriggers.push(target.owner);
+      }
       if(state.resolvingAttack&&attacker.owner!==target.owner&&target.tool==='LOR/154'&&pokemonV(target)&&fullHp&&report.total>0&&remainingHp(state,target)<=0)state.boxDisasterTriggers.push(attacker);
       if (state.resolvingAttack && state.handheldFanTriggers && report.total > 0 &&
           attacker.owner !== target.owner && active(state, target) && target.tool === 'TWM/150' &&
@@ -691,10 +694,12 @@ function* apply(r, action) {
         state.boomerangReturns = [];
         state.handheldFanTriggers = [];
         state.boxDisasterTriggers = [];
+        state.luckyHelmetTriggers = [];
         try {
           if (run) yield* run(r, p.active, target, action.attack.damage);
           else r.deal(p.active, target, action.attack.damage);
           if (action.attack.lockAttack) yield* r.lockAttack(target);
+          for(const owner of state.luckyHelmetTriggers)r.draw(state.players[owner],2);
           for(const attacker of state.boxDisasterTriggers)if(field(p).includes(attacker))attacker.damage+=80;
           for (const {target: unit, id} of state.boomerangReturns) {
             if (!field(p).includes(unit)) continue;
@@ -716,6 +721,7 @@ function* apply(r, action) {
           delete state.boomerangReturns;
           delete state.handheldFanTriggers;
           delete state.boxDisasterTriggers;
+          delete state.luckyHelmetTriggers;
         }
       }
       break;
