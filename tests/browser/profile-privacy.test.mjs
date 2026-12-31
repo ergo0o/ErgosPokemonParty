@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {randomUUID} from 'node:crypto';
 import {pokemonAccountName} from '../../site/src/pokemon-account-names.js';
+import {STANDARD_TCG_DECKS} from '../../site/src/standard-tcg-decks.js';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const profileKey='tcg-v21-profiles',prefix='party-profile-recovery:v2:';
 const scriptNames=['party-transport.js','accounts.js','progress.js','swiss-ui.js','menu.js'];
@@ -222,7 +223,9 @@ test('historical format has the same deck overview navigation and all 24 visual 
  assert.equal(await p.locator('#historicalTraining').isVisible(),false);
  await p.locator('.menuTile[data-nav=standardDecks]').click();
  await p.locator('.miniDecks details').first().waitFor();
- assert.equal(await p.locator('.miniDecks details').count(),11);
+ assert.equal(await p.locator('.miniDecks details').count(),STANDARD_TCG_DECKS.length);
+ const ghost=p.locator('.miniDecks details').filter({hasText:'Ghost Arsenal / Moruda'});
+ assert.equal(await ghost.count(),1);
  await context.close();
 });
 
