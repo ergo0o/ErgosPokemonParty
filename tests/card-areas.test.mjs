@@ -16,7 +16,7 @@ test('existing Pokemon prints retain measured areas; new prints have safe labell
  for(const [id,c] of pokemon){
   const a=miniCardActionAreas(id);
   assert.ok(a,id);
-  const newPrints=['DRI/11','DRI/12','DLR/80','DRI/40','DRI/41','JTG/24','PR-SV/149','CRI/70','TWM/130','SCR/114','SCR/115','SCR/118','PBL/39','PBL/33','PBL/34','PBL/5','PBL/6','PBL/35'];
+  const newPrints=['DRI/11','DRI/12','DLR/80','DRI/40','DRI/41','JTG/24','PR-SV/149','CRI/70','TWM/130','SCR/114','SCR/115','SCR/118','PBL/39','PBL/33','PBL/34','PBL/5','PBL/6','PBL/35','TWM/141','SCR/128','SSP/57'];
   assert.equal(Boolean(a.provisional),newPrints.includes(id),id);
   assert.equal(a.attacks.length,c.attacks.length,id);
   assert.equal(Boolean(a.ability),Boolean(c.ability),id);

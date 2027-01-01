@@ -39,6 +39,7 @@ export function energyUnits(unit, cardId, state) {
     case 'FST/244': return cardOf(unit).fusionStrike ? '*' : '';
     case 'WHT/86': return cardOf(unit).stage ? 'CCC' : 'C';
     case 'POR/88': return 'P';
+    case 'TWM/167': return '*';
     case 'PAL/191': return unit.energy.filter(id => cards[id].kind === 'Special Energy').length > 1 ? 'C' : '*';
     default: return energySymbols[cards[cardId].type];
   }
@@ -50,6 +51,7 @@ export function missingEnergy(unit, cost, state, toolAttack=false) {
   if(!toolAttack&&state&&unit.stack.at(-1)==='LOR/118'&&!historicalAbilityDisabled(state,unit))for(const foe of field(state.players[1-unit.owner]))if(cardOf(foe).fusionStrike||cardOf(foe).singleStrike||cardOf(foe).rapidStrike)cost=cost.replace('C','');
   if(!toolAttack&&state&&unit.stack.at(-1)==='ASR/96'&&!historicalAbilityDisabled(state,unit)&&field(state.players[1-unit.owner]).some(u=>cardOf(u).name.endsWith(' VMAX')))cost=cost.replace(/C/g,'');
   if(!toolAttack&&state&&unit.stack.at(-1)==='CRZ/20'&&!historicalAbilityDisabled(state,unit))for(let i=0;i<6-state.players[1-unit.owner].prizes.length;i++)cost=cost.replace('C','');
+  if(!toolAttack&&state&&unit.stack.at(-1)==='TWM/141'&&state.stadium?.id!=='DRI/180'&&!historicalAbilityDisabled(state,unit))for(let i=0;i<(state.setup?.prizeCount??6)-state.players[1-unit.owner].prizes.length;i++)cost=cost.replace('C','');
   const symbols = unit.energy.flatMap(id => [...energyUnits(unit, id, state)]);
   let missing = 0;
   for (const symbol of cost.replace(/C/g, '')) {
@@ -59,7 +61,7 @@ export function missingEnergy(unit, cost, state, toolAttack=false) {
     if (index < 0) missing++;
     else symbols.splice(index, 1);
   }
-  return missing + Math.max(0, count([...cost], x => x === 'C') - symbols.length);
+  return Math.max(0, missing + Math.max(0, count([...cost], x => x === 'C') - symbols.length) - Number(Boolean(!toolAttack && unit.tool==='SCR/142' && state?.stadium?.id!=='TWM/153' && cardOf(unit).tera)));
 }
 
 export const maxHp = (state, unit) => cardOf(unit).hp + (unit.tool==='TEF/152'&&state.stadium?.id!=='TWM/153'?100:0) + (cardOf(unit).type==='Grass'?20*unit.energy.filter(id=>id==='POR/86').length:0) + (unit.tool==='PAL/173'&&cardOf(unit).stage===0&&state.stadium?.id!=='TWM/153'?50:0) + (['TEF/140','PAR/159'].includes(unit.tool)&&cardOf(unit).ancient&&state.stadium?.id!=='TWM/153'?60:0) - (state.stadium?.id === 'SSP/177' && cardOf(unit).stage === 2 ? 30 : 0);
@@ -79,6 +81,7 @@ export function blocksAttackEffect(state, target, attackerOwner = state.current)
 export function attackDamage(state, attacker, target, base, { ignoreWeakness = false, ignoreResistance = false, ignoreTargetEffects = false } = {}) {
   const result = { base, bonus: 0, weakness: 1, resistance: 0, after: 0, total: base };
   if (!base) return result;
+  if(!ignoreTargetEffects&&attacker.owner!==target.owner&&hasMiniTurnEffect(target,'crownOpal',state.turn)&&cardOf(attacker).stage===0&&cardOf(attacker).type!=='Colorless'){result.total=0;return result;}
   if(!ignoreTargetEffects&&attacker.owner!==target.owner&&target.stack.at(-1)==='DRI/12'&&!historicalAbilityDisabled(state,target)&&/[- ]ex$/i.test(cardOf(attacker).name)){result.total=0;return result;}
   if(!ignoreTargetEffects&&attacker.owner!==target.owner&&target.stack.at(-1)==='PAL/97'&&!historicalAbilityDisabled(state,target)&&(pokemonV(attacker)||cardOf(attacker).name.endsWith(' ex'))){result.total=0;return result;}
   const vest=(!ignoreTargetEffects&&attacker.owner!==target.owner&&target.tool==='PAR/162'&&state.stadium?.id!=='TWM/153'&&state.players[target.owner].prizes.length>state.players[attacker.owner].prizes.length)?40:0;
@@ -112,6 +115,7 @@ export function attackDamage(state, attacker, target, base, { ignoreWeakness = f
   if (!ignoreResistance && from.type === to.resistance) result.resistance = 30;
   result.after = ignoreTargetEffects ? 0 : -vest + miniTurnEffectAmount(target, 'attackDamageTaken', state.turn) - (attacker.owner!==target.owner&&pokemonV(attacker)&&target.energy.includes('SIT/169')?30:0);
   result.total = Math.max(0, (base + result.bonus) * result.weakness - result.resistance + result.after);
+  if(!ignoreTargetEffects&&attacker.owner!==target.owner&&target.stack.at(-1)==='SSP/57'&&target.damage===0&&!historicalAbilityDisabled(state,target)&&result.total>=maxHp(state,target)){const capped=maxHp(state,target)-10;result.after-=result.total-capped;result.total=capped;}
   return result;
 }
 
@@ -511,7 +515,15 @@ function* settleKnockouts(state) {
   }
   yield* reconcileBenches(state);
   for (const player of state.players) {
-    const prizes = losses[1 - player.index].reduce((sum, unit) => sum + (state.format === 'standard' ? Math.max(0, (cardOf(unit).prizeValue ?? 1) + Number(unit.extraPrizeTurn===state.turn&&!state.inCheckup) - Number(state.stadium?.id !== 'TWM/153' && unit.tool === 'JTG/151' && cardOf(unit).species.startsWith("Lillie's ") && unit.attackDamageKnockoutTurn === state.turn && !state.inCheckup)) : 1), 0);
+    const defeated=state.players[1-player.index];
+    const prizes=losses[defeated.index].reduce((sum,unit)=>{
+      if(state.format!=='standard')return sum+1;
+      const attackKO=unit.attackDamageKnockoutTurn===state.turn&&!state.inCheckup;
+      const legacy=attackKO&&unit.energy.includes('TWM/167')&&!defeated.legacyEnergyUsed;
+      if(legacy)defeated.legacyEnergyUsed=true;
+      return sum+Math.max(0,(cardOf(unit).prizeValue??1)+Number(unit.extraPrizeTurn===state.turn&&!state.inCheckup)
+        -Number(state.stadium?.id!=='TWM/153'&&unit.tool==='JTG/151'&&cardOf(unit).species.startsWith("Lillie's ")&&attackKO)-Number(legacy));
+    },0);
     for (let i = 0; i < prizes && player.prizes.length; i++) {
       const choice = yield* choose(player, 'prize', player.prizes.map((_, index) => ({ kind: 'prize', index })), {context:{finalPrize:prizes-i>=player.prizes.length}});
       player.hand.push(remove(player.prizes, choice.index));
@@ -586,6 +598,7 @@ function legalActions(r) {
       actions.push({kind:'attack',card:'PAF/90',copyCard:'PAF/90',attackIndex:0,attack:cards['PAF/90'].attacks[0],target:q.active});
     const id = p.active.stack.at(-1);
     for (const [attackIndex, attack] of cards[id].attacks.entries()) {
+      if(id==='SCR/128'&&attackIndex===0&&state.turn===2)continue;
       if(state.turn===1&&!(id==='BRS/45'&&attackIndex===0))continue;
       if (!(id==='PGO/20'&&attackIndex===1&&q.prizes.length!==1) && !(id==='EVS/83'&&attackIndex===0&&p.yogaLoopTurn===p.turns-1) && !miniAttackLocked(p.active, attackIndex, state.turn) && (id === 'LOR/50' && p.lostZone.length >= 4 || !missingEnergy(p.active, attack.cost, state)) && (id !== 'FST/114' || attackIndex !== 0 || benched(p).some(u=>cardOf(u).fusionStrike&&cardOf(u).attacks.some(at=>at.name!=='Cross Fusion Strike'))) && (id !== 'LOR/70' || p.lostZone.length >= 10) && (id !== 'LOR/131' || attackIndex !== 1 || (p.lostZone.length >= 10 && !p.vstarUsed))) {
         actions.push({ kind: 'attack', card: id, attackIndex, attack, target: q.active });

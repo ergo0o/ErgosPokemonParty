@@ -1228,6 +1228,7 @@ const miniEffectText = {
   itemLock: () => 'Keine Items spielen',
   evolutionLock: () => 'Entwicklungen aus der Hand gesperrt',
   attackLock: () => 'Attacken gesperrt',
+  crownOpal: () => 'Schutz vor Schaden nichtfarbloser Basis-Pokémon',
 };
 
 function lockedChains(kind, label) {
@@ -1246,7 +1247,7 @@ function activeEffects(player) {
     for (const effect of miniTurnEffects(subject, turn)) {
       const name = attacks[effect.attackIndex]?.name;
       const text = name && effect.kind === 'attackLock' ? name + ' gesperrt' : miniEffectText[effect.kind]?.(effect.amount);
-      if (text) add(effect.kind === 'fightingDamageBonus', label + text, cards[effect.source]?.name);
+      if (text) add(['fightingDamageBonus','crownOpal'].includes(effect.kind), label + text, cards[effect.source]?.name);
     }
   };
   listTimed(player);

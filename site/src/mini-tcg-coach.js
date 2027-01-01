@@ -140,10 +140,10 @@ function reasonFor(state,d,a) {
     const moruda=field(p).some(v=>top(v)==='PBL/39')||p.hand.includes('PBL/39');
     if(a.kind==='play'&&id==='POR/81'&&p.hand.includes('PBL/78')&&moruda&&!state.supporter&&(n<4||p.hand.length<=4))return 'Suche zuerst ein entbehrliches Versteckspiel-Pokémon. Wirf es danach mit Gwynn ab: Du ziehst neue Karten und bereitest die Angriffsschwellen vor.';
     if(d.prompt==='searchHand'&&d.source==='POR/81'&&ghost&&p.hand.includes('PBL/78')&&moruda)return 'Dieses Versteckspiel-Pokémon kann Gwynn als Abwurf dienen. Behalte wichtige Entwicklungs-Pokémon, wenn du sie für einen Angriff brauchst.';
-    if(a.kind==='play'&&id==='PBL/78')return 'Wirf ein oder zwei Pokémon ohne Regelbox ab. Pro abgeworfenem Pokémon ziehst du drei Karten. Entbehrliche Versteckspiel-Pokémon bereiten zusätzlich Moruda, Fatalitcha und Kryppuk vor.';
+    if(a.kind==='play'&&id==='PBL/78')return 'Wirf ein oder zwei Pokémon ohne Regelbox ab. Pro abgeworfenem Pokémon ziehst du drei Karten. Entbehrliche Versteckspiel-Pokémon bereiten zusätzlich Moruda und Fatalitcha vor.';
     if(d.prompt==='discard'&&ghost){
-      const goal=[4,6,13].find(v=>v>n);
-      return 'Nach diesem Abwurf liegen '+(n+1)+' Versteckspiel-Pokémon im Ablagestapel. '+(goal?'Die nächste Angriffsschwelle liegt bei '+goal+'.':'Alle drei Angriffsschwellen sind bereits erreicht.')+' Bewahre einen Ersatzangreifer und genügend Energie auf.';
+      const goal=[4,6].find(v=>v>n);
+      return 'Nach diesem Abwurf liegen '+(n+1)+' Versteckspiel-Pokémon im Ablagestapel. '+(goal?'Die nächste Angriffsschwelle liegt bei '+goal+'.':'Beide Angriffsschwellen sind bereits erreicht.')+' Bewahre einen Ersatzangreifer und genügend Energie auf.';
     }
     if(a.kind==='attack'&&id==='PBL/39')return 'Mit '+n+' Versteckspiel-Pokémon im Ablagestapel macht Moruda '+(n>=4?'170':'30')+' Grundschaden vor Schwäche, Resistenz und anderen Effekten. Plane den nächsten Angreifer für den Preiskartentausch.';
   }

@@ -57,9 +57,9 @@ test('Tera AI equips Genesect early, denying Stamp, and can take a decisive Clef
  assert.equal(ai(h).kind,'attack');
 });
 
-test('revised Tera Box retains Fiaro and Stamp with reliable turn-one access',()=>{
+test('Screenshot Tera Box is exact and has reliable turn-one Rotom access',()=>{
  const list=STANDARD_TCG_DECKS.find(x=>x.id==='tera-box').cards;
- for(const [id,n] of Object.entries({'SCR/114':4,'SCR/115':3,'SCR/118':2,'POR/81':4,'MEG/131':3,'TEF/144':1,'SSP/189':1,'MEG/115':2,'DLR/88':1,'MEG/104':1,'TWM/165':1,'SFA/40':1,'JTG/151':2,'SSP/170':1,'MEE/11':1}))assert.equal(list[id],n,id);
+ assert.deepEqual(list,{'SCR/114':4,'SCR/115':4,'TWM/64':2,'TWM/25':2,'SCR/118':2,'MEG/104':1,'TWM/141':1,'SCR/128':1,'ASC/142':1,'JTG/56':1,'TEF/25':1,'POR/62':1,'SSP/56':1,'SSP/57':1,'SSP/76':1,'SCR/133':3,'MEG/114':2,'MEG/119':1,'JTG/146':1,'SSP/170':1,'MEG/131':4,'POR/81':4,'MEG/115':2,'ASC/196':2,'POR/72':1,'MEG/130':1,'CRI/82':1,'SCR/142':1,'SCR/131':3,'MEE/9':4,'MEE/13':2,'MEE/12':1,'MEE/11':1,'MEE/16':1});
  const g=match(player(unit('SCR/114'),{hand:['POR/81','MEE/13'],deck:['MEE/13','SCR/118','SCR/115','SFA/40',...Array(20).fill('MEE/13')]}),undefined,0);
  assert.equal(ai(g).card,'POR/81');act(g,'play','POR/81');assert.equal(ai(g).card,'SCR/118');
 });

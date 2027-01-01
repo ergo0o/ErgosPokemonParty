@@ -12,10 +12,10 @@ const pick=(g,fn)=>{const d=g.decision,n=d.options.findIndex(fn);assert.ok(n>=0,
 const act=(g,kind,card)=>pick(g,a=>a.kind===kind&&(!card||a.card===card));
 const ai=g=>g.decision.options[chooseMiniTcgAction(g.state,g.decision,'pro')];
 const ghosts=n=>Array.from({length:n},(_,i)=>['PBL/33','PBL/34','PBL/5','PBL/6'][Math.floor(i/4)]);
-test('Ghost Arsenal contains 60 supported cards, all single prize, guide and roles for every card',()=>{
+test('Hide & Sneak tournament list has 60 supported cards and every role',()=>{
  const d=STANDARD_TCG_DECKS.find(d=>d.id==='ghost-arsenal'),counts=[0,0,0];
- for(const [id,n] of Object.entries(d.cards)){assert.ok(c[id],id);assert.ok(STANDARD_CARD_ROLES[d.id][id],id);counts[c[id].kind==='pokemon'?0:c[id].kind.includes('Energy')?2:1]+=n;if(c[id].kind==='pokemon')assert.ok(!c[id].ruleBox,id);}
- assert.deepEqual(counts,d.counts);assert.equal(counts.reduce((a,b)=>a+b),60);
+ for(const [id,n] of Object.entries(d.cards)){assert.ok(c[id],id);assert.ok(STANDARD_CARD_ROLES[d.id][id],id);counts[c[id].kind==='pokemon'?0:c[id].kind.includes('Energy')?2:1]+=n;}
+ assert.deepEqual(counts,[25,28,7]);assert.deepEqual(d.cards,{'PBL/5':4,'PBL/6':2,'PBL/39':4,'PBL/33':3,'PBL/34':3,'JTG/120':2,'TEF/129':2,'JTG/121':1,'JTG/56':2,'SSP/76':1,'TWM/141':1,'MEG/119':4,'MEG/114':3,'TEF/147':3,'PBL/78':3,'POR/81':4,'MEG/131':4,'ASC/196':3,'SVI/186':1,'CRI/80':3,'POR/88':4,'MEE/13':2,'TWM/167':1});assert.deepEqual(counts,d.counts);assert.equal(counts.reduce((a,b)=>a+b),60);
  for(const d2 of STANDARD_TCG_DECKS.filter(x=>x.id!==d.id))assert.ok(STANDARD_GUIDES[d.id].matchups[d2.id],d2.id);
 });
 test('Moruda 30/170 threshold counts only Hide n Sneak cards in discard',()=>{

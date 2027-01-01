@@ -910,6 +910,10 @@ function* trinityCharge(r){
 }
 function* dive(r,a,t,n){r.deal(a,t,n);if(r.state.stadium){const pick=yield* r.choose(r.p,'entryAbility',[{kind:'confirm'}],{optional:true});if(pick){const s=r.state.stadium;r.state.players[s.owner].discard.push(s.id);r.state.stadium=null;}}}
 export const attacks = {
+  'TWM/141':[function* (r,a,t,n){r.deal(a,t,n);r.affect(a,'attackLock',{turn:r.state.turn+2});}],
+  'SCR/128':[function* (r,a,t,n){r.deal(a,t,n*r.benched(r.p).length);},function* (r,a,t,n){r.deal(a,t,n);r.affect(a,'crownOpal');}],
+  'SSP/57':[function* (r,a,t,n){r.deal(a,t,n);for(let i=0;i<3&&a.energy.length;i++){const pick=yield* r.choose(r.p,'discardAttached',a.energy.map((card,index)=>({kind:'card',card,index,zone:'attached',target:a})));r.discardAttached(a,[r.remove(a.energy,pick.index)]);}}],
+
   'PBL/39':[function* (r,a,t,n){r.deal(a,t,n+(r.hideSneakCount(r.p)>=4?140:0));}],
   'PBL/5':[function* (r,a,t){r.placeCounters(t,10);}],
   'PBL/6':[function* (r){if(r.hideSneakCount(r.p)>=6)for(const t of r.field(r.q))r.placeCounters(t,40);}],

@@ -1,0 +1,587 @@
+{
+  "source": {
+    "tera-box": "User screenshot, 60 cards (24/27/9)",
+    "ghost-arsenal": "https://www.limitlesstcg.com/decks/list/32045",
+    "tournament": "https://labs.limitlesstcg.com/0083/player/0003/decklist",
+    "guide_tera": "https://www.pokebeach.com/2025/04/only-one-can-be-the-best-optimizing-tera-box",
+    "guide_ghost": "https://www.josephwriteranderson.com/blog/pokmon-tcg-pitch-black-every-new-deck",
+    "community_primer": "https://pokemoncard.io/deck/hide-n-sneak-148822"
+  },
+  "notes": "Initial 8 games per opponent with preliminary policies; follow-up 12 games each against both Dragapult decks with revised policy and new seeds. Lists fixed; opposing policy unchanged except when the opponent is the other updated deck. Small samples are diagnostic, not proven matchup rates. Card art for newly supported original prints uses existing offline card pipeline; hitboxes are provisional labelled fallback.",
+  "initial": [
+    {
+      "deck": "tera-box",
+      "opponent": "dragapult-hammers",
+      "seed": 20270101,
+      "count": 8,
+      "wins": 4,
+      "losses": 4,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 3,
+      "secondWins": 1,
+      "attacks": {
+        "SCR/128": 2,
+        "JTG/56": 11,
+        "SSP/57": 1,
+        "MEG/104": 3,
+        "TEF/25": 1,
+        "TWM/141": 1,
+        "TWM/25": 1,
+        "SCR/118": 3
+      },
+      "reasons": {
+        "losses:knockout": 4,
+        "wins:knockout": 4
+      }
+    },
+    {
+      "deck": "tera-box",
+      "opponent": "alakazam-clefairy",
+      "seed": 20270101,
+      "count": 8,
+      "wins": 1,
+      "losses": 7,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 1,
+      "secondWins": 0,
+      "attacks": {
+        "SCR/128": 3,
+        "JTG/56": 2,
+        "TWM/141": 2,
+        "MEG/104": 4,
+        "TWM/25": 2,
+        "SCR/118": 6,
+        "TWM/64": 2,
+        "TEF/25": 3,
+        "SSP/76": 1
+      },
+      "reasons": {
+        "losses:knockout": 7,
+        "wins:knockout": 1
+      }
+    },
+    {
+      "deck": "tera-box",
+      "opponent": "basic-box",
+      "seed": 20270101,
+      "count": 8,
+      "wins": 6,
+      "losses": 2,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 3,
+      "secondWins": 3,
+      "attacks": {
+        "SCR/128": 5,
+        "TWM/141": 4,
+        "SSP/57": 2,
+        "SCR/118": 3,
+        "MEG/104": 7,
+        "TWM/25": 4,
+        "TWM/64": 1,
+        "TEF/25": 1,
+        "JTG/56": 1
+      },
+      "reasons": {
+        "wins:knockout": 6,
+        "losses:knockout": 2
+      }
+    },
+    {
+      "deck": "tera-box",
+      "opponent": "slowking",
+      "seed": 20270101,
+      "count": 8,
+      "wins": 3,
+      "losses": 5,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 1,
+      "secondWins": 2,
+      "attacks": {
+        "SCR/128": 7,
+        "TWM/141": 4,
+        "TWM/64": 8,
+        "SCR/118": 4,
+        "SSP/57": 1,
+        "MEG/104": 5,
+        "TWM/25": 5,
+        "SSP/76": 1,
+        "TEF/25": 1,
+        "JTG/56": 1
+      },
+      "reasons": {
+        "losses:knockout": 5,
+        "wins:knockout": 3
+      }
+    },
+    {
+      "deck": "tera-box",
+      "opponent": "mega-excadrill",
+      "seed": 20270101,
+      "count": 8,
+      "wins": 0,
+      "losses": 8,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 0,
+      "secondWins": 0,
+      "attacks": {
+        "SCR/128": 3,
+        "TWM/141": 1,
+        "TEF/25": 2,
+        "TWM/64": 9,
+        "SCR/118": 9,
+        "SSP/57": 1,
+        "TWM/25": 7
+      },
+      "reasons": {
+        "losses:knockout": 8
+      }
+    },
+    {
+      "deck": "tera-box",
+      "opponent": "ns-zoroark",
+      "seed": 20270101,
+      "count": 8,
+      "wins": 3,
+      "losses": 5,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 1,
+      "secondWins": 2,
+      "attacks": {
+        "SCR/128": 2,
+        "JTG/56": 3,
+        "MEG/104": 4,
+        "TEF/25": 4,
+        "TWM/25": 3,
+        "SCR/118": 10,
+        "TWM/64": 3
+      },
+      "reasons": {
+        "losses:knockout": 5,
+        "wins:deck": 1,
+        "wins:knockout": 2
+      }
+    },
+    {
+      "deck": "tera-box",
+      "opponent": "hydrapple",
+      "seed": 20270101,
+      "count": 8,
+      "wins": 2,
+      "losses": 6,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 1,
+      "secondWins": 1,
+      "attacks": {
+        "SCR/128": 2,
+        "TWM/25": 3,
+        "TWM/141": 4,
+        "JTG/56": 1,
+        "MEG/104": 2,
+        "SSP/57": 2,
+        "SCR/118": 4,
+        "TWM/64": 2
+      },
+      "reasons": {
+        "wins:knockout": 2,
+        "losses:knockout": 6
+      }
+    },
+    {
+      "deck": "tera-box",
+      "opponent": "mega-lucario",
+      "seed": 20270101,
+      "count": 8,
+      "wins": 2,
+      "losses": 6,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 0,
+      "secondWins": 2,
+      "attacks": {
+        "SCR/128": 2,
+        "TWM/64": 4,
+        "TWM/25": 3,
+        "TEF/25": 3,
+        "JTG/56": 3,
+        "TWM/141": 4,
+        "SCR/118": 5
+      },
+      "reasons": {
+        "losses:knockout": 6,
+        "wins:knockout": 2
+      }
+    },
+    {
+      "deck": "tera-box",
+      "opponent": "crustle",
+      "seed": 20270101,
+      "count": 8,
+      "wins": 2,
+      "losses": 6,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 0,
+      "secondWins": 2,
+      "attacks": {
+        "JTG/56": 2,
+        "MEG/104": 5,
+        "SCR/118": 16,
+        "SCR/115": 2,
+        "TWM/25": 5,
+        "SCR/128": 1,
+        "TWM/64": 1,
+        "TEF/25": 1
+      },
+      "reasons": {
+        "losses:knockout": 6,
+        "wins:knockout": 1,
+        "wins:deck": 1
+      }
+    },
+    {
+      "deck": "tera-box",
+      "opponent": "dragapult-blaziken",
+      "seed": 20270101,
+      "count": 8,
+      "wins": 3,
+      "losses": 5,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 1,
+      "secondWins": 2,
+      "attacks": {
+        "SCR/128": 2,
+        "TWM/141": 1,
+        "JTG/56": 16,
+        "SSP/57": 1,
+        "MEG/104": 4,
+        "TEF/25": 3,
+        "TWM/25": 1,
+        "SCR/118": 4
+      },
+      "reasons": {
+        "losses:knockout": 5,
+        "wins:knockout": 3
+      }
+    },
+    {
+      "deck": "tera-box",
+      "opponent": "ghost-arsenal",
+      "seed": 20270101,
+      "count": 8,
+      "wins": 8,
+      "losses": 0,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 4,
+      "secondWins": 4,
+      "attacks": {
+        "SCR/128": 9,
+        "TWM/25": 6,
+        "JTG/56": 4,
+        "SSP/57": 1,
+        "TWM/141": 2,
+        "MEG/104": 6,
+        "TEF/25": 4,
+        "SCR/118": 4,
+        "TWM/64": 5
+      },
+      "reasons": {
+        "wins:knockout": 8
+      }
+    },
+    {
+      "deck": "ghost-arsenal",
+      "opponent": "dragapult-hammers",
+      "seed": 20270103,
+      "count": 8,
+      "wins": 2,
+      "losses": 6,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 1,
+      "secondWins": 1,
+      "attacks": {
+        "PBL/39": 21,
+        "PBL/34": 8,
+        "PBL/33": 1
+      },
+      "reasons": {
+        "wins:knockout": 2,
+        "losses:knockout": 6
+      }
+    },
+    {
+      "deck": "ghost-arsenal",
+      "opponent": "alakazam-clefairy",
+      "seed": 20270103,
+      "count": 8,
+      "wins": 7,
+      "losses": 1,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 4,
+      "secondWins": 3,
+      "attacks": {
+        "PBL/39": 33,
+        "PBL/34": 23,
+        "PBL/6": 2,
+        "PBL/33": 7,
+        "PBL/5": 4
+      },
+      "reasons": {
+        "wins:deck": 2,
+        "wins:knockout": 5,
+        "losses:knockout": 1
+      }
+    },
+    {
+      "deck": "ghost-arsenal",
+      "opponent": "basic-box",
+      "seed": 20270103,
+      "count": 8,
+      "wins": 2,
+      "losses": 6,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 1,
+      "secondWins": 1,
+      "attacks": {
+        "PBL/39": 39,
+        "PBL/34": 4,
+        "PBL/6": 1,
+        "PBL/33": 1,
+        "PBL/5": 2,
+        "TWM/141": 1
+      },
+      "reasons": {
+        "losses:knockout": 6,
+        "wins:knockout": 2
+      }
+    },
+    {
+      "deck": "ghost-arsenal",
+      "opponent": "slowking",
+      "seed": 20270103,
+      "count": 8,
+      "wins": 6,
+      "losses": 2,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 3,
+      "secondWins": 3,
+      "attacks": {
+        "PBL/39": 53,
+        "PBL/33": 2,
+        "PBL/34": 2
+      },
+      "reasons": {
+        "wins:knockout": 6,
+        "losses:knockout": 2
+      }
+    },
+    {
+      "deck": "ghost-arsenal",
+      "opponent": "mega-excadrill",
+      "seed": 20270103,
+      "count": 8,
+      "wins": 1,
+      "losses": 7,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 0,
+      "secondWins": 1,
+      "attacks": {
+        "PBL/39": 22,
+        "PBL/34": 4,
+        "PBL/33": 2
+      },
+      "reasons": {
+        "losses:knockout": 7,
+        "wins:knockout": 1
+      }
+    },
+    {
+      "deck": "ghost-arsenal",
+      "opponent": "ns-zoroark",
+      "seed": 20270103,
+      "count": 8,
+      "wins": 1,
+      "losses": 7,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 1,
+      "secondWins": 0,
+      "attacks": {
+        "PBL/39": 26,
+        "PBL/34": 9,
+        "JTG/56": 1,
+        "PBL/33": 1
+      },
+      "reasons": {
+        "wins:knockout": 1,
+        "losses:knockout": 7
+      }
+    },
+    {
+      "deck": "ghost-arsenal",
+      "opponent": "hydrapple",
+      "seed": 20270103,
+      "count": 8,
+      "wins": 0,
+      "losses": 8,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 0,
+      "secondWins": 0,
+      "attacks": {
+        "PBL/39": 19,
+        "PBL/5": 2,
+        "PBL/33": 1,
+        "TWM/141": 1,
+        "PBL/34": 1
+      },
+      "reasons": {
+        "losses:knockout": 8
+      }
+    },
+    {
+      "deck": "ghost-arsenal",
+      "opponent": "mega-lucario",
+      "seed": 20270103,
+      "count": 8,
+      "wins": 6,
+      "losses": 2,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 3,
+      "secondWins": 3,
+      "attacks": {
+        "PBL/39": 30,
+        "PBL/34": 7
+      },
+      "reasons": {
+        "wins:knockout": 6,
+        "losses:knockout": 2
+      }
+    },
+    {
+      "deck": "ghost-arsenal",
+      "opponent": "crustle",
+      "seed": 20270103,
+      "count": 8,
+      "wins": 3,
+      "losses": 5,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 0,
+      "secondWins": 3,
+      "attacks": {
+        "PBL/39": 49,
+        "PBL/34": 3,
+        "TWM/141": 3,
+        "PBL/33": 2
+      },
+      "reasons": {
+        "losses:knockout": 5,
+        "wins:knockout": 3
+      }
+    },
+    {
+      "deck": "ghost-arsenal",
+      "opponent": "dragapult-blaziken",
+      "seed": 20270103,
+      "count": 8,
+      "wins": 3,
+      "losses": 5,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 2,
+      "secondWins": 1,
+      "attacks": {
+        "PBL/39": 35,
+        "PBL/33": 2,
+        "PBL/34": 6
+      },
+      "reasons": {
+        "wins:knockout": 3,
+        "losses:knockout": 5
+      }
+    },
+    {
+      "deck": "ghost-arsenal",
+      "opponent": "tera-box",
+      "seed": 20270103,
+      "count": 8,
+      "wins": 2,
+      "losses": 6,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 0,
+      "secondWins": 2,
+      "attacks": {
+        "PBL/39": 28,
+        "PBL/5": 2,
+        "PBL/34": 5,
+        "PBL/33": 2,
+        "TWM/141": 1
+      },
+      "reasons": {
+        "losses:knockout": 6,
+        "wins:knockout": 2
+      }
+    }
+  ],
+  "followup": [
+    {
+      "deck": "ghost-arsenal",
+      "opponent": "dragapult-hammers",
+      "seed": 20270107,
+      "count": 12,
+      "wins": 7,
+      "losses": 5,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 3,
+      "secondWins": 4,
+      "attacks": {
+        "PBL/39": 40,
+        "PBL/34": 5,
+        "TWM/141": 1,
+        "JTG/120": 2
+      },
+      "reasons": {
+        "losses:knockout": 5,
+        "wins:knockout": 7
+      }
+    },
+    {
+      "deck": "ghost-arsenal",
+      "opponent": "dragapult-blaziken",
+      "seed": 20270107,
+      "count": 12,
+      "wins": 10,
+      "losses": 2,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 6,
+      "secondWins": 4,
+      "attacks": {
+        "PBL/39": 45,
+        "PBL/34": 15,
+        "JTG/120": 2
+      },
+      "reasons": {
+        "wins:knockout": 10,
+        "losses:knockout": 2
+      }
+    }
+  ]
+}

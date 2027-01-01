@@ -143,7 +143,7 @@ function wellspringTrapValue(state,p,q,target){
   return Math.min(230,90+(benchThreat?60:0)+cardOf(target).retreat*15+(threat===0?25:0));
 }
 function boxAttackPrizes(state,u){
-  return Math.max(0,(cardOf(u).prizeValue??1)-Number(candidateId(u)==='JTG/56'&&u.tool==='JTG/151'&&state.stadium?.id!=='TWM/153'));
+  return Math.max(0,(cardOf(u).prizeValue??1)-Number(candidateId(u)==='JTG/56'&&u.tool==='JTG/151'&&state.stadium?.id!=='TWM/153')-Number(u.energy.includes('TWM/167')&&!state.players[u.owner]?.legacyEnergyUsed));
 }
 // Prefer reachable prize routes over merely high printed prize values.
 function boxPrizeRoute(state,p,q,target){
@@ -506,6 +506,7 @@ function attackValue(state, player, unit, attack, index, opponent, damageOnly=fa
   let penalty = 0;
   let options = {};
   switch (id) {
+    case 'SCR/128': if(index===0)base=30*bench.length;break;
     case 'PBL/39': base+=hideSneakCount(player)>=4?140:0;break;
     case 'ASC/16': if(index===0&&player.deckId==='dragapult-hammers')bonus+=dragapultItemLockValue(state,player,opponent);break;
     case 'TWM/130': case 'ASC/160': if(index===1)bonus+=Math.min(60,benched(opponent).length*30);break;
@@ -3700,7 +3701,7 @@ function lucarioListDecision(s,p,q,d,a){
 const teraDragon=q=>['dragapult-hammers','dragapult-blaziken'].includes(q.deckId)||field(q).some(v=>cardOf(v).type==='Dragon');
 const teraUnits=(p,id)=>field(p).filter(v=>candidateId(v)===id);
 const teraLiveStamp=(state,q)=>matchupHas(state,q,c=>c?.rule==='Unfair Stamp')&&!q.discard.includes('TWM/165')&&!q.lost?.includes('TWM/165');
-const teraCost=u=>({'DLR/88':'CC','JTG/56':'PC','TWM/25':'GGG','TWM/64':'WCC','MEG/104':'CCC','SCR/118':'C','SCR/115':'CC','SSP/76':'PPC'}[candidateId(u)]);
+const teraCost=u=>({'DLR/88':'CC','JTG/56':'PC','TWM/25':'GGG','TWM/64':'WCC','TWM/141':'CCCCC','SCR/128':'CC','SSP/57':'GLM','TEF/25':'GGC','SSP/56':'WWC','MEG/104':'CCC','SCR/118':'C','SCR/115':'CC','SSP/76':'PPC'}[candidateId(u)]);
 function teraBench(state,p,q,id){
  const count=x=>teraUnits(p,x).length,room=p.bench.filter(v=>!v).length,hand=p.hand,early=p.turns<=2;
  if(!room)return -100;
@@ -3708,7 +3709,12 @@ function teraBench(state,p,q,id){
  if(id==='SCR/114')return count(id)<2&&early?290-count(id)*35:room>=2&&count(id)<2&&hand.includes('SCR/115')?170:-35;
  if(id==='TWM/25')return !count(id)?380:count(id)<2&&room>=2?240:count(id)<3&&hand.some(e=>cards[e]?.type==='Grass')&&room>=2?120:-30;
  if(id==='JTG/56')return teraDragon(q)?count(id)<1?380:count(id)<2&&room>=2?260:room>=2&&p.prizes.length<=4?135:-20:count(id)<1&&room>=2?170:-50;
- if(id==='TWM/64')return !count(id)&&(early||field(q).filter(v=>remainingHp(state,v)<=120).length>=2)&&room>=2?250:-60;
+ if(id==='TWM/64')return !count(id)&&(early||field(q).filter(v=>remainingHp(state,v)<=120).length>=2)&&room>=1?310:-60;
+ if(id==='SCR/128')return !count(id)&&room>=1&&(state.stadium?.id==='SCR/131'||hand.includes('SCR/131')||!field(p).some(v=>cardOf(v).tera))?270:-75;
+ if(id==='TWM/141')return !count(id)&&q.prizes.length<=3&&room>=1?350+(q.prizes.length<=1?90:0):-100;
+ if(id==='SSP/57')return !count(id)&&room>=2&&(hand.includes('SCR/142')||hand.includes('MEE/12')||hand.includes('MEE/16'))&&q.active&&remainingHp(state,q.active)>=200?330:-70;
+ if(id==='TEF/25')return !count(id)&&room>=1&&q.active&&field(p).reduce((n,v)=>n+v.energy.filter(e=>cards[e].type==='Grass').length,0)>=2&&(cardOf(q.active).weakness==='Grass'||remainingHp(state,q.active)<=180)?390:-90;
+ if(id==='SSP/56')return !count(id)&&room>=1&&state.stadium&&state.stadium.id!=='SCR/131'&&state.stadium.owner===q.index?410:-95;
  if(id==='SSP/76')return !count(id)?290:-70;
  if(id==='SFA/40')return !count(id)&&teraLiveStamp(state,q)&&room>=2?(hand.some(x=>cards[x]?.kind==='Tool')?315:150):-100;
  if(id==='DLR/88')return !count(id)&&count('MEG/104')&&room>=1?340:-100;
@@ -3721,17 +3727,20 @@ function teraBench(state,p,q,id){
 }
 function teraAttack(state,p,q,u,target=q.active,onlyIndex=null){
  if(!u||!target||u.asleep||u.paralyzed)return -100;
- const foe={...q,active:target};
+ const foe={...q,active:target,bench:q.bench.map(v=>v===target?q.active:v)};
+ const board={...state,players:state.players.map(v=>v.index===q.index?foe:v)};
  return Math.max(-30,...cardOf(u).attacks.map((a,i)=>{
   if((onlyIndex!==null&&onlyIndex!==i)||missingEnergy(u,a.cost,state)||miniAttackLocked(u,i,state.turn))return -100;
-  if(candidateId(u)==='SCR/118'&&!state.stadium)return -100;
-  const raw=attackValue(state,p,u,a,i,foe,true),hp=remainingHp(state,target),prize=boxAttackPrizes(state,target);
+  if(candidateId(u)==='SCR/118'&&!state.stadium||candidateId(u)==='SCR/128'&&i===0&&state.turn===2)return -100;
+  const raw=attackValue(board,p,u,a,i,foe,true),hp=remainingHp(state,target),prize=boxAttackPrizes(state,target);
   let gain=Math.min(raw,hp)+(raw>=hp?320+prize*145+(prize>=p.prizes.length?12000:0):0);
   if(candidateId(u)==='DLR/88'&&p.deck.length>=2)gain+=p.hand.length<=3?125:70;
   if(candidateId(u)==='TWM/64'&&i===1&&u.energy.length>=3){
-   const n=Math.max(0,...benched(q).filter(v=>v!==target).map(v=>damageAmount(state,u,v,120)>=remainingHp(state,v)?boxAttackPrizes(state,v):0));
+   const n=Math.max(0,...benched(q).filter(v=>v!==target).map(v=>damageAmount(board,u,v,120)>=remainingHp(state,v)?boxAttackPrizes(state,v):0));
    gain+=n?250+n*135+(n+(raw>=hp?prize:0)>=p.prizes.length?12000:0):0;
   }
+  if(candidateId(u)==='SSP/57'&&raw<hp)gain-=120;
+  if(candidateId(u)==='TWM/141'&&q.prizes.length>=4)gain-=100;
   return u.confused?gain*.48:gain;
  }));
 }
@@ -3743,11 +3752,15 @@ function teraCharge(state,p,q,u,e){
  let value=(gap-left)*150+(gap>0&&left===0?95:0);
  if(gap===left)return id==='TWM/25'&&q.active&&teraAttack(state,p,q,after)>teraAttack(state,p,q,u)+100?140:-85;
  if(id==='JTG/56'&&teraDragon(q))value+=100+(cards[e].type==='Psychic'&&!u.energy.some(x=>cards[x]?.type==='Psychic')?65:0);
- if(id==='TWM/64')value+=field(q).filter(v=>remainingHp(state,v)<=120).length>=2?85:10;
+ if(id==='TWM/64')value+=q.turns<=2?110:field(q).filter(v=>remainingHp(state,v)<=120).length>=2?85:10;
  if(id==='SCR/118')value+=state.stadium&&q.active&&remainingHp(state,q.active)<=70&&u===p.active?175:-110;
  if(id==='SCR/115'&&u!==p.active)return -90;
  if(['SCR/115','SSP/76'].includes(id))value-=90;
  if(id==='MEG/104')value-=45;
+ if(id==='TWM/141')value+=q.prizes.length<=2?120:-150;
+ if(id==='SCR/128')value+=field(p).length>=5?75:0;
+ if(id==='SSP/57')value+=cards[e].type==='Lightning'||cards[e].type==='Metal'?100:20;
+ if(id==='TEF/25')value+=cardOf(q.active??u).weakness==='Grass'?100:0;
  if(id==='DLR/88')value+=q.active&&remainingHp(state,q.active)<=150?100:45;
  if(u===p.active)value+=55;
  if(q.active&&teraAttack(state,p,q,after)>teraAttack(state,p,q,u)+200)value+=145;
@@ -3773,19 +3786,24 @@ function teraCard(state,p,q,id,selected=[]){
  const support=h.filter(x=>cards[x]?.kind==='Supporter'&&x!=='MEG/114').length;
  const gene=units.find(v=>candidateId(v)==='SFA/40'&&!v.tool);
  const clef=units.find(v=>candidateId(v)==='JTG/56'&&!v.tool);
- const charge=Math.max(0,...units.flatMap(v=>['MEE/9','MEE/13','MEE/11'].map(e=>teraCharge(state,p,q,v,e))));
+ const charge=Math.max(0,...units.flatMap(v=>['MEE/9','MEE/13','MEE/11','MEE/12','MEE/16'].map(e=>teraCharge(state,p,q,v,e))));
  let value=110;
  if(rule==='Crispin')value=!state.supporter&&charge>=150?370+charge*.22:170;
  if(rule==="Lillie's Determination")value=!state.supporter&&h.length<=6?340:190;
  if(rule==="Boss's Orders")value=benched(q).some(v=>teraAttack(state,p,q,p.active,v)>=500&&teraAttack(state,p,q,p.active,v)>teraAttack(state,p,q,p.active)+200)?520:135;
- if(rule==='Cyrano')value=needTera||needClef?490:130;
+ if(rule==='Cyrano')value=needTera||needClef?490:field(p).length<=4?350:130;
+ if(rule==="Brock's Scouting")value=needNoct?470:count('SCR/114')<2?350:155;
+ if(rule==='Energy Search')value=charge>=120&&!h.some(energy)?405:160;
+ if(id==='SCR/142')value=units.some(v=>cardOf(v).tera&&!v.tool&&cardOf(v).attacks.some(a=>missingEnergy(v,a.cost,state)>0))?490:200;
+ if(id==='CRI/82')value=q.prizes.length<=3&&q.hand.length>=4?410:115;
+ if(rule==='Switch')value=p.active&&retreatCost(p.active,state)>0&&units.some(v=>v!==p.active&&teraAttack(state,p,q,v)>teraAttack(state,p,q,p.active)+150)?500:140;
  if(rule==='Gwynn')value=h.filter(x=>pokemon(x)&&!cards[x].ruleBox).length>=3?260:100;
  if(rule==='Poké Pad'||rule==='Poke Pad'||id==='POR/81')value=needNoct?430:!count('SCR/118')&&p.turns===1?370:teraLiveStamp(state,q)&&!count('SFA/40')?235:145;
  if(rule==='Ultra Ball')value=needTera||needClef?480:needNoct?410:170;
  if(rule==='Tera Orb')value=needTera?500:!count('TWM/25')?285:105;
  if(rule==='Night Stretcher')value=p.discard.some(x=>x==='JTG/56'||x==='SCR/115')?310:p.discard.some(energy)&&!h.some(energy)?300:110;
  if(rule==='Wondrous Patch')value=p.discard.includes('MEE/13')&&benched(p).some(v=>candidateId(v)==='JTG/56'&&missingEnergy(v,'PC',state))?450:155;
- if(rule==='Energy Switch')value=units.some(v=>candidateId(v)==='TWM/25'&&v.energy.length)&&units.some(v=>['JTG/56','DLR/88','TWM/64','MEG/104'].includes(candidateId(v))&&missingEnergy(v,teraCost(v),state)>0)?325:140;
+ if(rule==='Energy Switch')value=Math.max(0,...units.flatMap(v=>v.energy.map((_,i)=>boxBestTransfer(state,p,q,v,i))))>90?390:140;
  if(id==='SCR/131')value=state.stadium?.id!=='SCR/131'?430+Number(needClef)*50:150;
  if(id==='JTG/151')value=clef?350:needClef?230:100;
  if(id==='ASC/181'||id==='TWM/158')value=gene&&teraLiveStamp(state,q)?550:p.active&&retreatCost(p.active,state)>0&&id==='ASC/181'?260:105;
@@ -3796,6 +3814,7 @@ function teraCard(state,p,q,id,selected=[]){
 function teraBoxDecision(state,p,q,d,a,fallback){
  const id=a.card,u=a.target,c=cards[id],rule=c?.rule,ctx=d.context??{},pass=a.kind==='pass',units=field(p),count=x=>teraUnits(p,x).length;
  const cost=u&&teraCost(u);
+ if(d.prompt==='entryAbility'&&d.source==='SSP/56')return pass?(state.stadium?.id==='SCR/131'?100:0):state.stadium?.id==='SCR/131'?-100:200;
  if(d.prompt==='starter')return ({'SCR/118':480,'MEG/104':410,'TWM/25':370,'SCR/114':300,'TWM/64':250,'JTG/56':200,'SSP/76':150,'SFA/40':70,'POR/62':40,'ASC/142':30}[id]??20);
  if(['openingBench','searchBench'].includes(d.prompt))return pass?0:teraBench(state,p,q,id);
  if(d.prompt==='searchHand'&&ctx.teraSearch==='fan'){
@@ -3806,7 +3825,7 @@ function teraBoxDecision(state,p,q,d,a,fallback){
   return pass?0:-15;
  }
  if(ctx.crispin){
-  const selected=ctx.selected??[],types=['MEE/9','MEE/13','MEE/11'].filter(e=>remainingPublicCopies(state,p,e)>0);
+  const selected=ctx.selected??[],types=['MEE/9','MEE/13','MEE/11','MEE/12','MEE/16'].filter(e=>remainingPublicCopies(state,p,e)>0);
   const evalPair=(e,f,target)=>Math.max(-100,...(target?[target]:units).map(v=>{
    if(!e)return -100;
    const k=teraCost(v);if(!k)return -100;
@@ -3849,6 +3868,11 @@ function teraBoxDecision(state,p,q,d,a,fallback){
  if(a.kind==='tool'&&u){
   if(candidateId(u)==='SFA/40'&&teraLiveStamp(state,q)&&['ASC/181','TWM/158'].includes(id))return 1420;
   if(id==='JTG/151')return candidateId(u)==='JTG/56'?950+Number(u===p.active)*90+u.energy.length*30:-100;
+  if(id==='SCR/142'){
+   if(!cardOf(u).tera||state.stadium?.id==='TWM/153')return -100;
+   const after={...u,tool:id},gain=teraAttack(state,p,q,after)-teraAttack(state,p,q,u);
+   return gain>200?1650:cost&&missingEnergy(u,cost,state)===1?1100:cost&&missingEnergy(u,cost,state)>1&&u.energy.length?720:-80;
+  }
   if(id==='TWM/158')return u===p.active&&remainingHp(state,u)>=60&&p.deck.length>=4?640:-80;
   if(id==='ASC/181')return u===p.active&&retreatCost(u,state)>0?700:!count('SSP/76')&&retreatCost(u,state)>0?365:-80;
  }
@@ -3871,7 +3895,7 @@ function teraBoxDecision(state,p,q,d,a,fallback){
    return p.hand.length<=3?1200:p.hand.length<=5?750:p.hand.length<=7?420:-50;
   }
   if(rule==='Crispin'){
-   const gain=Math.max(0,...units.flatMap(v=>['MEE/9','MEE/13','MEE/11'].filter(e=>remainingPublicCopies(state,p,e)>0).map(e=>teraCharge(state,p,q,v,e))));
+   const gain=Math.max(0,...units.flatMap(v=>['MEE/9','MEE/13','MEE/11','MEE/12','MEE/16'].filter(e=>remainingPublicCopies(state,p,e)>0).map(e=>teraCharge(state,p,q,v,e))));
    return gain>=170?1000+Math.min(250,gain*.5):gain>=100?750:-50;
   }
   if(id==='TEF/144'&&p.turns===1&&!count('SCR/118')&&!p.hand.includes('SCR/118'))return 2050;
@@ -3885,6 +3909,11 @@ function teraBoxDecision(state,p,q,d,a,fallback){
    return gain>=180?600+gain:gain>=100&&p.hand.length<=4?500:-70;
   }
   if(rule==='Wondrous Patch'){const gain=Math.max(0,...benched(p).filter(v=>cardOf(v).type==='Psychic').map(v=>teraCharge(state,p,q,v,'MEE/13')));return gain>100?1050+gain:-80;}
+  if(rule==="Brock's Scouting")return count('SCR/114')>p.hand.filter(x=>x==='SCR/115').length||count('SCR/114')<2?1090:350;
+  if(rule==='Energy Search')return !p.hand.some(energy)&&!state.attached?1250:600;
+  if(id==='CRI/82')return q.hand.length>=4?1450:q.hand.length>=3?800:-90;
+  if(rule==='Energy Switch'){const gain=Math.max(-1000,...units.flatMap(v=>v.energy.map((_,i)=>boxBestTransfer(state,p,q,v,i))));return gain>90?1100+Math.min(400,gain):-100;}
+  if(rule==='Switch'){const before=teraAttack(state,p,q,p.active),after=Math.max(-100,...benched(p).map(v=>teraAttack(state,p,q,v)));return after>before+130?1400+Math.min(500,after-before):-90;}
   if(rule==='Cyrano')return !units.some(v=>cardOf(v).tera)&&!p.hand.some(x=>cards[x]?.tera)||!count('JTG/56')&&teraDragon(q)?1050:450;
   if(rule==="Boss's Orders"&&q.active){
    const before=teraAttack(state,p,q,p.active),best=Math.max(0,...benched(q).map(v=>teraAttack(state,p,q,p.active,v)));
@@ -3897,16 +3926,18 @@ function teraBoxDecision(state,p,q,d,a,fallback){
 
 // Ghost Arsenal: all strategic evaluations use own hand/discard and public opposing zones.
 const ghostIds=new Set(['PBL/5','PBL/6','PBL/33','PBL/34']);
-const ghostAttackers=new Set(['PBL/39','PBL/34','PBL/6','PBL/35','ASC/16']);
+const ghostAttackers=new Set(['PBL/39','PBL/34','PBL/6','PBL/35','ASC/16','JTG/56','TWM/141','JTG/121']);
 const ghostCount=(p,id)=>field(p).filter(u=>candidateId(u)===id).length;
 const ghostHand=(p,id)=>p.hand.filter(x=>x===id).length;
-const ghostEnergy=id=>id==='POR/88'||id==='MEE/13';
+const ghostEnergy=id=>id==='POR/88'||id==='MEE/13'||id==='TWM/167';
 const ghostAce=(s,q)=>matchupHas(s,q,c=>c?.aceSpec);
 const ghostDragapult=q=>['dragapult-hammers','dragapult-blaziken'].includes(q.deckId);
 const ghostSpreadThreat=q=>['dragapult-hammers','dragapult-blaziken','alakazam-clefairy','ghost-arsenal'].includes(q.deckId);
-function ghostHit(s,p,q,u,target=q.active){
- if(!target||!u||u.asleep||u.paralyzed||miniAttackLocked(u,0,s.turn))return -100;
- const id=candidateId(u),atk=cardOf(u).attacks[0];
+function ghostHit(s,p,q,u,target=q.active,onlyIndex=null){
+ if(!target||!u||u.asleep||u.paralyzed)return -100;
+ if(onlyIndex===null)return Math.max(-100,...cardOf(u).attacks.map((_,i)=>ghostHit(s,p,q,u,target,i)));
+ if(miniAttackLocked(u,onlyIndex,s.turn))return -100;
+ const id=candidateId(u),atk=cardOf(u).attacks[onlyIndex];
  if(!atk||missingEnergy(u,atk.cost,s))return -100;
  const n=hideSneakCount(p),op={...q,active:target,bench:q.bench.map(v=>v===target?q.active:v)};
  const board={...s,players:s.players.map(v=>v.index===q.index?op:v)};
@@ -3916,8 +3947,8 @@ function ghostHit(s,p,q,u,target=q.active){
  if(id==='PBL/6')hits=n>=6?field(op).map(v=>counter(v,40)):[];
  else if(id==='PBL/35')hits=n>=13?field(op).map(v=>counter(v,3*v.damage)).sort((a,b)=>ghostHitValue(s,b)-ghostHitValue(s,a)).slice(0,2):[];
  else if(id==='PBL/5')hits=[counter(target,10)];
- else hits=[hit(target,damageAmount(board,u,target,atk.damage+(id==='PBL/39'&&n>=4?140:0)))];
- const prizes=hits.reduce((n,x)=>n+(x.ko?(cardOf(x.v).prizeValue??1):0),0);
+ else hits=[hit(target,damageAmount(board,u,target,id==='JTG/56'?20+20*(benched(p).length+benched(op).length):id==='JTG/121'&&onlyIndex===0?60*field(op).filter(v=>cardOf(v).ruleBox&&(cardOf(v).prizeValue??1)>=2).length:atk.damage+(id==='PBL/39'&&n>=4?140:0),id==='JTG/121'&&onlyIndex===1?{ignoreTargetEffects:true}:undefined))];
+ const prizes=hits.reduce((n,x)=>n+(x.ko?boxAttackPrizes(s,x.v):0),0);
  let value=hits.reduce((n,x)=>n+ghostHitValue(s,x),0)+(prizes>=p.prizes.length?20000:0);
  if(id==='ASC/16'){
   const items=Object.keys(deckLists[q.deckId]??{}).filter(x=>cards[x]?.kind==='Item').reduce((n,id)=>n+remainingPublicCopies(s,q,id),0);
@@ -3942,6 +3973,10 @@ function ghostBench(s,p,q,id){
  if(id==='PBL/39')return count===0?480:count===1&&room>=2&&(n>=2||p.turns>=2)?260:count===2&&room>=3&&!ghostDragapult(q)?80:-100;
  if(id==='PBL/33')return count+ghostCount(p,'PBL/34')===0?320:room>=3&&ghostHand(p,'PBL/34')>count?160:-100;
  if(id==='PBL/5')return count+ghostCount(p,'PBL/6')===0&&room>=2&&(n>=4||p.turns<=2&&ghostHand(p,'PBL/6')>0)?250:room>=3&&ghostHand(p,'PBL/6')>count?140:-100;
+ if(id==='JTG/56')return !count&&room>=1&&(ghostDragapult(q)||field(q).some(v=>cardOf(v).type==='Dragon'))?(n>=4&&ghostCount(p,'PBL/39')?640:340):-90;
+ if(id==='SSP/76')return !count&&room>=1&&field(p).some(v=>candidateId(v)==='PBL/39')?380:-90;
+ if(id==='TWM/141')return !count&&room>=1&&q.prizes.length<=2?380:-95;
+ if(id==='JTG/120')return count+ghostCount(p,'TEF/129')===0&&room>=2?350:room>=3&&count<2?185:-95;
  if(id==='ASC/16')return !count&&q.turns<=2&&room>=2?360:-100;
  if(id==='PBL/35')return n>=12&&!count&&room>=1&&field(q).filter(u=>u.damage>=40).length>=1?400:-100;
  if(id==='SFA/40')return !count&&ghostAce(s,q)&&room>=2?(p.hand.some(x=>cards[x]?.kind==='Tool')?350:100):-100;
@@ -3959,7 +3994,9 @@ function ghostDiscard(s,p,q,id){
  if(id==='PBL/35')return n<5&&p.prizes.length<=2?-60:-300;
  if(id==='SFA/40')return ghostCount(p,id)>0||!ghostAce(s,q)?160:-130;
  if(id==='DRI/10'||id==='ASC/16')return ghostBench(s,p,q,id)<0?150:-120;
+ if(id==='TWM/167')return -650;
  if(ghostEnergy(id))return p.hand.filter(ghostEnergy).length>=3?50:-450;
+ if(['JTG/56','SSP/76','TWM/141','JTG/120','TEF/129','JTG/121'].includes(id))return ghostHand(p,id)>1?45:ghostBench(s,p,q,id)>0?-250:-110;
  if(id==='ASC/196')return count>=2?35:-320;
  if(id==='TEF/152')return -400;
  if(id==='MEG/114')return count>=2?35:-180;
@@ -3975,6 +4012,7 @@ function ghostCard(s,p,q,id){
  const h=p.hand,n=hideSneakCount(p),cnt=ghostHand(p,id),board=field(p),room=p.bench.filter(v=>!v).length;
  if(!id)return -100;
  if(ghostEnergy(id))return h.some(ghostEnergy)?150:650;
+ if(id==='JTG/56'&&ghostDragapult(q)&&!ghostCount(p,id)&&!cnt&&n>=4&&ghostCount(p,'PBL/39'))return 900;
  if(id==='PBL/39')return ghostCount(p,id)+cnt===0?570:ghostCount(p,id)+cnt<=1?440:160;
  if(id==='PBL/34'||id==='PBL/6'){
   const basicId=id==='PBL/34'?'PBL/33':'PBL/5';
@@ -3985,6 +4023,8 @@ function ghostCard(s,p,q,id){
   const deploy=ghostBench(s,p,q,id);
   return Math.max(deploy-cnt*100,n<13&&h.some(x=>['PBL/78','MEG/131','CRI/80'].includes(x))?230:100);
  }
+ if(id==='TEF/129'||id==='JTG/121')return ghostCount(p,'JTG/120')>cnt?(id==='TEF/129'?490:field(q).filter(v=>cardOf(v).ruleBox).length>=3?520:200):80;
+ if(['JTG/56','SSP/76','TWM/141','JTG/120'].includes(id))return ghostBench(s,p,q,id)-cnt*160;
  if(id==='PBL/35')return n>=11&&field(q).some(v=>v.damage>=40)&&!cnt&&!ghostCount(p,id)?540:10;
  if(id==='SFA/40'||id==='DRI/10'||id==='ASC/16')return ghostBench(s,p,q,id)-cnt*100;
  if(id==='TWM/163')return n<8&&h.length>=3?610:300;
@@ -4001,7 +4041,7 @@ function ghostCard(s,p,q,id){
  if(id==='ASC/196')return !h.some(ghostEnergy)&&p.discard.some(basicEnergy)?560:p.discard.includes('PBL/39')&&ghostCount(p,'PBL/39')+ghostHand(p,'PBL/39')<2?510:140;
  if(id==='MEG/114')return p.active&&Math.max(0,...benched(q).map(v=>ghostHit(s,p,q,p.active,v)))>ghostHit(s,p,q,p.active)+300?550:220;
  if(id==='MEG/130')return p.active&&retreatCost(p.active,s)>0&&board.some(v=>v!==p.active&&ghostHit(s,p,q,v)>ghostHit(s,p,q,p.active)+100)?540:190;
- if(id==='CRI/80')return n<13&&s.stadium?.id!=='CRI/80'?255:60;
+ if(id==='CRI/80')return (n<6||h.length<=3)&&s.stadium?.id!=='CRI/80'?255:60;
  if(id==='PFL/85')return ghostSpreadThreat(q)&&board.some(u=>u!==p.active&&!hideSneakProtected(s,u))?260:30;
  if(id==='POR/81')return ghostCount(p,'PBL/39')+ghostHand(p,'PBL/39')<2?490:230;
  if(id==='MEG/131')return h.filter(x=>ghostIds.has(x)).length>=2&&n<13?520:190;
@@ -4025,7 +4065,7 @@ function ghostDecision(s,p,q,d,a){
  const availableAttack=board.some(v=>ghostAttackers.has(candidateId(v)));
  const fodderPlan=ghostFodderPlan(s,p,q);
  const gwynnEligible=hand.filter(x=>pokemon(x)&&!cards[x]?.ruleBox).map(x=>ghostDiscard(s,p,q,x)).sort((a,b)=>b-a);
- if(d.prompt==='starter')return id==='ASC/16'?610:id==='PBL/39'?400+(hand.some(ghostEnergy)?100:0):id==='PBL/33'?300:id==='PBL/5'?260:id==='SFA/40'?80:0;
+ if(d.prompt==='starter')return id==='JTG/120'?450:id==='ASC/16'?610:id==='PBL/39'?400+(hand.some(ghostEnergy)?100:0):id==='PBL/33'?300:id==='PBL/5'?260:id==='SFA/40'?80:0;
  if(['openingBench','searchBench'].includes(d.prompt))return pass?0:ghostBench(s,p,q,id);
  if(['searchHand','recover','pokegear'].includes(d.prompt)){
   if(d.source==='POR/81'&&fodderPlan.need>0&&!fodderPlan.needsMoruda&&ghostIds.has(id)){
@@ -4049,7 +4089,10 @@ function ghostDecision(s,p,q,d,a){
   const v=ghostBench(s,p,q,id);
   return v>0?650+v:(!benched(p).length&&publicThreat(s,q,active)>=remainingHp(s,active)?500:-100);
  }
+ if(a.kind==='ability'&&id==='TEF/129')return p.deck.length>=3&&(hand.length<7||u!==active)?1700:100;
  if(a.kind==='evolve'&&u){
+  if(id==='TEF/129')return 1320;
+  if(id==='JTG/121')return field(q).filter(v=>cardOf(v).ruleBox).length>=3&&!u.energy.length?1120:field(q).filter(v=>cardOf(v).ruleBox).length>=3?1500:-80;
   if(id==='PBL/34')return ghostCount(p,'PBL/34')===0||u.energy.length?1180:n>=13?580:-100;
   if(id==='PBL/6')return n>=5||u.energy.length?1350:hand.some(x=>x==='PBL/78')&&n<4?-80:660;
  }
@@ -4062,11 +4105,13 @@ function ghostDecision(s,p,q,d,a){
     !retreatPayments(active,s).length&&retreatPayments(charged,s).length&&
     Math.max(-100,...benched(p).map(usable))>Math.max(0,v)+100)return 1600+(setup?50:0);
   if(!atk||!missingEnergy(u,atk.cost,s))return -100;
-  if(!ghostAttackers.has(c)&&!['PBL/33','PBL/5'].includes(c))return -100;
+  if(!ghostAttackers.has(c)&&!['PBL/33','PBL/5','JTG/120'].includes(c))return -100;
+  if(c==='TWM/141'&&q.prizes.length>2)return -100;
+  if(c==='JTG/56'&&!ghostDragapult(q)&&!field(q).some(v=>cardOf(v).type==='Dragon'))return -70;
   if(c==='PBL/35'&&n<12)return -100;
   if(c==='PBL/6'&&n<5&&!hand.some(x=>x==='PBL/78'||x==='TEF/147'))return -60;
   const weakStarter=['PBL/33','PBL/5'].includes(c)&&!ghostHand(p,c==='PBL/33'?'PBL/34':'PBL/6')&&board.some(w=>w!==u&&candidateId(w)==='PBL/39');
-  return 670+(u===active&&!weakStarter?220:0)+Math.max(0,v-old)*.6+(setup?190:0)+(c==='PBL/39'?100:0)+(c==='PBL/34'?85:0);
+  return 670+(u===active&&!weakStarter?220:0)+Math.max(0,v-old)*.6+(setup?190:0)+(c==='PBL/39'?100:0)+(c==='PBL/34'?85:0)+(id==='TWM/167'&&c==='PBL/39'&&n>=4?150:0);
  }
  if(a.kind==='tool'&&u){
   if(candidateId(u)==='SFA/40'&&ghostAce(s,q)&&['ASC/181','TWM/158'].includes(id))return 1800;
@@ -4081,13 +4126,13 @@ function ghostDecision(s,p,q,d,a){
   if(id==='PFL/85'&&ghostSpreadThreat(q)&&s.stadium?.id!=='PFL/85'&&board.some(v=>v!==active&&!hideSneakProtected(s,v))&&!board.some(v=>['PBL/6','PBL/35'].includes(candidateId(v))&&usable(v)>140))return 850;
   return -100;
  }
- if(a.kind==='useStadium'&&id==='CRI/80')return positiveDiscard[1]>80&&p.deck.length>2&&n<14?1260:-100;
+ if(a.kind==='useStadium'&&id==='CRI/80')return positiveDiscard[1]>80&&p.deck.length>2&&(n<6||hand.length<=4)?1260:-100;
  if(a.kind==='retreat'&&u){
   const after=usable(u),cost=a.payment?.length??0;
   if(after>=20000)return 25000;
   return after>=0&&(after>current+Math.max(60,cost*80)||cost===0&&after>current+10)?1000+Math.min(700,after-current)-cost*30:-100;
  }
- if(a.kind==='attack')return current>=20000?30000:current>=0?700+current*.9:20;
+ if(a.kind==='attack'){const value=ghostHit(s,p,q,active,q.active,a.attackIndex);return value>=20000?30000:value>=0?700+value*.9:20;}
  if(a.kind==='play'){
   if(id==='TWM/163')return n<13&&positiveDiscard[2]>0?1750:n<4&&positiveDiscard[1]>0&&hand.length>=5?1400:-100;
   if(id==='SVI/186')return !s.supporter&&!hand.some(x=>['PBL/78','TEF/147','MEG/119'].includes(x))?1330:-100;
@@ -4097,7 +4142,7 @@ function ghostDecision(s,p,q,d,a){
    return (fodderPlan.n<4?1380:1210)+Math.min(200,gwynnEligible[0]*.4)+(gwynnEligible[1]>0?180:0);
   }
   if(id==='TEF/147')return p.deck.length>=7&&n<13&&(n<6||hand.length<=4)?1240:n>=13&&hand.length<=2&&p.deck.length>7?740:-100;
-  if(id==='MEG/119')return hand.length<=3&&p.deck.length+hand.length-1>(p.prizes.length===6?8:6)?1250:hand.length<=5?550:-100;
+  if(id==='MEG/119')return hand.length<=3&&p.deck.length+hand.length-1>(p.prizes.length===6?8:6)?1500:hand.length<=5?850:-100;
   if(id==='MEG/114'&&active){const best=Math.max(-100,...benched(q).map(v=>ghostHit(s,p,q,active,v)));return best>=20000?24000:best>current+200&&best>350?1400+(best-current)*.3:-100;}
   if(id==='MEG/130'&&active){const best=Math.max(-100,...benched(p).map(v=>usable(v)));return best>current+100&&best>150?1400:!ghostAttackers.has(candidateId(active))&&best>0?1200:-100;}
   if(id==='ASC/196'){
@@ -4105,12 +4150,13 @@ function ghostDecision(s,p,q,d,a){
    return gain>=400?940+gain*.5:-100;
   }
   if(id==='POR/81'||id==='MEG/131'){
-   const gain=Math.max(0,...Object.keys(deckLists[p.deckId]??{}).filter(x=>pokemon(x)&&remainingPublicCopies(s,p,x)>ghostHand(p,x)).map(x=>ghostCard(s,p,q,x)));
+   const gain=Math.max(0,...Object.keys(deckLists[p.deckId]??{}).filter(x=>pokemon(x)&&(id!=='POR/81'||!cards[x].ruleBox)&&remainingPublicCopies(s,p,x)>ghostHand(p,x)).map(x=>ghostCard(s,p,q,x)));
    if(id==='POR/81'){
     if(fodderPlan.need>0&&!fodderPlan.needsMoruda&&Object.keys(deckLists[p.deckId]??{}).some(x=>ghostIds.has(x)&&remainingPublicCopies(s,p,x)>ghostHand(p,x)))return 1800;
     return gain>=200?800+gain*.6:-100;
    }
    const fodder=hand.filter(x=>ghostIds.has(x)&&ghostDiscard(s,p,q,x)>80).length;
+   if(id==='MEG/131'&&ghostDragapult(q)&&n>=4&&ghostCount(p,'PBL/39')&&!ghostCount(p,'JTG/56')&&!ghostHand(p,'JTG/56')&&remainingPublicCopies(s,p,'JTG/56')>0&&hand.length>=3&&positiveDiscard[1]>-300)return 1650;
    return gain>=430&&(fodder>=2||!availableAttack)||fodder>=2&&n<6?1050+gain*.4:-100;
   }
  }

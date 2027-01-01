@@ -6,9 +6,9 @@ import {imageSourceCandidates,validCardPNG,MAX_IMAGE_BYTES} from '../lib/offline
 const png=await readFile(new URL('../site/offline/icon-192.png',import.meta.url));
 const all=offlineImageURLs();
 test('all playable decks have exact original Limitless PNG URLs including previews',()=>{
- assert.equal(all.length,459);
- assert.deepEqual(['historical','standard','mini'].map(f=>offlineImageURLs(f).length),[234,160,93]);
- assert.equal(new Set(all).size,459);
+ assert.equal(all.length,463);
+ assert.deepEqual(['historical','standard','mini'].map(f=>offlineImageURLs(f).length),[234,164,93]);
+ assert.equal(new Set(all).size,463);
  for(const url of all)assert.match(url,/_R_DE_LG\.png$/,`Non-German card image: ${url}`);
 });
 test('build uses correct original Limitless image paths, refuses arbitrary resources',()=>{
