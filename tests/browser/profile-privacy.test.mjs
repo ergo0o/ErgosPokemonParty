@@ -224,8 +224,9 @@ test('historical format has the same deck overview navigation and all 24 visual 
  await p.locator('.menuTile[data-nav=standardDecks]').click();
  await p.locator('.miniDecks details').first().waitFor();
  assert.equal(await p.locator('.miniDecks details').count(),STANDARD_TCG_DECKS.length);
- const ghost=p.locator('.miniDecks details > summary').filter({hasText:'Ghost Arsenal / Moruda'});
+ const ghost=p.locator('.miniDecks details > summary').filter({hasText:'Hide & Sneak / Moruda'});
  assert.equal(await ghost.count(),1);
+ assert.equal(await p.locator('.miniDecks details > summary').filter({hasText:'Ghost Arsenal / Moruda'}).count(),0);
  await context.close();
 });
 

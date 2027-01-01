@@ -3748,6 +3748,7 @@ function teraCharge(state,p,q,u,e){
  const id=candidateId(u),cost=teraCost(u);
  if(!cost||!e)return -110;
  const after={...u,energy:[...u.energy,e]},gap=missingEnergy(u,cost,state),left=missingEnergy(after,cost,state);
+
  if(id==='TWM/25'&&cards[e]?.type==='Grass'&&u.usedTurn!==state.turn&&p.hand.includes(e)&&gap===left&&gap>0)return -60;
  let value=(gap-left)*150+(gap>0&&left===0?95:0);
  if(gap===left)return id==='TWM/25'&&q.active&&teraAttack(state,p,q,after)>teraAttack(state,p,q,u)+100?140:-85;
@@ -3851,7 +3852,7 @@ function teraBoxDecision(state,p,q,d,a,fallback){
  if(a.kind==='ability'&&id==='SCR/118')return 2400;
  if(a.kind==='ability'&&id==='TWM/25')return p.deck.length>=2?1700:-60;
  if(a.kind==='ability'&&['ASC/142','MEG/104'].includes(id))return p.deck.length>=4?1650:-60;
- if(a.kind==='evolve'&&id==='SCR/115'){if(!units.some(v=>cardOf(v).tera)||state.stadium?.id==='DRI/180')return -60;const ready=teraAttack(state,p,q,p.active)>=500;return ready&&p.hand.length>=6&&p.prizes.length>2&&teraLiveStamp(state,q)&&!units.some(v=>candidateId(v)==='SFA/40'&&v.tool)?250:1550;}
+ if(a.kind==='evolve'&&id==='SCR/115'){if(u===p.active&&retreatCost(u,state)===0&&!state.retreated&&!miniRetreatLocked(state,u)&&benched(p).some(v=>teraAttack(state,p,q,v)>150))return 250;if(!units.some(v=>cardOf(v).tera)||state.stadium?.id==='DRI/180')return -60;const ready=teraAttack(state,p,q,p.active)>=500;return ready&&p.hand.length>=6&&p.prizes.length>2&&teraLiveStamp(state,q)&&!units.some(v=>candidateId(v)==='SFA/40'&&v.tool)?250:1550;}
  if(a.kind==='bench'){
   if(p.turns===1&&id==='SCR/118'&&!count(id))return 2300;
   if(p.turns<=2&&c?.tera&&!units.some(v=>cardOf(v).tera))return 2150;
@@ -3864,7 +3865,14 @@ function teraBoxDecision(state,p,q,d,a,fallback){
   }
   return val>0?500+val:emergencyBench(state,p,q)?300:-100;
  }
- if(a.kind==='attach'&&u){const v=teraCharge(state,p,q,u,id);return v>0?300+v:-90;}
+ if(a.kind==='attach'&&u){
+  const charged={...u,energy:[...u.energy,id]};
+  if(u===p.active&&!state.retreated&&!miniRetreatLocked(state,u)&&!u.asleep&&!u.paralyzed&&
+     !retreatPayments(u,state).length&&retreatPayments(charged,state).length&&
+     Math.max(-100,...benched(p).map(v=>teraAttack(state,p,q,v)))>Math.max(0,teraAttack(state,p,q,charged))+100)
+   return 1550-Number(['MEE/11','MEE/12','MEE/16'].includes(id))*140-Number(id==='MEE/13')*65;
+  const v=teraCharge(state,p,q,u,id);return v>0?300+v:-90;
+ }
  if(a.kind==='tool'&&u){
   if(candidateId(u)==='SFA/40'&&teraLiveStamp(state,q)&&['ASC/181','TWM/158'].includes(id))return 1420;
   if(id==='JTG/151')return candidateId(u)==='JTG/56'?950+Number(u===p.active)*90+u.energy.length*30:-100;
@@ -3884,7 +3892,7 @@ function teraBoxDecision(state,p,q,d,a,fallback){
  if(a.kind==='retreat'&&u&&p.active){
   const before=teraAttack(state,p,q,p.active),after=teraAttack(state,p,q,u);
   if(after>=12000)return 25000;
-  if(after>=500&&after>before+140)return 1200+Math.min(450,after-before);
+  if(after>=500&&after>before+140||before<0&&after>100)return 1200+Math.min(450,after-before);
   if(before>=500&&after<before+70)return -100;
  }
  if(a.kind==='play'){

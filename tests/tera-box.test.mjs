@@ -76,3 +76,9 @@ test('Fiaro requires a colourless Mega ex; AI benches it and arbitrary search st
  pick(h,a=>a.card==='MEG/114');pick(h,a=>a.card==='SCR/115');
  assert.notEqual(h.decision.prompt,'publicReveal');assert.ok(h.state.players[0].hand.includes('SCR/115'));assert.ok(h.state.players[0].hand.includes('MEG/114'));
 });
+
+test('Tera AI pays to retreat a stranded Noctowl instead of wasting an attack turn',()=>{
+ const g=match(player(unit(['SCR/114','SCR/115']),{bench:[unit('JTG/56',['MEE/13','MEE/9'])],hand:['MEE/9']}),player(unit('ASC/160'),{bench:[unit('ASC/158'),unit('ASC/159')]}));
+ assert.equal(ai(g).kind,'attach');assert.equal(ai(g).target,g.state.players[0].active);
+ g.dispatch(chooseMiniTcgAction(g.state,g.decision,'pro'));assert.equal(ai(g).kind,'retreat');
+});

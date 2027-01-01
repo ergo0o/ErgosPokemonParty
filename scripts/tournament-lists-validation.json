@@ -582,6 +582,162 @@
         "wins:knockout": 10,
         "losses:knockout": 2
       }
+    },
+    {
+      "deck": "tera-box",
+      "opponent": "dragapult-hammers",
+      "seed": 20270107,
+      "count": 12,
+      "wins": 6,
+      "losses": 6,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 4,
+      "secondWins": 2,
+      "attacks": {
+        "JTG/56": 17,
+        "TWM/64": 2,
+        "SCR/118": 21,
+        "TEF/25": 2,
+        "SCR/128": 1,
+        "SSP/57": 1,
+        "TWM/25": 2,
+        "TWM/141": 1
+      },
+      "reasons": {
+        "wins:knockout": 6,
+        "losses:knockout": 6
+      }
+    },
+    {
+      "deck": "tera-box",
+      "opponent": "dragapult-blaziken",
+      "seed": 20270107,
+      "count": 12,
+      "wins": 3,
+      "losses": 9,
+      "draws": 0,
+      "timeouts": 0,
+      "firstWins": 2,
+      "secondWins": 1,
+      "attacks": {
+        "JTG/56": 11,
+        "TEF/25": 4,
+        "TWM/64": 9,
+        "TWM/25": 9,
+        "SCR/118": 4,
+        "SCR/128": 1
+      },
+      "reasons": {
+        "wins:knockout": 3,
+        "losses:knockout": 9
+      }
     }
-  ]
+  ],
+  "teraPivotComparison": {
+    "notes": "Identical seed set, lists and opponent policies (12 games per matchup); broad change rejected, narrowed manual-attachment fix retained because the deterministic stranded-Noctowl regression passes and paired results were not worse. Not a statistically established improvement.",
+    "rejectedBroad": [
+      {
+        "deck": "tera-box",
+        "opponent": "dragapult-hammers",
+        "seed": 20270107,
+        "count": 12,
+        "wins": 4,
+        "losses": 8,
+        "draws": 0,
+        "timeouts": 0,
+        "firstWins": 2,
+        "secondWins": 2,
+        "attacks": {
+          "JTG/56": 11,
+          "SCR/118": 20,
+          "TWM/64": 3,
+          "TEF/25": 2,
+          "SCR/128": 1,
+          "SCR/115": 1,
+          "SSP/57": 1,
+          "TWM/25": 4
+        },
+        "reasons": {
+          "losses:knockout": 8,
+          "wins:knockout": 4
+        }
+      },
+      {
+        "deck": "tera-box",
+        "opponent": "dragapult-blaziken",
+        "seed": 20270107,
+        "count": 12,
+        "wins": 4,
+        "losses": 8,
+        "draws": 0,
+        "timeouts": 0,
+        "firstWins": 3,
+        "secondWins": 1,
+        "attacks": {
+          "JTG/56": 16,
+          "TWM/25": 9,
+          "TEF/25": 4,
+          "TWM/64": 7,
+          "SCR/118": 4
+        },
+        "reasons": {
+          "wins:knockout": 4,
+          "losses:knockout": 8
+        }
+      }
+    ],
+    "acceptedFocused": [
+      {
+        "deck": "tera-box",
+        "opponent": "dragapult-hammers",
+        "seed": 20270107,
+        "count": 12,
+        "wins": 6,
+        "losses": 6,
+        "draws": 0,
+        "timeouts": 0,
+        "firstWins": 4,
+        "secondWins": 2,
+        "attacks": {
+          "SCR/118": 22,
+          "JTG/56": 17,
+          "TEF/25": 2,
+          "SCR/128": 1,
+          "TWM/64": 1,
+          "SSP/57": 1,
+          "TWM/141": 1,
+          "TWM/25": 4
+        },
+        "reasons": {
+          "wins:knockout": 6,
+          "losses:knockout": 6
+        }
+      },
+      {
+        "deck": "tera-box",
+        "opponent": "dragapult-blaziken",
+        "seed": 20270107,
+        "count": 12,
+        "wins": 4,
+        "losses": 8,
+        "draws": 0,
+        "timeouts": 0,
+        "firstWins": 3,
+        "secondWins": 1,
+        "attacks": {
+          "JTG/56": 14,
+          "TEF/25": 4,
+          "TWM/64": 5,
+          "SCR/118": 6,
+          "TWM/25": 9,
+          "SCR/128": 2
+        },
+        "reasons": {
+          "wins:knockout": 4,
+          "losses:knockout": 8
+        }
+      }
+    ]
+  }
 }
