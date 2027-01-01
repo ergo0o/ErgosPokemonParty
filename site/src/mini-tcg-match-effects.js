@@ -1268,16 +1268,26 @@ export const attacks = {
   }],
   'TWM/64': [function* (r,a,t,n){r.deal(a,t,n);r.affect(t,'retreatLock');},function* (r,a,t,n){
     r.deal(a,t,n);
-    if(a.energy.length<3||!r.benched(r.q).length)return;
-    const use=yield* r.choose(r.p,'pumpBonus',[{kind:'confirm'}],{optional:true});
+    // Stellar Crown FAQ: do as much as possible, but at least one Energy
+    // must be shuffled in. Count provided Energy, not cards.
+    const count=Math.min(3,r.energyCount(a,'*'));
+    if(!count||!r.benched(r.q).length)return;
+    const use=yield* r.choose(r.p,'pumpBonus',[{kind:'confirm'}],{optional:true,context:{pump:true,attacker:a,energyCount:count}});
     if(!use)return;
-    for(let i=0;i<3;i++){
-      const pick=yield* r.choose(r.p,'returnEnergy',a.energy.map((card,index)=>({kind:'card',card,index,zone:'attached'})));
-      r.p.deck.push(r.remove(a.energy,pick.index));
+    let payments=r.energyPayments(a,count);
+    const selected=[];
+    while(!payments.some(indices=>indices.length===selected.length)){
+      // Keep indices stable and offer only cards that can complete a valid payment.
+      const available=[...new Set(payments.flat().filter(i=>!selected.includes(i)))];
+      const pick=yield* r.choose(r.p,'returnEnergy',available.map(index=>({kind:'card',card:a.energy[index],index,zone:'attached',target:a})),{context:{pump:true,attacker:a,selected:[...selected]}});
+      selected.push(pick.index);
+      payments=payments.filter(indices=>indices.includes(pick.index));
     }
-    r.shuffle(r.p.deck);
-    const pick=yield* r.pickUnits(r.p,'snipe',r.benched(r.q));
+    const pick=yield* r.pickUnits(r.p,'snipe',r.benched(r.q),false,{copyDamage:120,attacker:a});
+    // Both damage calculations precede detachment (Double Turbo Energy still reduces both).
     r.deal(a,pick.target,120);
+    for(const index of selected.sort((x,y)=>y-x))r.p.deck.push(r.remove(a.energy,index));
+    r.shuffle(r.p.deck);
   }],
   'TEF/128': [null,function* (r,attacker,target,n){
     r.deal(attacker,target,n);

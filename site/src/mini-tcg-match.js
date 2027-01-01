@@ -296,7 +296,11 @@ export function retreatCost(unit, state) {
 }
 
 export function retreatPayments(unit, state) {
-  const cost = retreatCost(unit, state);
+  return energyPayments(unit, retreatCost(unit, state), state);
+}
+
+// Energy is counted in units supplied, not number of attached cards.
+function energyPayments(unit, cost, state) {
   if (!cost) return [[]];
   return Array.from({ length: Math.min(cost, unit.energy.length) }, (_, i) => i + 1)
     .flatMap(n => combinations(unit.energy, n))
@@ -375,6 +379,7 @@ function rulesFor(state) {
     },
     providesEnergy: (unit, id, symbol) => [...energyUnits(unit, id, state)].some(type => type === symbol || type === '*' || (type==='~'&&'WF'.includes(symbol))),
     energyCount: (unit, symbol) => unit.energy.reduce((sum, id) => sum + [...energyUnits(unit, id, state)].filter(type => symbol === '*' || type === symbol || type === '*' || (type==='~'&&'WF'.includes(symbol))).length, 0),
+    energyPayments: (unit, cost) => energyPayments(unit, cost, state),
     deal(attacker, target, base, options) {
       const report = attackDamage(state, attacker, target, base, options);
       const fullHp=target.damage===0;

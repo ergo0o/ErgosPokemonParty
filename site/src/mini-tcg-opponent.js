@@ -541,7 +541,7 @@ function attackValue(state, player, unit, attack, index, opponent, damageOnly=fa
       break;
     case 'TWM/64':
       if(index===0&&!damageOnly)bonus+=wellspringTrapValue(state,{...player,active:unit},opponent,target)*.65;
-      if(index===1&&!damageOnly&&unit.energy.length>=3){
+      if(index===1&&!damageOnly&&unit.energy.some(e=>energyUnits(unit,e,state).length>0)){
         const hp=remainingHp(state,target),direct=damageAmount(state,unit,target,100);
         const activePrizes=direct>=hp?(cardOf(target).prizeValue??1):0;
         const benchPrizes=Math.max(0,...benched(opponent).map(u=>remainingHp(state,u)>0&&damageAmount(state,unit,u,120)>=remainingHp(state,u)?(cardOf(u).prizeValue??1):0));
@@ -2120,7 +2120,7 @@ function actionValue(state, p, q, a, strategy) {
         const raw=attackValue(state,p,p.active,a.attack,a.attackIndex,q,true);
         const gained=raw>=remainingHp(state,q.active)?boxAttackPrizes(state,q.active):0;
         if(gained>=p.prizes.length)return 20000;
-        if(a.card==='TWM/64'&&a.attackIndex===1&&p.active.energy.length>=3){
+        if(a.card==='TWM/64'&&a.attackIndex===1&&p.active.energy.some(e=>energyUnits(p.active,e,state).length>0)){
           const benchGain=Math.max(0,...benched(q).map(u=>remainingHp(state,u)>0&&damageAmount(state,p.active,u,120)>=remainingHp(state,u)?boxAttackPrizes(state,u):0));
           if(gained+benchGain>=p.prizes.length)return 20000;
           if(benchGain)return 410+90*(gained+benchGain);
@@ -2853,8 +2853,9 @@ function choiceValue(state, p, q, prompt, option, strategy, context) {
     if(p.deckId==='basic-box')return boxBenchSacrifice(state,p,q,u);
     return -unitValue(state,p,q,u,strategy)+(u.damage??0)*.6;
   }
-  if(prompt==='pumpBonus'&&state.format==='standard'&&p.deckId==='basic-box'&&strategy!=='easy'){
-    const ko=benched(q).some(u=>damageAmount(state,p.active,u,120)>=remainingHp(state,u));
+  if(prompt==='pumpBonus'&&strategy!=='easy'&&(context?.pump||state.format==='standard'&&p.deckId==='basic-box')){
+    const attacker=context?.attacker??p.active;
+    const ko=benched(q).some(u=>remainingHp(state,u)>0&&damageAmount(state,attacker,u,120)>=remainingHp(state,u));
     return option.kind==='pass'?(ko?0:10):(ko?20:0);
   }
   if (prompt === 'cyclone') return option.kind === 'pass' ? 1 : q.active.energy.length >= 2 && benched(q).every(v => v.energy.length === 0) ? 2 : 0;
@@ -3735,7 +3736,7 @@ function teraAttack(state,p,q,u,target=q.active,onlyIndex=null){
   const raw=attackValue(board,p,u,a,i,foe,true),hp=remainingHp(state,target),prize=boxAttackPrizes(state,target);
   let gain=Math.min(raw,hp)+(raw>=hp?320+prize*145+(prize>=p.prizes.length?12000:0):0);
   if(candidateId(u)==='DLR/88'&&p.deck.length>=2)gain+=p.hand.length<=3?125:70;
-  if(candidateId(u)==='TWM/64'&&i===1&&u.energy.length>=3){
+  if(candidateId(u)==='TWM/64'&&i===1&&u.energy.some(e=>energyUnits(u,e,state).length>0)){
    const n=Math.max(0,...benched(q).filter(v=>v!==target).map(v=>damageAmount(board,u,v,120)>=remainingHp(state,v)?boxAttackPrizes(state,v):0));
    gain+=n?250+n*135+(n+(raw>=hp?prize:0)>=p.prizes.length?12000:0):0;
   }

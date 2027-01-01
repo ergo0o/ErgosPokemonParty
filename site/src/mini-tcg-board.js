@@ -67,6 +67,8 @@ const prompts = {
   recycle: 'Wähle eine Karte zum Zurückmischen.',
   gust: 'Wähle ein gegnerisches Bank-Pokémon zum Einwechseln.',
   snipe: 'Wähle das Ziel der Attacke.',
+  pumpBonus: 'Möchtest du drei Energien (oder alle, falls weniger angelegt sind) zurückmischen und zusätzlich 120 Schaden auf der Bank verursachen?',
+  returnEnergy: 'Wähle eine angelegte Energie zum Zurückmischen oder Zurücknehmen.',
   lockAttack: 'Wähle die Attacke, die du sperren möchtest.',
   returnBench: 'Wähle ein gegnerisches Bank-Pokémon zum Zurückmischen.',
   switch: 'Wähle ein Pokémon zum Einwechseln.',
@@ -854,6 +856,11 @@ function promptText(decision) {
   if (decision.prompt === 'cyclone' || decision.prompt === 'evolutionDraw' || decision.prompt === 'entryAbility') {
     return 'Möchtest du die Fähigkeit «' + source.ability + '» von ' + source.name + ' einsetzen?';
   }
+  if (decision.prompt === 'pumpBonus' && decision.context?.energyCount) {
+    const n=decision.context.energyCount;
+    return 'Möchtest du ' + n + (n===1?' Energie':' Energien') + ' ins Deck zurückmischen und zusätzlich 120 Schaden auf der Bank verursachen?';
+  }
+  if (decision.prompt === 'returnEnergy' && decision.context?.pump) return 'Wähle die Energie zum Zurückmischen ins Deck.';
   if (decision.prompt === 'publicReveal') return 'Die aufgedeckten Karten sind für beide Spieler sichtbar.';
   if (decision.prompt === 'beatScalesCards') return 'Wähle eine Basis-Energie oder schliesse die Auswahl ab.';
   if (decision.prompt === 'mulliganReveal') return decision.shownBy
