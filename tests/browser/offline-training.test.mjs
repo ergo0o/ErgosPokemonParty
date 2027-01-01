@@ -261,6 +261,7 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  pumpPage.on('pageerror',e=>errors.push(e.message));
  await pumpPage.goto(origin+'/offline/',{waitUntil:'domcontentloaded'});
  await pumpPage.locator('#connection').filter({hasText:'Offline'}).waitFor();
+ await pumpPage.locator('.miniPlaySetup').waitFor();
  assert.equal(await pumpPage.evaluate(()=>navigator.onLine),false);
  assert.equal(await pumpPage.evaluate(()=>!!navigator.serviceWorker.controller),true);
  await pumpPage.evaluate(async()=>{
@@ -277,7 +278,7 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
   ]}},()=>{});
  });
  await pumpPage.locator('.miniBoard [data-seat="0"][data-slot="-1"] .miniCardFace').click();
- await pumpPage.locator('[data-mini-choice]').filter({hasText:/Sintflutpumpe|Torrential Pump/i}).first().click();
+ await pumpPage.getByRole('button',{name:/Sintflutpumpe|Torrential Pump/i}).first().click();
  const pumpDialog=pumpPage.locator('.miniEffectDialog');
  await pumpDialog.filter({hasText:'2 Energien ins Deck zurückmischen'}).waitFor();
  await pumpDialog.locator('[data-mini-choice]').first().click();
