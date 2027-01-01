@@ -255,6 +255,37 @@ test('mobile offline PWA caches the independent shell and card pack, reloads and
  await allocationPage.waitForFunction(()=>window.finalPrizeResult?.winner===0);
  assert.deepEqual(await allocationPage.evaluate(()=>window.finalPrizeResult),{winner:0,remaining:0,hand:['SVE/5','SVE/3','SVE/1']});
  await allocationPage.close();
+ // A newly opened offline document must load the corrected attack from the
+ // cached game modules, not from a game that was already open online.
+ const pumpPage=await context.newPage();
+ pumpPage.on('pageerror',e=>errors.push(e.message));
+ await pumpPage.goto(origin+'/offline/',{waitUntil:'domcontentloaded'});
+ await pumpPage.locator('#connection').filter({hasText:'Offline'}).waitFor();
+ assert.equal(await pumpPage.evaluate(()=>navigator.onLine),false);
+ assert.equal(await pumpPage.evaluate(()=>!!navigator.serviceWorker.controller),true);
+ await pumpPage.evaluate(async()=>{
+  const {startStandardTutorial}=await import('/src/mini-tcg-board.js');
+  const mon=(id,energy=[],extra={})=>({stack:[id],energy,...extra});
+  await startStandardTutorial({decks:['tera-box','dragapult-hammers'],hint:'Torrential Pump offline fixture',goal:state=>{
+   if(state.result?.winner!==0)return false;
+   const [p,q]=state.players;
+   window.pumpResult={winner:state.result.winner,damage:q.active.damage,energy:p.active.energy,tool:p.active.tool,returned:['MEE/11','MEE/9'].every(id=>p.deck.includes(id)),knockedOut:q.discard.includes('MEG/104')};
+   return true;
+  },onFinish:()=>{},scenario:{turn:4,players:[
+   {active:mon('TWM/64',['MEE/11','MEE/9'],{tool:'SCR/142'}),bench:[],hand:[],discard:[],deck:Array(20).fill('MEE/13'),prizes:['MEE/13']},
+   {active:mon('MEG/104'),bench:[mon('MEG/104',[],{damage:180}),mon('SCR/114')],hand:[],discard:[],deck:Array(20).fill('MEE/13'),prizes:Array(6).fill('MEE/13')}
+  ]}},()=>{});
+ });
+ await pumpPage.locator('.miniBoard [data-seat="0"][data-slot="-1"] .miniCardFace').click();
+ await pumpPage.locator('[data-mini-choice]').filter({hasText:/Sintflutpumpe|Torrential Pump/i}).first().click();
+ const pumpDialog=pumpPage.locator('.miniEffectDialog');
+ await pumpDialog.filter({hasText:'2 Energien ins Deck zurückmischen'}).waitFor();
+ await pumpDialog.locator('[data-mini-choice]').first().click();
+ await pumpDialog.filter({hasText:'Wähle die Energie zum Zurückmischen ins Deck.'}).locator('[data-mini-choice]').first().click();
+ await pumpPage.locator('.miniBoard [data-seat="1"][data-slot="0"] .miniCardFace[data-mini-choice]').click();
+ await pumpPage.waitForFunction(()=>window.pumpResult?.winner===0);
+ assert.deepEqual(await pumpPage.evaluate(()=>window.pumpResult),{winner:0,damage:100,energy:[],tool:'SCR/142',returned:true,knockedOut:true});
+ await pumpPage.close();
  // Disable the connection. Fresh navigation and image rendering must use the SW.
  await context.setOffline(true);const requestsBefore=served.length,cdnBefore=cdnRequests.length;
  await page.reload({waitUntil:'domcontentloaded'});
